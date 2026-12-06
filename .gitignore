@@ -8,7 +8,6 @@ coverage/
 .env
 .env.local
 .env.*
-!.env.example
 
 # Personal documents & sample Word exports
 *.docx
