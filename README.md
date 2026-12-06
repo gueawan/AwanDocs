@@ -45,7 +45,7 @@ Di AwanDocs, alurnya dibikin lebih santai. Kamu cukup fokus nulis isi materinya 
 
 Kalau Microsoft Word desktop itu dibangun pakai C/C++ sebagai aplikasi native yang ukurannya besar dan harus di-install dulu di perangkat, AwanDocs murni dibangun pakai teknologi web (**React, TypeScript, dan Vite**) supaya bisa langsung jalan di browser tanpa install apa-apa.
 
-Jujur aja, karena basisnya web (bukan C/C++), tentu ada keterbatasan teknis dibanding Word asli, terutama buat dokumen yang super berat atau layout yang kompleks banget. Tapi kelebihannya, AwanDocs jauh lebih ringan dan praktis kalau kamu cuma butuh langsung buka browser dan ngetik laporan atau skripsi saat itu juga.
+Jujur aja, karena basisnya web (bukan C/C++), tentu ada keterbatasan teknis dibanding Word asli, terutama buat dokumen yang super berat atau layout yang kompleks banget. Tapi kelebihannya, AwanDocs jauh lebih ringan dan praktis kalau kamu cuma butuh langsung buka browser dan ngetik laporan atau skripsi saat itu juga, tapi kuusahkan untuk fiturnya 11/12 bisa saling melengkapi.
 
 ### Catatan Jujur Soal AI
 
