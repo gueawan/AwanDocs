@@ -2,6 +2,8 @@
   <img src="./public/logo.svg" alt="AwanDocs Logo" width="88" height="88" />
 
   <h1>AwanDocs</h1>
+<img width="1279" height="640" alt="Screenshot 2026-12-06 211241" src="https://github.com/user-attachments/assets/ff9b7a64-51e8-4947-9931-16967e2db745" />
+<img width="1279" height="640" alt="Screenshot 2026-12-06 211241" src="https://github.com/user-attachments/assets/1a348401-0434-47af-8be9-60b10bbd2a33" />
 
   <p>Pengolah kata berbasis web buat nulis makalah, laporan, dan skripsi tanpa ribet ngatur format dari nol.</p>
 
