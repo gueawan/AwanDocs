@@ -39,9 +39,9 @@ import {
   DocMetadata,
   GlossaryEntry,
   PageSetupConfig,
-} from '../types/document';
-import { WORD_FONT_OPTIONS } from '../utils/documentLogic';
-import { SYNONYM_DICTIONARY, lookupSynonyms } from './EditorContextMenu';
+} from '../../types/document';
+import { WORD_FONT_OPTIONS } from '../../utils/documentLogic';
+import { SYNONYM_DICTIONARY, lookupSynonyms } from '../EditorContextMenu';
 import {
   applyMediaGeometry,
   cmToPx,
@@ -51,8 +51,8 @@ import {
   pxToCm,
   readMediaState,
   WRAP_MODE_OPTIONS,
-} from './InteractiveMediaOverlay';
-import { RIBBON_FONT_SIZES } from './WordRibbon';
+} from '../InteractiveMediaOverlay';
+import { RIBBON_FONT_SIZES } from '../WordRibbon';
 
 /* Shared Solid M3 Dialog Shell */
 interface DesktopDialogProps {
@@ -214,7 +214,7 @@ export const FontDetailModal: React.FC<{
               id="fd-family"
               value={fontFamily}
               onChange={(e) => setFontFamily(e.target.value)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 text-xs"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 text-xs"
             >
               {WORD_FONT_OPTIONS.map((f) => (
                 <option key={f.value} value={f.value}>
@@ -231,7 +231,7 @@ export const FontDetailModal: React.FC<{
               id="fd-size"
               value={fontSizePt}
               onChange={(e) => setFontSizePt(Number(e.target.value))}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 text-xs font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 text-xs font-mono"
             >
               {RIBBON_FONT_SIZES.map((pt) => (
                 <option key={pt} value={pt}>
@@ -263,7 +263,7 @@ export const FontDetailModal: React.FC<{
               id="fd-ul"
               value={underlineStyle}
               onChange={(e) => setUnderlineStyle(e.target.value as FontDetailConfig['underlineStyle'])}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2 text-xs"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs"
             >
               <option value="none">Tanpa Garis</option>
               <option value="solid">Tunggal</option>
@@ -279,7 +279,7 @@ export const FontDetailModal: React.FC<{
               id="fd-eff"
               value={textEffect}
               onChange={(e) => setTextEffect(e.target.value as FontDetailConfig['textEffect'])}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2 text-xs"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs"
             >
               <option value="none">Normal</option>
               <option value="outline">Outline</option>
@@ -429,7 +429,7 @@ export const ParagraphDetailModal: React.FC<{
               max="6"
               value={indentLeftCm}
               onChange={(e) => setIndentLeftCm(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -441,7 +441,7 @@ export const ParagraphDetailModal: React.FC<{
               max="6"
               value={indentRightCm}
               onChange={(e) => setIndentRightCm(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -453,7 +453,7 @@ export const ParagraphDetailModal: React.FC<{
               max="4"
               value={firstLineCm}
               onChange={(e) => setFirstLineCm(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
         </div>
@@ -468,7 +468,7 @@ export const ParagraphDetailModal: React.FC<{
               max="48"
               value={beforePt}
               onChange={(e) => setBeforePt(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -480,7 +480,7 @@ export const ParagraphDetailModal: React.FC<{
               max="48"
               value={afterPt}
               onChange={(e) => setAfterPt(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -488,7 +488,7 @@ export const ParagraphDetailModal: React.FC<{
             <select
               value={lineSpacing}
               onChange={(e) => setLineSpacing(Number(e.target.value))}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 font-mono"
             >
               <option value={1.0}>1.0 (Tunggal)</option>
               <option value={1.15}>1.15 (Rapat)</option>
@@ -726,7 +726,7 @@ export const SizePositionModal: React.FC<{
                 setWidthCm(nw);
                 if (lockAspect) setHeightCm(Math.round((nw / aspectRatio) * 10) / 10);
               }}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -742,7 +742,7 @@ export const SizePositionModal: React.FC<{
                 setHeightCm(nh);
                 if (lockAspect) setWidthCm(Math.round(nh * aspectRatio * 10) / 10);
               }}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
         </div>
@@ -761,7 +761,7 @@ export const SizePositionModal: React.FC<{
               max="359"
               value={rotation}
               onChange={(e) => setRotation(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -773,7 +773,7 @@ export const SizePositionModal: React.FC<{
               max="18"
               value={xCm}
               onChange={(e) => setXCm(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
           <label className="flex flex-col gap-1">
@@ -785,7 +785,7 @@ export const SizePositionModal: React.FC<{
               max="26"
               value={yCm}
               onChange={(e) => setYCm(Number(e.target.value) || 0)}
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 font-mono"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5 font-mono"
             />
           </label>
         </div>
@@ -795,7 +795,7 @@ export const SizePositionModal: React.FC<{
           <select
             value={wrapMode}
             onChange={(e) => setWrapMode(e.target.value as MediaWrapMode)}
-            className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5"
+            className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2.5"
           >
             {WRAP_MODE_OPTIONS.map((o) => (
               <option key={o.id} value={o.id}>
@@ -855,7 +855,7 @@ export const AltTextModal: React.FC<{
         value={altText}
         onChange={(e) => setAltText(e.target.value)}
         placeholder="Contoh: Diagram alir metodologi kajian pustaka Islam terdiri dari 4 tahapan utama..."
-        className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 text-xs"
+        className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3 text-xs"
       />
     </DesktopDialog>
   );
@@ -938,7 +938,7 @@ export const FormatPicturePanel: React.FC<{
                     applyMediaGeometry(targetEl, { borderStyle: bs, borderWidthPx, borderColor });
                     onCommit();
                   }}
-                  className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2"
+                  className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2"
                 >
                   <option value="none">Tanpa Garis</option>
                   <option value="solid">Solid</option>
@@ -1248,7 +1248,7 @@ export const TranslateModal: React.FC<{
           rows={3}
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3"
+          className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3"
           placeholder="Masukkan teks yang ingin diterjemahkan..."
         />
         <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] p-3">
@@ -1296,7 +1296,7 @@ export const ThesaurusModal: React.FC<{
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Ketik kata (misal: penting, metode, hasil, analysis)..."
-            className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)]"
+            className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)]"
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -1416,13 +1416,13 @@ export const AcademicToolsModal: React.FC<{
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2 text-[11px]">
-            <div className={`p-2 rounded-xl border ${isMargin4433 ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-amber-400 bg-amber-50 text-amber-900'}`}>
+            <div className={`p-2 rounded-xl border ${isMargin4433 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
               Margin: {m.top}-{m.left}-{m.bottom}-{m.right} cm
             </div>
-            <div className={`p-2 rounded-xl border ${isTnr12 ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-amber-400 bg-amber-50 text-amber-900'}`}>
+            <div className={`p-2 rounded-xl border ${isTnr12 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
               Font: {doc.pageSetup.defaultFontFamily} {doc.pageSetup.defaultFontSizePt}pt
             </div>
-            <div className={`p-2 rounded-xl border ${isSpacing15 ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-amber-400 bg-amber-50 text-amber-900'}`}>
+            <div className={`p-2 rounded-xl border ${isSpacing15 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
               Spasi: {doc.pageSetup.defaultLineSpacing}
             </div>
           </div>
@@ -1435,7 +1435,7 @@ export const AcademicToolsModal: React.FC<{
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-3"
+            className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-3"
           />
           <button
             type="button"
@@ -1457,7 +1457,7 @@ export const AcademicToolsModal: React.FC<{
               type="number"
               value={numVal}
               onChange={(e) => setNumVal(Number(e.target.value) || 0)}
-              className="w-32 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-3 font-mono"
+              className="w-32 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-3 font-mono"
             />
             <div className="flex-1 text-[11px] space-y-0.5">
               <div><strong>Romawi:</strong> {toRomanNumeral(numVal)}</div>
@@ -1602,31 +1602,31 @@ export const ManageSourcesModal: React.FC<{
               value={item.author}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, author: e.target.value } : x)))}
               placeholder="Penulis"
-              className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2"
+              className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <input
               value={item.year}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, year: e.target.value } : x)))}
               placeholder="Tahun"
-              className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 font-mono"
+              className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2 font-mono"
             />
             <input
               value={item.title}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, title: e.target.value } : x)))}
               placeholder="Judul"
-              className="sm:col-span-4 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2"
+              className="sm:col-span-4 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <input
               value={item.publisher}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, publisher: e.target.value } : x)))}
               placeholder="Penerbit"
-              className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2"
+              className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <button
               type="button"
               onClick={() => setDraft((p) => p.filter((x) => x.id !== item.id))}
               aria-label="Hapus sumber"
-              className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg hover:bg-red-50 hover:text-red-600 flex items-center justify-center cursor-pointer"
+              className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -1689,7 +1689,7 @@ export const IndexGlossaryModal: React.FC<{
               value={term}
               onChange={(e) => setTerm(e.target.value)}
               placeholder="Istilah untuk ditandai ke Indeks..."
-              className="flex-1 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-3"
+              className="flex-1 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-3"
             />
             <button
               type="button"
@@ -1699,7 +1699,7 @@ export const IndexGlossaryModal: React.FC<{
                   setTerm('');
                 }
               }}
-              className="m3-tactile h-9 px-3 rounded-xl bg-[var(--m3-secondary-container)] font-semibold cursor-pointer"
+              className="m3-tactile h-9 px-3 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
             >
               Mark Entry
             </button>
@@ -1732,13 +1732,13 @@ export const IndexGlossaryModal: React.FC<{
               value={gTerm}
               onChange={(e) => setGTerm(e.target.value)}
               placeholder="Istilah"
-              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5"
+              className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5"
             />
             <input
               value={gDef}
               onChange={(e) => setGDef(e.target.value)}
               placeholder="Definisi ringkas"
-              className="sm:col-span-2 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5"
+              className="sm:col-span-2 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5"
             />
           </div>
           <div className="flex gap-2">
@@ -1824,26 +1824,26 @@ export const EnvelopesLabelsModal: React.FC<{
         <div className="space-y-3 text-xs">
           <label className="block space-y-1">
             <span className="font-semibold">Jika nilai field Keterangan sama dengan:</span>
-            <input value={ruleCond} onChange={(e) => setRuleCond(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={ruleCond} onChange={(e) => setRuleCond(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold">Maka tampilkan teks (Then):</span>
-            <input value={ruleThen} onChange={(e) => setRuleThen(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={ruleThen} onChange={(e) => setRuleThen(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold">Selain itu tampilkan teks (Else):</span>
-            <input value={ruleElse} onChange={(e) => setRuleElse(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={ruleElse} onChange={(e) => setRuleElse(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
       ) : (
         <div className="space-y-3 text-xs">
           <label className="block space-y-1">
             <span className="font-semibold">Alamat Pengirim</span>
-            <textarea rows={2} value={sender} onChange={(e) => setSender(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-2.5" />
+            <textarea rows={2} value={sender} onChange={(e) => setSender(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-2.5" />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold">Alamat Penerima</span>
-            <textarea rows={3} value={recipient} onChange={(e) => setRecipient(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-2.5" />
+            <textarea rows={3} value={recipient} onChange={(e) => setRecipient(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-2.5" />
           </label>
         </div>
       )}
@@ -2049,31 +2049,31 @@ export const DocumentPropertiesModal: React.FC<{
       <div className="space-y-3 text-xs">
         <label className="block space-y-1">
           <span className="font-semibold">Judul Dokumen</span>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
             <span className="font-semibold">Penulis</span>
-            <input value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold">NIM / ID</span>
-            <input value={nim} onChange={(e) => setNim(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={nim} onChange={(e) => setNim(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
             <span className="font-semibold">Jenis / Subjek</span>
-            <input value={docType} onChange={(e) => setDocType(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={docType} onChange={(e) => setDocType(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
             <span className="font-semibold">Instansi / Universitas</span>
-            <input value={university} onChange={(e) => setUniversity(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+            <input value={university} onChange={(e) => setUniversity(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
         <label className="block space-y-1">
           <span className="font-semibold">Kata Kunci (Keywords)</span>
-          <input value={keywords} onChange={(e) => setKeywords(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3" />
+          <input value={keywords} onChange={(e) => setKeywords(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
         </label>
       </div>
     </DesktopDialog>
@@ -2186,14 +2186,14 @@ export const FeedbackAboutModal: React.FC<{
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Ceritakan fitur yang diinginkan atau bug yang ditemukan..."
-          className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 text-xs"
+          className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3 text-xs"
         />
       ) : (
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-1">
             <div className="font-bold text-sm">AwanDocs Desktop-Class Word Processor</div>
             <div className="text-[var(--m3-on-surface-variant)]">Versi 2.5 · Material Design 3 · OpenXML 1:1 Engine</div>
-            <div className="flex items-center gap-1.5 text-emerald-700 font-semibold pt-1">
+            <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold pt-1">
               <CheckCircle2 className="w-4 h-4" /> Mendukung Impor &amp; Ekspor .DOCX, PDF Cetak, Markdown, dan Offline Storage
             </div>
           </div>

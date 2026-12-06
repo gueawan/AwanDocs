@@ -133,7 +133,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
             value={authorName}
             onChange={(e) => setAuthorName(e.target.value)}
             placeholder="Dosen Pembimbing / Peninjau"
-            className="h-9 sm:h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-9 sm:h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
 
@@ -156,7 +156,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
             placeholder="Tulis catatan revisi atau saran perbaikan..."
-            className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 py-2 text-xs text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] resize-none"
+            className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 py-2 text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 resize-none"
           />
         </div>
 
@@ -250,7 +250,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
                     type="button"
                     onClick={() => onDeleteComment(comment.id)}
                     aria-label="Hapus Komentar"
-                    className="m3-tactile h-11 w-11 sm:h-7 sm:w-7 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 text-[var(--m3-on-surface-variant)] hover:text-red-600 flex items-center justify-center cursor-pointer"
+                    className="m3-tactile h-11 w-11 sm:h-7 sm:w-7 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

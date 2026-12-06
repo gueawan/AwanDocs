@@ -1979,7 +1979,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                     onChange={(e) => updateSelected({ text: e.target.value })}
                     placeholder="Teks dalam bentuk..."
                     aria-label="Teks bentuk terpilih"
-                    className="flex-1 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs"
+                    className="flex-1 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5 text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-1">
@@ -2012,7 +2012,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                   aria-label="Gaya garis"
                   value={selected.dashStyle}
                   onChange={(e) => updateSelected({ dashStyle: e.target.value as ShapeDashStyle })}
-                  className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 text-xs font-semibold"
+                  className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2 text-xs font-semibold cursor-pointer"
                 >
                   <option value="solid">Solid</option>
                   <option value="dashed">Putus-putus</option>
@@ -2024,7 +2024,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                     setItems((prev) => prev.filter((it) => it.id !== selected.id));
                     setSelectedId(null);
                   }}
-                  className="m3-tactile h-8 px-2.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  className="m3-tactile h-8 px-2.5 rounded-lg border border-red-200 dark:border-red-800/70 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Hapus
                 </button>
@@ -2046,7 +2046,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Misal: Gambar 1.1 Diagram Alir Sistem"
-              className="flex-1 h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs"
+              className="flex-1 h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3 text-xs"
             />
           </div>
         </div>
@@ -2199,7 +2199,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
                 aria-label="Ketebalan garis"
                 value={strokeWidth}
                 onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2 text-xs font-semibold"
+                className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs font-semibold cursor-pointer"
               >
                 <option value={1.5}>Tipis (1.5px)</option>
                 <option value={3}>Sedang (3px)</option>

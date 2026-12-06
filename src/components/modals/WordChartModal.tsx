@@ -1045,7 +1045,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                                     seriesNames: p.seriesNames.map((x, i) => (i === sIdx ? e.target.value : x)),
                                   }))
                                 }
-                                className="w-full h-6 px-1.5 rounded bg-[var(--m3-surface)] border border-transparent focus:border-[var(--m3-primary)] font-bold text-[11px]"
+                                className="w-full h-6 px-1.5 rounded bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-transparent focus:border-[var(--m3-primary)] font-bold text-[11px]"
                               />
                               {config.seriesNames.length > 1 && (
                                 <button
@@ -1058,7 +1058,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                                       rows: p.rows.map((r) => ({ ...r, values: r.values.filter((_, i) => i !== sIdx) })),
                                     }))
                                   }
-                                  className="text-[var(--m3-on-surface-variant)] hover:text-red-600 cursor-pointer"
+                                  className="text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                                 >
                                   <X className="w-3 h-3" />
                                 </button>
@@ -1120,7 +1120,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                                 setConfig((p) => ({ ...p, rows: p.rows.filter((_, i) => i !== rIdx) }))
                               }
                               aria-label={`Hapus baris ${rIdx + 1}`}
-                              className="h-6 w-6 rounded flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 disabled:opacity-30 cursor-pointer"
+                              className="h-6 w-6 rounded flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer"
                             >
                               <Trash2 className="w-3 h-3" />
                             </button>

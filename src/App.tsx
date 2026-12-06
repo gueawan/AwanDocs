@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, Mail, X } from 'lucide-react';
 import {
   A4SingleSheet,
@@ -11,7 +11,6 @@ import {
   PrintDocumentStack,
   SurfaceContextMenuPayload,
 } from './components/A4PaperRenderer';
-import { InsertCitationModal, InsertEquationModal } from './components/CitationEquationModals';
 import {
   ContextMenuCommandItem,
   EditorContextMenu,
@@ -23,68 +22,17 @@ import {
   applyMediaGeometry,
   readMediaState,
 } from './components/InteractiveMediaOverlay';
-import {
-  AddSectionModal,
-  InsertHyperlinkModal,
-  InsertImageModal,
-  InsertTableModal,
-  TemplatePickerModal,
-} from './components/Modals';
-import { PageSetupModal } from './components/PageSetupModal';
 import { ReviewCommentsPanel } from './components/ReviewCommentsPanel';
 import { StatusBar } from './components/StatusBar';
 import { StructureDrawer } from './components/StructureDrawer';
 import { TemplateFormCard } from './components/TemplateFormCard';
 import { QuickCommandItem, TopAppBar } from './components/TopAppBar';
 import { VerticalRuler } from './components/VerticalRuler';
-import {
-  AcademicToolsModal,
-  AltTextModal,
-  DocumentPropertiesModal,
-  EditPictureModal,
-  EnvelopesLabelsModal,
-  FeedbackAboutModal,
-  FontDetailConfig,
-  FontDetailModal,
-  FormatPicturePanel,
-  ImmersiveReaderOverlay,
-  IndexGlossaryModal,
-  IsometricAssetsModal,
-  MacrosModal,
-  ManageSourcesModal,
-  ParagraphDetailModal,
-  SelectionPanePanel,
-  SizePositionModal,
-  ThesaurusModal,
-  TranslateModal,
-  ZoomCustomModal,
-} from './components/WordDesktopModals';
-import {
-  HelpShortcutsModal,
-  ChartConfig,
-  InsertBookmarkModal,
-  InsertCaptionModal,
-  InsertChartModal,
-  MailMergeModal,
-  SpellCheckModal,
-} from './components/WordFeatureModals';
-import {
-  buildInteractiveShapeHtml,
-  buildQuickPartHtml,
-  buildWordArtHtml,
-  CrossReferenceModal,
-  DrawingCanvasConfig,
-  DrawingCanvasModal,
-  ESignatureModal,
-  FreeformScribbleModal,
-  OnlineVideoModal,
-  QuickPartKind,
-  SignatureLineModal,
-  SmartArtConfig,
-  SmartArtModal,
-  VectorIconModal,
-  WordArtStyleId,
-} from './components/WordInsertBuilders';
+import type { FontDetailConfig } from './components/modals/WordDesktopModals';
+import type { ChartConfig } from './components/modals/WordChartModal';
+import type { DrawingCanvasConfig } from './components/modals/WordShapesCatalog';
+import type { SmartArtConfig } from './components/modals/WordSmartArtModal';
+import type { QuickPartKind, WordArtStyleId } from './data/wordArtPresets';
 import {
   ActiveFormatState,
   ArrangeAction,
@@ -116,35 +64,155 @@ import {
   ThemeMode,
   ThemePalette,
 } from './types/document';
-import { exportDocumentToJsonFile, importDocumentFile } from './utils/documentImporter';
+import { AUTO_OVERRIDE_KINDS, useDocumentState } from './hooks/useDocumentState';
+import { plainTextToSanitizedHtml, sanitizePastedHtml } from './utils/pasteSanitizer';
 import {
-  addSectionToTree,
-  calculateSectionProgress,
-  computeDocumentStats,
-  computePageNumbers,
   DEFAULT_MAIL_MERGE_RECIPIENTS,
   DOC_ACCENT_HEX,
   documentToPlainText,
-  extractCaptions,
   formatCitationInline,
-  generateTocEntries,
   getNextCaptionPrefix,
   getNextEquationNumber,
   getNextFootnoteNumber,
   getNextSequentialCaptionPrefix,
   getPaperDimensionsMm,
-  loadDocumentFromStorage,
   PALETTE_STORAGE_KEY,
   PuebiIssue,
-  removeSectionFromTree,
-  reorderSectionInTree,
-  saveDocumentToStorage,
   scanHtmlForPuebiIssues,
   sortBibliography,
   stripHtml,
   THEME_STORAGE_KEY,
 } from './utils/documentLogic';
-import { exportDocumentToDocx, exportDocumentToMarkdownFile } from './utils/docxExporter';
+
+// Lazy-loaded heavy modals & docked panels (loaded on-demand only when opened)
+const InsertCitationModal = lazy(() =>
+  import('./components/modals/CitationEquationModals').then((m) => ({ default: m.InsertCitationModal }))
+);
+const InsertEquationModal = lazy(() =>
+  import('./components/modals/CitationEquationModals').then((m) => ({ default: m.InsertEquationModal }))
+);
+const AddSectionModal = lazy(() =>
+  import('./components/modals/Modals').then((m) => ({ default: m.AddSectionModal }))
+);
+const InsertHyperlinkModal = lazy(() =>
+  import('./components/modals/Modals').then((m) => ({ default: m.InsertHyperlinkModal }))
+);
+const InsertImageModal = lazy(() =>
+  import('./components/modals/Modals').then((m) => ({ default: m.InsertImageModal }))
+);
+const InsertTableModal = lazy(() =>
+  import('./components/modals/Modals').then((m) => ({ default: m.InsertTableModal }))
+);
+const TemplatePickerModal = lazy(() =>
+  import('./components/modals/Modals').then((m) => ({ default: m.TemplatePickerModal }))
+);
+const PageSetupModal = lazy(() =>
+  import('./components/modals/PageSetupModal').then((m) => ({ default: m.PageSetupModal }))
+);
+const InsertChartModal = lazy(() =>
+  import('./components/modals/WordChartModal').then((m) => ({ default: m.InsertChartModal }))
+);
+const DrawingCanvasModal = lazy(() =>
+  import('./components/modals/WordShapesCatalog').then((m) => ({ default: m.DrawingCanvasModal }))
+);
+const FreeformScribbleModal = lazy(() =>
+  import('./components/modals/WordShapesCatalog').then((m) => ({ default: m.FreeformScribbleModal }))
+);
+const SmartArtModal = lazy(() =>
+  import('./components/modals/WordSmartArtModal').then((m) => ({ default: m.SmartArtModal }))
+);
+const CrossReferenceModal = lazy(() =>
+  import('./components/modals/WordInsertBuilders').then((m) => ({ default: m.CrossReferenceModal }))
+);
+const ESignatureModal = lazy(() =>
+  import('./components/modals/WordInsertBuilders').then((m) => ({ default: m.ESignatureModal }))
+);
+const OnlineVideoModal = lazy(() =>
+  import('./components/modals/WordInsertBuilders').then((m) => ({ default: m.OnlineVideoModal }))
+);
+const SignatureLineModal = lazy(() =>
+  import('./components/modals/WordInsertBuilders').then((m) => ({ default: m.SignatureLineModal }))
+);
+const VectorIconModal = lazy(() =>
+  import('./components/modals/WordInsertBuilders').then((m) => ({ default: m.VectorIconModal }))
+);
+const HelpShortcutsModal = lazy(() =>
+  import('./components/modals/WordFeatureModals').then((m) => ({ default: m.HelpShortcutsModal }))
+);
+const InsertBookmarkModal = lazy(() =>
+  import('./components/modals/WordFeatureModals').then((m) => ({ default: m.InsertBookmarkModal }))
+);
+const InsertCaptionModal = lazy(() =>
+  import('./components/modals/WordFeatureModals').then((m) => ({ default: m.InsertCaptionModal }))
+);
+const MailMergeModal = lazy(() =>
+  import('./components/modals/WordFeatureModals').then((m) => ({ default: m.MailMergeModal }))
+);
+const SpellCheckModal = lazy(() =>
+  import('./components/modals/WordFeatureModals').then((m) => ({ default: m.SpellCheckModal }))
+);
+const AcademicToolsModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.AcademicToolsModal }))
+);
+const AltTextModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.AltTextModal }))
+);
+const DocumentPropertiesModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.DocumentPropertiesModal }))
+);
+const EditPictureModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.EditPictureModal }))
+);
+const EnvelopesLabelsModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.EnvelopesLabelsModal }))
+);
+const FeedbackAboutModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.FeedbackAboutModal }))
+);
+const FontDetailModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.FontDetailModal }))
+);
+const FormatPicturePanel = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.FormatPicturePanel }))
+);
+const ImmersiveReaderOverlay = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.ImmersiveReaderOverlay }))
+);
+const IndexGlossaryModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.IndexGlossaryModal }))
+);
+const IsometricAssetsModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.IsometricAssetsModal }))
+);
+const MacrosModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.MacrosModal }))
+);
+const ManageSourcesModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.ManageSourcesModal }))
+);
+const ParagraphDetailModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.ParagraphDetailModal }))
+);
+const SelectionPanePanel = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.SelectionPanePanel }))
+);
+const SizePositionModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.SizePositionModal }))
+);
+const ThesaurusModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.ThesaurusModal }))
+);
+const TranslateModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.TranslateModal }))
+);
+const ZoomCustomModal = lazy(() =>
+  import('./components/modals/WordDesktopModals').then((m) => ({ default: m.ZoomCustomModal }))
+);
+const RecentDocumentsModal = lazy(() =>
+  import('./components/modals/RecentDocumentsModal').then((m) => ({
+    default: m.RecentDocumentsModal,
+  }))
+);
 
 interface CapturedFormat {
   bold: boolean;
@@ -191,91 +259,43 @@ function applyTextCase(raw: string, mode: TextCaseMode): string {
   }
 }
 
-const MAX_HISTORY_STEPS = 80;
-
-interface DocHistoryState {
-  past: AwanDocument[];
-  present: AwanDocument;
-  future: AwanDocument[];
-}
-
 export default function App() {
-  const [history, setHistory] = useState<DocHistoryState>(() => {
-    const saved = loadDocumentFromStorage(window.localStorage);
-    return {
-      past: [],
-      present: saved || createDocumentFromTemplate('skripsi'),
-      future: [],
-    };
-  });
-
-  const doc = history.present;
-  const historyRef = useRef<DocHistoryState>(history);
-  historyRef.current = history;
-  const typingBaseDocRef = useRef<AwanDocument | null>(null);
-  const typingFlushTimerRef = useRef<number | null>(null);
-  const canUndo = history.past.length > 0 || typingBaseDocRef.current !== null;
-  const canRedo = history.future.length > 0;
-
-  const clearTypingTimer = useCallback(() => {
-    if (typingFlushTimerRef.current !== null) {
-      window.clearTimeout(typingFlushTimerRef.current);
-      typingFlushTimerRef.current = null;
-    }
-  }, []);
-
-  // Unified History setter: discrete edits push an immediate undo snapshot; typing uses setDocDebounced.
-  const setDoc = useCallback(
-    (updater: AwanDocument | ((prev: AwanDocument) => AwanDocument)) => {
-      clearTypingTimer();
-      const pendingBase = typingBaseDocRef.current;
-      typingBaseDocRef.current = null;
-      setHistory((prev) => {
-        const nextDoc = typeof updater === 'function' ? updater(prev.present) : updater;
-        if (nextDoc === prev.present) return prev;
-        const baseSnap = pendingBase || prev.present;
-        const nextPast = [...prev.past, baseSnap].slice(-MAX_HISTORY_STEPS);
-        return {
-          past: nextPast,
-          present: nextDoc,
-          future: [],
-        };
-      });
-    },
-    [clearTypingTimer]
-  );
-
-  // Debounced history writer for live contentEditable typing (~420ms) so we don't snapshot every single letter.
-  const setDocDebounced = useCallback(
-    (updater: (prev: AwanDocument) => AwanDocument) => {
-      if (!typingBaseDocRef.current) {
-        typingBaseDocRef.current = historyRef.current.present;
-      }
-      setHistory((prev) => {
-        const nextDoc = updater(prev.present);
-        if (nextDoc === prev.present) return prev;
-        return {
-          ...prev,
-          present: nextDoc,
-          future: [],
-        };
-      });
-      clearTypingTimer();
-      typingFlushTimerRef.current = window.setTimeout(() => {
-        typingFlushTimerRef.current = null;
-        const base = typingBaseDocRef.current;
-        if (!base) return;
-        typingBaseDocRef.current = null;
-        setHistory((prev) => ({
-          ...prev,
-          past: [...prev.past, base].slice(-MAX_HISTORY_STEPS),
-        }));
-      }, 420);
-    },
-    [clearTypingTimer]
-  );
-
-  useEffect(() => () => clearTypingTimer(), [clearTypingTimer]);
+  const {
+    doc,
+    setDoc,
+    setDocDebounced,
+    resetDocHistory,
+    undoHistory,
+    redoHistory,
+    canUndo,
+    canRedo,
+    activeSectionId,
+    setActiveSectionId,
+    isSaving,
+    lastSavedLabel,
+    storedDocuments,
+    openStoredDocument,
+    duplicateDocumentById,
+    renameDocumentById,
+    deleteDocumentById,
+    pageMap,
+    tocEntries,
+    figures,
+    tables,
+    progress,
+    docStats,
+    totalPages,
+    activeSection,
+    babList,
+    openCommentCount,
+    updateMetadata,
+    updatePageSetup,
+    updateSection,
+    commitSurfaceHtml,
+    addSection,
+    reorderSection,
+    deleteSection,
+  } = useDocumentState();
 
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
@@ -292,9 +312,6 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<RibbonTab>('home');
   const [templatePanelOpen, setTemplatePanelOpen] = useState<boolean>(false);
-  const [activeSectionId, setActiveSectionId] = useState<string>(
-    () => doc.sections[0]?.id || 'cover'
-  );
   const [drawerOpen, setDrawerOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
   );
@@ -332,8 +349,6 @@ export default function App() {
   >(null);
   const [speechStatus, setSpeechStatus] = useState<'idle' | 'speaking' | 'paused'>('idle');
 
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [lastSavedLabel, setLastSavedLabel] = useState<string>('Tersimpan otomatis');
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isImporting, setIsImporting] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string>('');
@@ -343,6 +358,7 @@ export default function App() {
   const [statsOpenToken, setStatsOpenToken] = useState<number>(0);
 
   // Modals
+  const [recentDocsModalOpen, setRecentDocsModalOpen] = useState<boolean>(false);
   const [addModalOpen, setAddModalOpen] = useState<boolean>(false);
   const [templateModalOpen, setTemplateModalOpen] = useState<boolean>(false);
   const [pageSetupModalOpen, setPageSetupModalOpen] = useState<boolean>(false);
@@ -488,25 +504,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    setIsSaving(true);
-    const timer = window.setTimeout(() => {
-      saveDocumentToStorage(window.localStorage, doc);
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      setLastSavedLabel(`Tersimpan · ${hh}:${mm}`);
-      setIsSaving(false);
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [doc]);
-
-  useEffect(() => {
     if (!toastMessage) return;
     const t = window.setTimeout(() => setToastMessage(''), 3000);
     return () => window.clearTimeout(t);
   }, [toastMessage]);
 
-  const showToast = (msg: string) => setToastMessage(msg);
+  const showToast = useCallback((msg: string) => setToastMessage(msg), []);
 
   // Real-time selection formatting inspector for Bold/Italic/Underline/Alignment active states
   const refreshActiveFormats = useCallback(() => {
@@ -575,51 +578,7 @@ export default function App() {
     return () => document.removeEventListener('selectionchange', refreshActiveFormats);
   }, [refreshActiveFormats]);
 
-  // Derived deterministic document structure & progress
-  const pageMap = useMemo(
-    () => computePageNumbers(doc.sections, doc.pageSetup.pageNumberingScheme || 'academic'),
-    [doc.sections, doc.pageSetup.pageNumberingScheme]
-  );
-  const tocEntries = useMemo(
-    () => generateTocEntries(doc.sections, pageMap),
-    [doc.sections, pageMap]
-  );
-  const { figures, tables } = useMemo(
-    () => extractCaptions(doc.sections, pageMap),
-    [doc.sections, pageMap]
-  );
-  const progress = useMemo(() => calculateSectionProgress(doc), [doc]);
-  const docStats = useMemo(() => computeDocumentStats(doc), [doc]);
-
-  const totalPages = useMemo(() => {
-    const frontMax = Math.max(
-      1,
-      ...Object.values(pageMap)
-        .filter((p) => p.region === 'front' || p.region === 'cover')
-        .map((p) => p.pageNumber + p.estimatedPages - 1)
-    );
-    const bodyMax = Math.max(
-      0,
-      ...Object.values(pageMap)
-        .filter((p) => p.region === 'body')
-        .map((p) => p.pageNumber + p.estimatedPages - 1)
-    );
-    return doc.pageSetup.pageNumberingScheme === 'academic'
-      ? frontMax + bodyMax
-      : Math.max(frontMax, bodyMax);
-  }, [pageMap, doc.pageSetup.pageNumberingScheme]);
-
-  const activeSection = useMemo(
-    () => doc.sections.find((s) => s.id === activeSectionId) || doc.sections[0],
-    [doc.sections, activeSectionId]
-  );
-
-  const babList = useMemo(() => doc.sections.filter((s) => s.kind === 'bab'), [doc.sections]);
-
-  const openCommentCount = useMemo(
-    () => (doc.comments || []).filter((c) => !c.resolved).length,
-    [doc.comments]
-  );
+  // Document structure & stats are provided by useDocumentState() above.
 
   const openHyperlinkDialog = () => {
     const sel = window.getSelection();
@@ -634,31 +593,8 @@ export default function App() {
   };
 
   const handleUndo = useCallback(() => {
-    clearTypingTimer();
-    const cur = historyRef.current;
-    const baseTyping = typingBaseDocRef.current;
-    if (!baseTyping && cur.past.length === 0) return;
-
-    const targetDoc = baseTyping || cur.past[cur.past.length - 1];
-    typingBaseDocRef.current = null;
-
-    setHistory((prev) => {
-      if (baseTyping) {
-        return {
-          past: prev.past,
-          present: baseTyping,
-          future: [prev.present, ...prev.future].slice(0, MAX_HISTORY_STEPS),
-        };
-      }
-      if (prev.past.length === 0) return prev;
-      const previous = prev.past[prev.past.length - 1];
-      return {
-        past: prev.past.slice(0, -1),
-        present: previous,
-        future: [prev.present, ...prev.future].slice(0, MAX_HISTORY_STEPS),
-      };
-    });
-
+    const targetDoc = undoHistory();
+    if (!targetDoc) return;
     setSelectedMediaEl(null);
     setExternalCropMediaEl(null);
     setSyncToken((t) => t + 1);
@@ -668,25 +604,11 @@ export default function App() {
         : targetDoc.sections[0]?.id || 'cover'
     );
     showToast('Undo diterapkan.');
-  }, [clearTypingTimer]);
+  }, [undoHistory, setActiveSectionId, showToast]);
 
   const handleRedo = useCallback(() => {
-    clearTypingTimer();
-    typingBaseDocRef.current = null;
-    const cur = historyRef.current;
-    if (cur.future.length === 0) return;
-
-    const targetDoc = cur.future[0];
-    setHistory((prev) => {
-      if (prev.future.length === 0) return prev;
-      const next = prev.future[0];
-      return {
-        past: [...prev.past, prev.present].slice(-MAX_HISTORY_STEPS),
-        present: next,
-        future: prev.future.slice(1),
-      };
-    });
-
+    const targetDoc = redoHistory();
+    if (!targetDoc) return;
     setSelectedMediaEl(null);
     setExternalCropMediaEl(null);
     setSyncToken((t) => t + 1);
@@ -696,7 +618,7 @@ export default function App() {
         : targetDoc.sections[0]?.id || 'cover'
     );
     showToast('Redo diterapkan.');
-  }, [clearTypingTimer]);
+  }, [redoHistory, setActiveSectionId, showToast]);
 
   // Global keyboard shortcuts: Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, Alt+Q, Ctrl+F / Ctrl+H, Ctrl+K, Escape
   useEffect(() => {
@@ -756,62 +678,6 @@ export default function App() {
       }
     };
   }, [activeSectionId]);
-
-  // Document mutation helpers
-  const updateMetadata = (patch: Partial<DocMetadata>) => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      metadata: { ...prev.metadata, ...patch },
-    }));
-  };
-
-  const updatePageSetup = (patch: Partial<PageSetupConfig>) => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      pageSetup: {
-        ...prev.pageSetup,
-        ...patch,
-        margins: patch.margins
-          ? { ...prev.pageSetup.margins, ...patch.margins }
-          : prev.pageSetup.margins,
-      },
-    }));
-  };
-
-  const AUTO_OVERRIDE_KINDS: DocSection['kind'][] = [
-    'cover',
-    'persetujuan',
-    'pengesahan',
-    'daftar_pustaka',
-  ];
-
-  const updateSection = (sectionId: string, patch: Partial<DocSection>) => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      sections: prev.sections.map((s) => (s.id === sectionId ? { ...s, ...patch } : s)),
-    }));
-  };
-
-  const commitSurfaceHtml = (sectionId: string, html: string, immediate = true) => {
-    const applyUpdate = (prev: AwanDocument): AwanDocument => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      sections: prev.sections.map((s) => {
-        if (s.id !== sectionId) return s;
-        const shouldOverride = AUTO_OVERRIDE_KINDS.includes(s.kind);
-        return {
-          ...s,
-          contentHtml: html,
-          ...(shouldOverride ? { manualOverride: true } : {}),
-        };
-      }),
-    });
-    if (immediate) setDoc(applyUpdate);
-    else setDocDebounced(applyUpdate);
-  };
 
   const getFocusedSection = (): DocSection => {
     const focusedId = focusedSectionIdRef.current;
@@ -878,45 +744,57 @@ export default function App() {
       ) {
         setTemplatePanelOpen(true);
       }
-    } else {
-      showToast(`Bagian "${kind.replace('_', ' ')}" belum ada pada dokumen ini.`);
+      return;
     }
+
+    // Auto-generate Daftar Isi / Daftar Gambar / Daftar Tabel sections when missing
+    if (kind === 'daftar_gambar' || kind === 'daftar_tabel' || kind === 'daftar_isi') {
+      const titleMap = {
+        daftar_isi: 'DAFTAR ISI',
+        daftar_gambar: 'DAFTAR GAMBAR',
+        daftar_tabel: 'DAFTAR TABEL',
+      } as const;
+      const newSec: DocSection = {
+        id: `${kind}-${Date.now()}`,
+        title: titleMap[kind],
+        kind,
+        region: 'front',
+        contentHtml: '',
+        removable: true,
+      };
+      setDoc((prev) => {
+        const firstBodyIdx = prev.sections.findIndex((s) => s.region === 'body');
+        const nextSections = [...prev.sections];
+        if (firstBodyIdx >= 0) nextSections.splice(firstBodyIdx, 0, newSec);
+        else nextSections.push(newSec);
+        return {
+          ...prev,
+          updatedAt: new Date().toISOString(),
+          sections: nextSections,
+        };
+      });
+      setActiveSectionId(newSec.id);
+      showToast(`${titleMap[kind]} otomatis dibuat dan disinkronkan dengan nomor halaman.`);
+      return;
+    }
+
+    showToast(`Bagian "${kind.replace('_', ' ')}" belum ada pada dokumen ini.`);
   };
 
   const handleAddSection = (payload: { kind: 'bab' | 'subbab'; title: string; parentId?: string }) => {
-    const { sections: nextSections, newSection } = addSectionToTree(doc.sections, payload);
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      sections: nextSections,
-    }));
-    setActiveSectionId(newSection.id);
+    const newSection = addSection(payload);
     showToast(`"${newSection.title}" ditambahkan ke Struktur Dokumen.`);
   };
 
   const handleReorderSection = (id: string, dir: 'up' | 'down') => {
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      sections: reorderSectionInTree(prev.sections, id, dir),
-    }));
+    reorderSection(id, dir);
   };
 
   const handleDeleteSection = (id: string) => {
-    const target = doc.sections.find((s) => s.id === id);
-    if (!target) return;
-    const nextSections = removeSectionFromTree(doc.sections, id);
-    if (nextSections.length === doc.sections.length) return;
-
-    setDoc((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      sections: nextSections,
-    }));
-    if (activeSectionId === id || target.id === activeSection?.parentId) {
-      setActiveSectionId(nextSections[0]?.id || 'cover');
+    const target = deleteSection(id);
+    if (target) {
+      showToast(`"${target.title}" dihapus dari dokumen.`);
     }
-    showToast(`"${target.title}" dihapus dari dokumen.`);
   };
 
   const handleAddBibliography = (item: Omit<BibliographyItem, 'id'>) => {
@@ -937,14 +815,19 @@ export default function App() {
   };
 
   const handleSwitchTemplate = (kind: TemplateKind) => {
-    const fresh = createDocumentFromTemplate(kind);
-    setDoc(fresh);
+    const baseFresh = createDocumentFromTemplate(kind);
+    const fresh: AwanDocument = {
+      ...baseFresh,
+      id: `doc-${kind}-${Date.now()}`,
+      updatedAt: new Date().toISOString(),
+    };
+    resetDocHistory(fresh);
     setActiveSectionId(fresh.sections[0]?.id || 'cover');
     setSyncToken((t) => t + 1);
     if (kind === 'kosong' || kind === 'soal_ujian') {
       setActiveTab('home');
     }
-    showToast(`Preset "${fresh.metadata.documentType}" berhasil dimuat.`);
+    showToast(`Dokumen baru (${fresh.metadata.documentType || kind}) siap disunting.`);
   };
 
   // File Tab: New Blank, Import (.docx, .md, .txt, .json), Save Project .json
@@ -963,6 +846,7 @@ export default function App() {
 
     try {
       setIsImporting(true);
+      const { importDocumentFile } = await import('./utils/documentImporter');
       const { document: importedDoc, summary } = await importDocumentFile(file);
       setDoc(importedDoc);
       const firstEditable =
@@ -981,8 +865,9 @@ export default function App() {
     }
   };
 
-  const handleSaveProjectJson = () => {
+  const handleSaveProjectJson = async () => {
     try {
+      const { exportDocumentToJsonFile } = await import('./utils/documentImporter');
       const fileName = exportDocumentToJsonFile(doc);
       showToast(`Proyek disimpan: ${fileName}`);
     } catch {
@@ -1423,11 +1308,12 @@ export default function App() {
     );
   };
 
-  const handleInsertShape = (shape: ShapeKind) => {
+  const handleInsertShape = async (shape: ShapeKind) => {
     const accent =
       DOC_ACCENT_HEX[doc.pageSetup.docAccentColor || 'ocean']?.primary || '#0B57D0';
     const soft =
       DOC_ACCENT_HEX[doc.pageSetup.docAccentColor || 'ocean']?.softBg || '#EDF2FA';
+    const { buildInteractiveShapeHtml } = await import('./components/modals/WordShapesCatalog');
     const html = buildInteractiveShapeHtml(shape, soft, accent);
     handleInsertHtmlBlock(
       html,
@@ -1462,12 +1348,14 @@ export default function App() {
     );
   };
 
-  const handleInsertQuickPart = (kind: QuickPartKind) => {
+  const handleInsertQuickPart = async (kind: QuickPartKind) => {
+    const { buildQuickPartHtml } = await import('./components/modals/WordInsertBuilders');
     const html = buildQuickPartHtml(kind, doc.metadata);
     handleInsertHtmlBlock(html, 'Blok Quick Parts akademik berhasil disisipkan.');
   };
 
-  const handleInsertWordArt = (styleId: WordArtStyleId) => {
+  const handleInsertWordArt = async (styleId: WordArtStyleId) => {
+    const { buildWordArtHtml } = await import('./components/modals/WordInsertBuilders');
     const html = buildWordArtHtml(styleId);
     handleInsertHtmlBlock(html, 'WordArt disisipkan. Klik teks pada kertas untuk mengetik judul Anda.');
   };
@@ -2228,6 +2116,7 @@ export default function App() {
   const handleExportDocx = async () => {
     try {
       setIsExporting(true);
+      const { exportDocumentToDocx } = await import('./utils/docxExporter');
       const fileName = await exportDocumentToDocx(doc);
       showToast(`Dokumen berhasil diunduh: ${fileName}`);
     } catch {
@@ -2241,8 +2130,9 @@ export default function App() {
     window.print();
   };
 
-  const handleExportMarkdown = () => {
+  const handleExportMarkdown = async () => {
     try {
+      const { exportDocumentToMarkdownFile } = await import('./utils/docxExporter');
       const fileName = exportDocumentToMarkdownFile(doc);
       showToast(`Markdown berhasil diunduh: ${fileName}`);
     } catch {
@@ -2475,13 +2365,21 @@ export default function App() {
         for (const item of items) {
           if (item.types.includes('text/html')) {
             const blob = await item.getType('text/html');
-            let htmlText = await blob.text();
-            if (mode === 'merge') {
-              htmlText = htmlText.replace(/style="[^"]*"/gi, '').replace(/class="[^"]*"/gi, '');
-            }
+            const rawHtml = await blob.text();
+            const plainFallback = item.types.includes('text/plain')
+              ? await (await item.getType('text/plain')).text()
+              : '';
+            const htmlText =
+              mode === 'merge'
+                ? sanitizePastedHtml(rawHtml, plainFallback)
+                : sanitizePastedHtml(rawHtml, plainFallback);
             document.execCommand('insertHTML', false, htmlText);
             commitFocusedEditorHtml(el.innerHTML);
-            showToast(mode === 'keep' ? 'Ditempel (Keep Source Formatting).' : 'Ditempel (Merge Formatting).');
+            showToast(
+              mode === 'keep'
+                ? 'Ditempel rapi dengan Smart Paste Sanitizer.'
+                : 'Ditempel (Gabungkan Format).'
+            );
             return;
           }
         }
@@ -2491,11 +2389,12 @@ export default function App() {
         showToast('Clipboard kosong.');
         return;
       }
-      document.execCommand('insertText', false, txt);
+      const cleanHtml = plainTextToSanitizedHtml(txt);
+      document.execCommand('insertHTML', false, cleanHtml || escapeHtml(txt));
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Ditempel (Keep Text Only).');
+      showToast('Ditempel tanpa format (Ctrl+Shift+V).');
     } catch {
-      showToast('Gunakan Ctrl+V untuk menempel jika browser membatasi akses clipboard.');
+      showToast('Gunakan Ctrl+V atau Ctrl+Shift+V langsung di kertas jika browser membatasi akses clipboard.');
     }
   };
 
@@ -2727,6 +2626,7 @@ export default function App() {
     e.target.value = '';
     try {
       if (file.name.toLowerCase().endsWith('.docx')) {
+        const { importDocumentFile } = await import('./utils/documentImporter');
         const imported = await importDocumentFile(file);
         const bodyHtml = imported.document.sections
           .filter((s) => s.contentHtml)
@@ -3252,6 +3152,8 @@ export default function App() {
           }}
           onOpenMacros={() => setMacrosModalOpen(true)}
           onOpenDocProperties={() => setDocPropertiesOpen(true)}
+          onOpenRecentDocuments={() => setRecentDocsModalOpen(true)}
+          savedDocCount={storedDocuments.length || 1}
           onOpenFeedback={() => setFeedbackAboutModal({ open: true, mode: 'feedback' })}
           onOpenAbout={() => setFeedbackAboutModal({ open: true, mode: 'about' })}
         />
@@ -3438,6 +3340,7 @@ export default function App() {
                           'Page Break disisipkan.'
                         )
                       }
+                      onInsertTableCaption={() => setCaptionModalOpen(true)}
                       onNavigateSection={handleSelectSection}
                       onEditSmartArt={handleEditSmartArt}
                       onEditChart={handleEditChart}
@@ -3589,7 +3492,38 @@ export default function App() {
         </div>
       )}
 
-      {/* Modals */}
+      {/* Lazy-Loaded Modals (mounted on demand with zero-flicker Suspense) */}
+      <Suspense fallback={null}>
+      {recentDocsModalOpen && (
+      <RecentDocumentsModal
+        open={recentDocsModalOpen}
+        activeDocId={doc.id}
+        documents={storedDocuments}
+        onClose={() => setRecentDocsModalOpen(false)}
+        onOpenDocument={async (id) => {
+          const opened = await openStoredDocument(id);
+          if (opened) {
+            setSyncToken((t) => t + 1);
+            showToast(`Dokumen "${opened.metadata.projectTitle}" dibuka.`);
+          }
+        }}
+        onCreateNew={handleNewBlankDocument}
+        onDuplicateDocument={async (id) => {
+          const copy = await duplicateDocumentById(id);
+          if (copy) showToast(`Salinan "${copy.metadata.projectTitle}" dibuat.`);
+        }}
+        onRenameDocument={async (id, newTitle) => {
+          const updated = await renameDocumentById(id, newTitle);
+          if (updated) showToast(`Dokumen diganti nama menjadi "${newTitle}".`);
+        }}
+        onDeleteDocument={async (id) => {
+          await deleteDocumentById(id);
+          setSyncToken((t) => t + 1);
+          showToast('Dokumen dihapus dari penyimpanan lokal.');
+        }}
+      />
+      )}
+      {addModalOpen && (
       <AddSectionModal
         open={addModalOpen}
         babList={babList}
@@ -3601,14 +3535,18 @@ export default function App() {
         onClose={() => setAddModalOpen(false)}
         onConfirm={handleAddSection}
       />
+      )}
 
+      {templateModalOpen && (
       <TemplatePickerModal
         open={templateModalOpen}
         currentTemplate={doc.templateKind}
         onClose={() => setTemplateModalOpen(false)}
         onSelectTemplate={handleSwitchTemplate}
       />
+      )}
 
+      {pageSetupModalOpen && (
       <PageSetupModal
         open={pageSetupModalOpen}
         pageSetup={doc.pageSetup}
@@ -3630,7 +3568,9 @@ export default function App() {
           );
         }}
       />
+      )}
 
+      {tableModalOpen && (
       <InsertTableModal
         open={tableModalOpen}
         suggestedPrefix={nextTablePrefix}
@@ -3639,7 +3579,9 @@ export default function App() {
           handleInsertHtmlBlock(html, 'Tabel akademik disisipkan dan Daftar Tabel diperbarui.')
         }
       />
+      )}
 
+      {imageModalOpen && (
       <InsertImageModal
         open={imageModalOpen}
         suggestedPrefix={nextFigurePrefix}
@@ -3648,7 +3590,9 @@ export default function App() {
           handleInsertHtmlBlock(html, 'Gambar & caption disisipkan dan Daftar Gambar diperbarui.')
         }
       />
+      )}
 
+      {chartModalState.open && (
       <InsertChartModal
         open={chartModalState.open}
         initialConfig={chartModalState.initialConfig}
@@ -3664,7 +3608,9 @@ export default function App() {
           }
         }}
       />
+      )}
 
+      {drawingCanvasModalState.open && (
       <DrawingCanvasModal
         open={drawingCanvasModalState.open}
         initialConfig={drawingCanvasModalState.initialConfig}
@@ -3680,13 +3626,17 @@ export default function App() {
           }
         }}
       />
+      )}
 
+      {freeformModalOpen && (
       <FreeformScribbleModal
         open={freeformModalOpen}
         onClose={() => setFreeformModalOpen(false)}
         onInsert={(html) => handleInsertHtmlBlock(html, 'Coretan bebas (Scribble) disisipkan.')}
       />
+      )}
 
+      {smartArtModalState.open && (
       <SmartArtModal
         open={smartArtModalState.open}
         initialConfig={smartArtModalState.initialConfig}
@@ -3706,27 +3656,35 @@ export default function App() {
           }
         }}
       />
+      )}
 
+      {vectorIconModalOpen && (
       <VectorIconModal
         open={vectorIconModalOpen}
         accentHex={activeAccentHex}
         onClose={() => setVectorIconModalOpen(false)}
         onInsert={(html) => handleInsertHtmlBlock(html, 'Ikon vektor SVG disisipkan ke dokumen.')}
       />
+      )}
 
+      {onlineVideoModalOpen && (
       <OnlineVideoModal
         open={onlineVideoModalOpen}
         onClose={() => setOnlineVideoModalOpen(false)}
         onInsert={(html) => handleInsertHtmlBlock(html, 'Kartu video online disisipkan ke dokumen.')}
       />
+      )}
 
+      {signatureLineModalOpen && (
       <SignatureLineModal
         open={signatureLineModalOpen}
         defaultCity={doc.metadata.city || 'Yogyakarta'}
         onClose={() => setSignatureLineModalOpen(false)}
         onInsert={(html) => handleInsertHtmlBlock(html, 'Blok garis tanda tangan resmi disisipkan.')}
       />
+      )}
 
+      {eSignatureModalOpen && (
       <ESignatureModal
         open={eSignatureModalOpen}
         onClose={() => setESignatureModalOpen(false)}
@@ -3734,7 +3692,9 @@ export default function App() {
           handleInsertHtmlBlock(html, 'Tanda tangan digital (PNG transparan) disisipkan.')
         }
       />
+      )}
 
+      {crossRefModalOpen && (
       <CrossReferenceModal
         open={crossRefModalOpen}
         sections={doc.sections}
@@ -3743,7 +3703,9 @@ export default function App() {
         onClose={() => setCrossRefModalOpen(false)}
         onInsertReference={handleInsertCrossReference}
       />
+      )}
 
+      {bookmarkModalOpen && (
       <InsertBookmarkModal
         open={bookmarkModalOpen}
         existingBookmarks={existingBookmarks}
@@ -3751,7 +3713,9 @@ export default function App() {
         onInsertBookmark={handleInsertBookmark}
         onJumpToBookmark={handleJumpToBookmark}
       />
+      )}
 
+      {captionModalOpen && (
       <InsertCaptionModal
         open={captionModalOpen}
         nextFigurePrefix={nextFigurePrefix}
@@ -3761,7 +3725,9 @@ export default function App() {
         onClose={() => setCaptionModalOpen(false)}
         onInsertCaption={handleInsertCaption}
       />
+      )}
 
+      {mailMergeModalOpen && (
       <MailMergeModal
         open={mailMergeModalOpen}
         recipients={mailMergeRecipients}
@@ -3769,7 +3735,9 @@ export default function App() {
         onSaveRecipients={handleSaveMailMergeRecipients}
         onInsertField={handleInsertMailMergeField}
       />
+      )}
 
+      {spellCheckModalOpen && (
       <SpellCheckModal
         open={spellCheckModalOpen}
         sectionTitle={activeSection.title}
@@ -3778,20 +3746,26 @@ export default function App() {
         onFixOne={handleFixOnePuebiIssue}
         onFixAll={handleFixAllPuebiIssues}
       />
+      )}
 
+      {helpModalState.open && (
       <HelpShortcutsModal
         open={helpModalState.open}
         initialTab={helpModalState.tab}
         onClose={() => setHelpModalState((prev) => ({ ...prev, open: false }))}
       />
+      )}
 
+      {hyperlinkModalOpen && (
       <InsertHyperlinkModal
         open={hyperlinkModalOpen}
         initialText={hyperlinkInitialText}
         onClose={() => setHyperlinkModalOpen(false)}
         onInsert={handleInsertHyperlink}
       />
+      )}
 
+      {equationModalOpen && (
       <InsertEquationModal
         open={equationModalOpen}
         equationNumber={nextEquationNumber}
@@ -3800,7 +3774,9 @@ export default function App() {
           handleInsertHtmlBlock(html, `Persamaan ilmiah ${nextEquationNumber} disisipkan.`)
         }
       />
+      )}
 
+      {citationModalOpen && (
       <InsertCitationModal
         open={citationModalOpen}
         bibliography={doc.bibliography}
@@ -3816,6 +3792,8 @@ export default function App() {
         onInsertExisting={(_item, inlineText) => handleInsertInlineCitation(inlineText)}
         onCreateAndInsert={handleCreateAndInsertCitation}
       />
+      )}
+      </Suspense>
 
       {/* Custom MS Word Right-Click Context Menu & Floating Mini-Toolbar */}
       <EditorContextMenu
@@ -3899,7 +3877,9 @@ export default function App() {
         }}
       />
 
-      {/* Docked Right Panels: Format Picture & Selection Pane */}
+      {/* Docked Right Panels & Desktop Word Feature Modals (Lazy-Loaded on demand) */}
+      <Suspense fallback={null}>
+      {formatPicturePanelOpen && (
       <FormatPicturePanel
         open={formatPicturePanelOpen}
         targetEl={selectedMediaEl}
@@ -3908,6 +3888,8 @@ export default function App() {
           if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
         }}
       />
+      )}
+      {selectionPaneOpen && (
       <SelectionPanePanel
         open={selectionPaneOpen}
         editorEl={manualEditorRef.current}
@@ -3920,8 +3902,9 @@ export default function App() {
           if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
         }}
       />
+      )}
 
-      {/* Desktop Word Feature Modals */}
+      {fontModalOpen && (
       <FontDetailModal
         open={fontModalOpen}
         initialFont={doc.pageSetup.defaultFontFamily}
@@ -3929,12 +3912,16 @@ export default function App() {
         onClose={() => setFontModalOpen(false)}
         onApply={handleApplyFontDetail}
       />
+      )}
+      {paragraphModalOpen && (
       <ParagraphDetailModal
         open={paragraphModalOpen}
         pageSetup={doc.pageSetup}
         onClose={() => setParagraphModalOpen(false)}
         onApply={handleApplyParagraphDetail}
       />
+      )}
+      {editPictureModalOpen && (
       <EditPictureModal
         open={editPictureModalOpen}
         targetEl={selectedMediaEl}
@@ -3944,6 +3931,8 @@ export default function App() {
           showToast('Koreksi gambar diterapkan.');
         }}
       />
+      )}
+      {sizePositionModalOpen && (
       <SizePositionModal
         open={sizePositionModalOpen}
         targetEl={selectedMediaEl}
@@ -3953,6 +3942,8 @@ export default function App() {
           showToast('Ukuran dan posisi gambar diperbarui.');
         }}
       />
+      )}
+      {altTextModalOpen && (
       <AltTextModal
         open={altTextModalOpen}
         targetEl={selectedMediaEl}
@@ -3962,18 +3953,24 @@ export default function App() {
           showToast('Alt Text gambar disimpan.');
         }}
       />
+      )}
+      {translateModalState.open && (
       <TranslateModal
         open={translateModalState.open}
         initialText={translateModalState.text}
         onClose={() => setTranslateModalState({ open: false, text: '' })}
         onInsertTranslated={(tr) => handleInsertHtmlBlock(`<span>${escapeHtml(tr)}</span>`, 'Hasil terjemahan disisipkan.')}
       />
+      )}
+      {thesaurusModalState.open && (
       <ThesaurusModal
         open={thesaurusModalState.open}
         initialWord={thesaurusModalState.word}
         onClose={() => setThesaurusModalState({ open: false, word: '' })}
         onInsertWord={handleReplaceWordWithSynonym}
       />
+      )}
+      {academicToolsOpen && (
       <AcademicToolsModal
         open={academicToolsOpen}
         doc={doc}
@@ -3989,11 +3986,15 @@ export default function App() {
         }}
         onInsertHtml={(html) => handleInsertHtmlBlock(html, 'Konten alat akademik disisipkan.')}
       />
+      )}
+      {isometricAssetsOpen && (
       <IsometricAssetsModal
         open={isometricAssetsOpen}
         onClose={() => setIsometricAssetsOpen(false)}
         onInsert={(html) => handleInsertHtmlBlock(html, 'Ilustrasi 3D / Vektor Aset disisipkan.')}
       />
+      )}
+      {manageSourcesOpen && (
       <ManageSourcesModal
         open={manageSourcesOpen}
         bibliography={doc.bibliography}
@@ -4003,6 +4004,8 @@ export default function App() {
           showToast(`Sumber pustaka disimpan (${items.length} referensi).`);
         }}
       />
+      )}
+      {indexGlossaryOpen && (
       <IndexGlossaryModal
         open={indexGlossaryOpen}
         indexEntries={doc.indexEntries || []}
@@ -4038,12 +4041,16 @@ export default function App() {
           );
         }}
       />
+      )}
+      {envelopeLabelModal.open && (
       <EnvelopesLabelsModal
         open={envelopeLabelModal.open}
         mode={envelopeLabelModal.mode}
         onClose={() => setEnvelopeLabelModal((prev) => ({ ...prev, open: false }))}
         onInsertHtml={(html) => handleInsertHtmlBlock(html, 'Template surat/aturan Mail Merge disisipkan.')}
       />
+      )}
+      {immersiveReaderOpen && (
       <ImmersiveReaderOverlay
         open={immersiveReaderOpen}
         title={activeSection.title}
@@ -4053,11 +4060,15 @@ export default function App() {
         onStopReadAloud={handleStopReadAloud}
         onClose={() => setImmersiveReaderOpen(false)}
       />
+      )}
+      {macrosModalOpen && (
       <MacrosModal
         open={macrosModalOpen}
         onClose={() => setMacrosModalOpen(false)}
         onRunMacro={handleRunMacro}
       />
+      )}
+      {docPropertiesOpen && (
       <DocumentPropertiesModal
         open={docPropertiesOpen}
         metadata={doc.metadata}
@@ -4067,6 +4078,8 @@ export default function App() {
           showToast('Properti dokumen diperbarui.');
         }}
       />
+      )}
+      {zoomModalOpen && (
       <ZoomCustomModal
         open={zoomModalOpen}
         currentZoom={zoomPercent}
@@ -4076,12 +4089,16 @@ export default function App() {
           showToast(`Zoom diatur ke ${pct}%.`);
         }}
       />
+      )}
+      {feedbackAboutModal.open && (
       <FeedbackAboutModal
         open={feedbackAboutModal.open}
         mode={feedbackAboutModal.mode}
         onClose={() => setFeedbackAboutModal((prev) => ({ ...prev, open: false }))}
         onSubmitted={(msg) => showToast(msg)}
       />
+      )}
+      </Suspense>
 
       {/* Print / Save PDF Multi-Page Output Container */}
       <PrintDocumentStack

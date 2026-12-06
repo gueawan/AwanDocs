@@ -20,7 +20,7 @@ interface StatusBarProps {
   onToggleFocusMode: () => void;
 }
 
-export const StatusBar: React.FC<StatusBarProps> = ({
+export const StatusBar: React.FC<StatusBarProps> = React.memo(({
   activeSectionTitle,
   pageLabel,
   stats,
@@ -265,4 +265,4 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       </div>
     </footer>
   );
-};
+});

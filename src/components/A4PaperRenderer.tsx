@@ -39,19 +39,21 @@ import {
   getMediaElement,
   InteractiveMediaOverlay,
 } from './InteractiveMediaOverlay';
-import {
-  buildInteractiveShapeHtml,
+import { TableBorderPreset, TableToolbar } from './TableToolbar';
+import { plainTextToSanitizedHtml, sanitizePastedHtml } from '../utils/pasteSanitizer';
+import type {
   DrawingCanvasConfig,
   ExtendedShapeKind,
   ShapeDashStyle,
   SmartArtConfig,
-} from './WordInsertBuilders';
-import { ChartConfig } from './WordChartModal';
+} from './modals/WordInsertBuilders';
+import type { ChartConfig } from './modals/WordChartModal';
 
 export interface SurfaceContextMenuPayload {
   x: number;
   y: number;
   mode: 'text' | 'media';
+  inTable?: boolean;
   selectedText: string;
   wordUnderCursor: string;
   targetMediaEl: HTMLElement | null;
@@ -81,6 +83,7 @@ interface EditableRichSurfaceProps {
   onEditorMouseUp?: () => void;
   onOpenHyperlink?: () => void;
   onInsertPageBreak?: () => void;
+  onInsertTableCaption?: () => void;
   onNavigateSection?: (sectionId: string) => void;
   onEditSmartArt?: (config: SmartArtConfig, onApplyHtml: (newHtml: string) => void) => void;
   onEditChart?: (config: ChartConfig, onApplyHtml: (newHtml: string) => void) => void;
@@ -117,6 +120,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   onEditorMouseUp,
   onOpenHyperlink,
   onInsertPageBreak,
+  onInsertTableCaption,
   onNavigateSection,
   onEditSmartArt,
   onEditChart,
@@ -127,6 +131,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   const surfaceBoxRef = useRef<HTMLDivElement | null>(null);
   const shapeTextInputRef = useRef<HTMLInputElement | null>(null);
   const lastHtmlRef = useRef<string>('');
+  const plainPasteFlagRef = useRef<boolean>(false);
 
   // Active contextual selections inside Manual Mode
   const activeCellRef = useRef<HTMLTableCellElement | null>(null);
@@ -136,6 +141,8 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   const [selectedMediaEl, setSelectedMediaEl] = useState<HTMLElement | null>(null);
   const [cropMode, setCropMode] = useState(false);
   const [tableMenuOpen, setTableMenuOpen] = useState(false);
+  const [tableBorderPreset, setTableBorderPreset] = useState<TableBorderPreset>('all');
+  const [tableRepeatHeader, setTableRepeatHeader] = useState<boolean>(true);
   const [imageMenuState, setImageMenuState] = useState<{
     open: boolean;
     widthPct: number;
@@ -252,8 +259,20 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     const cell = node.closest('td, th') as HTMLTableCellElement | null;
     if (cell && targetRef.current?.contains(cell)) {
       activeCellRef.current = cell;
+      const tbl = cell.closest('table');
+      if (tbl) {
+        setTableBorderPreset(
+          tbl.classList.contains('borderless')
+            ? 'none'
+            : tbl.classList.contains('horizontal-only')
+              ? 'academic'
+              : 'all'
+        );
+        const attr = tbl.getAttribute('data-repeat-header');
+        setTableRepeatHeader(attr !== 'false' && Boolean(tbl.querySelector('thead') || tbl.rows[0]?.cells[0]?.tagName === 'TH'));
+      }
       setTableMenuOpen(true);
-    } else {
+    } else if (!node.closest('[data-table-toolbar="true"]')) {
       activeCellRef.current = null;
       setTableMenuOpen(false);
     }
@@ -314,10 +333,18 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       wordUnderCursor = `${left}${right}`;
     }
 
+    const hitCell = targetNode?.closest('td, th') as HTMLTableCellElement | null;
+    const inTable = Boolean(hitCell && targetRef.current?.contains(hitCell));
+    if (inTable && hitCell) {
+      activeCellRef.current = hitCell;
+      setTableMenuOpen(true);
+    }
+
     onOpenContextMenu({
       x: e.clientX,
       y: e.clientY,
       mode: 'text',
+      inTable,
       selectedText,
       wordUnderCursor,
       targetMediaEl: null,
@@ -325,7 +352,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     });
   };
 
-  const applyInteractiveShapeUpdate = (next: {
+  const applyInteractiveShapeUpdate = async (next: {
     text?: string;
     fill?: string;
     stroke?: string;
@@ -343,6 +370,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       dashStyle: next.dashStyle !== undefined ? next.dashStyle : shapeMenuState.dashStyle,
     };
     setShapeMenuState((prev) => ({ ...prev, ...updated }));
+    const { buildInteractiveShapeHtml } = await import('./modals/WordShapesCatalog');
     const wrapper = document.createElement('div');
     wrapper.innerHTML = buildInteractiveShapeHtml(
       updated.kind,
@@ -461,6 +489,22 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     emitHtml();
   };
 
+  const handleAddTableRowAbove = () => {
+    const cell = activeCellRef.current;
+    const row = cell?.parentElement as HTMLTableRowElement | null;
+    if (!row) return;
+    const colCount = Math.max(1, row.cells.length);
+    const newRow = document.createElement('tr');
+    const isThRow = row.cells[0]?.tagName === 'TH';
+    for (let i = 0; i < colCount; i++) {
+      const td = document.createElement(isThRow ? 'th' : 'td');
+      td.textContent = isThRow ? 'Judul Kolom' : 'Isi baru';
+      newRow.appendChild(td);
+    }
+    row.insertAdjacentElement('beforebegin', newRow);
+    emitHtml();
+  };
+
   const handleRemoveTableRow = () => {
     const cell = activeCellRef.current;
     const row = cell?.parentElement as HTMLTableRowElement | null;
@@ -473,7 +517,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     emitHtml();
   };
 
-  const handleAddTableCol = () => {
+  const handleAddTableCol = (side: 'left' | 'right' = 'right') => {
     const cell = activeCellRef.current;
     const table = cell?.closest('table');
     if (!cell || !table) return;
@@ -482,7 +526,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       const tag = rIdx === 0 && tr.cells[0]?.tagName === 'TH' ? 'th' : 'td';
       const newCell = document.createElement(tag);
       newCell.textContent = tag === 'th' ? 'Kolom Baru' : 'Data';
-      const refCell = tr.cells[colIdx + 1] || null;
+      const refCell = side === 'left' ? tr.cells[colIdx] || null : tr.cells[colIdx + 1] || null;
       tr.insertBefore(newCell, refCell);
     });
     emitHtml();
@@ -558,17 +602,43 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     emitHtml();
   };
 
-  const handleCycleTableBorder = () => {
+  const handleSetTableBorderPreset = (preset: TableBorderPreset) => {
     const table = activeCellRef.current?.closest('table');
     if (!table) return;
-    if (table.classList.contains('horizontal-only')) {
-      table.classList.remove('horizontal-only');
-      table.classList.add('borderless');
-    } else if (table.classList.contains('borderless')) {
-      table.classList.remove('borderless');
-    } else {
-      table.classList.add('horizontal-only');
+    table.classList.remove('horizontal-only', 'borderless');
+    if (preset === 'academic') table.classList.add('horizontal-only');
+    else if (preset === 'none') table.classList.add('borderless');
+    setTableBorderPreset(preset);
+    emitHtml();
+  };
+
+  const handleToggleRepeatHeaderRow = () => {
+    const table = activeCellRef.current?.closest('table');
+    if (!table || table.rows.length === 0) return;
+    const nextVal = !tableRepeatHeader;
+    table.setAttribute('data-repeat-header', nextVal ? 'true' : 'false');
+    const firstRow = table.rows[0];
+    if (nextVal && firstRow) {
+      // Promote first row into <thead> with <th> cells so print & DOCX repeat header across pages
+      let thead = table.querySelector('thead');
+      if (!thead) {
+        thead = document.createElement('thead');
+        table.insertBefore(thead, table.firstChild);
+      }
+      if (firstRow.parentElement !== thead) {
+        thead.appendChild(firstRow);
+      }
+      Array.from(firstRow.cells).forEach((c) => {
+        if (c.tagName.toLowerCase() === 'td') {
+          const th = document.createElement('th');
+          th.innerHTML = c.innerHTML;
+          if (c.colSpan > 1) th.colSpan = c.colSpan;
+          if (c.getAttribute('style')) th.setAttribute('style', c.getAttribute('style') || '');
+          c.replaceWith(th);
+        }
+      });
     }
+    setTableRepeatHeader(nextVal);
     emitHtml();
   };
 
@@ -639,6 +709,13 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         e.preventDefault();
         document.execCommand('underline');
         emitHtml();
+      } else if (lower === 'v' && e.shiftKey) {
+        // Ctrl+Shift+V: flag next paste event as plain text without formatting, or read clipboard directly if browser does not fire paste
+        plainPasteFlagRef.current = true;
+        window.setTimeout(() => {
+          plainPasteFlagRef.current = false;
+        }, 120);
+        return;
       } else if (lower === 'z' && !e.shiftKey) {
         e.preventDefault();
         if (onUndo) onUndo();
@@ -683,6 +760,29 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     }
   };
 
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    // Let native image-file paste proceed or handle text/HTML with Smart Paste Sanitizer
+    const htmlData = dt.getData('text/html');
+    const plainData = dt.getData('text/plain');
+    if (!htmlData && !plainData) return;
+
+    e.preventDefault();
+    const forcePlain = plainPasteFlagRef.current;
+    plainPasteFlagRef.current = false;
+
+    const sanitized =
+      forcePlain || !htmlData
+        ? plainTextToSanitizedHtml(plainData)
+        : sanitizePastedHtml(htmlData, plainData);
+
+    if (sanitized) {
+      document.execCommand('insertHTML', false, sanitized);
+      emitHtml(true);
+    }
+  };
+
   const colClass = columns === 3 ? 'a4-columns-3' : columns === 2 ? 'a4-columns-2' : '';
   const hypClass = hyphenation ? 'a4-hyphenate' : '';
 
@@ -697,114 +797,27 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
 
   return (
     <div className="relative">
-      {/* Contextual Floating Table Toolbar */}
-      {tableMenuOpen && (
-        <div
-          role="toolbar"
-          aria-label="Toolbar Kontekstual Tabel"
-          className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-[var(--m3-on-surface)]"
-        >
-          <span className="font-bold text-[var(--m3-primary)] px-1.5 flex items-center gap-1">
-            <TableProperties className="w-3.5 h-3.5" />
-            Tabel:
-          </span>
-          <button
-            type="button"
-            onClick={handleAddTableRow}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Plus className="w-3 h-3" /> Baris
-          </button>
-          <button
-            type="button"
-            onClick={handleRemoveTableRow}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-red-50 hover:text-red-700 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Minus className="w-3 h-3" /> Baris
-          </button>
-          <button
-            type="button"
-            onClick={handleAddTableCol}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Columns3 className="w-3 h-3" /> +Kolom
-          </button>
-          <button
-            type="button"
-            onClick={handleRemoveTableCol}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-red-50 hover:text-red-700 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Rows3 className="w-3 h-3" /> -Kolom
-          </button>
-          <button
-            type="button"
-            onClick={handleMergeCellRight}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Merge className="w-3 h-3" /> Merge
-          </button>
-          <button
-            type="button"
-            onClick={handleSplitCell}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <SplitSquareHorizontal className="w-3 h-3" /> Split
-          </button>
-          <button
-            type="button"
-            onClick={handleToggleTableAutoFit}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            <Maximize2 className="w-3 h-3" /> AutoFit
-          </button>
-          <button
-            type="button"
-            onClick={handleCycleTableBorder}
-            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer border border-[var(--m3-outline-variant)]"
-          >
-            Gaya Border
-          </button>
-
-          {/* 9-Position Cell Alignment Grid */}
-          <div className="grid grid-cols-3 gap-0.5 pl-1 border-l border-[var(--m3-outline-variant)]" title="Perataan 9 Posisi Sel">
-            {(['top', 'middle', 'bottom'] as const).map((va) =>
-              (['left', 'center', 'right'] as const).map((ha) => (
-                <button
-                  key={`${va}-${ha}`}
-                  type="button"
-                  title={`Rata ${va} ${ha}`}
-                  aria-label={`Rata sel ${va} ${ha}`}
-                  onClick={() => handleCellAlign9(va, ha)}
-                  className="h-2.5 w-2.5 rounded-[2px] bg-[var(--m3-outline-variant)] hover:bg-[var(--m3-primary)] cursor-pointer"
-                />
-              ))
-            )}
-          </div>
-
-          <div className="flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
-            {CELL_BG_SWATCHES.map((sw) => (
-              <button
-                key={sw.value}
-                type="button"
-                title={`Latar sel: ${sw.label}`}
-                aria-label={`Warna latar sel ${sw.label}`}
-                onClick={() => handleCellBgColor(sw.value)}
-                style={{ backgroundColor: sw.value }}
-                className="w-5 h-5 rounded-full border border-black/25 cursor-pointer hover:scale-110 transition-transform"
-              />
-            ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setTableMenuOpen(false)}
-            aria-label="Tutup Toolbar Tabel"
-            className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {/* Contextual Interactive Table Editor Toolbar */}
+      <TableToolbar
+        open={tableMenuOpen}
+        borderPreset={tableBorderPreset}
+        repeatHeaderRow={tableRepeatHeader}
+        onAddRowAbove={handleAddTableRowAbove}
+        onAddRowBelow={handleAddTableRow}
+        onDeleteRow={handleRemoveTableRow}
+        onAddColLeft={() => handleAddTableCol('left')}
+        onAddColRight={() => handleAddTableCol('right')}
+        onDeleteCol={handleRemoveTableCol}
+        onMergeRight={handleMergeCellRight}
+        onSplitCell={handleSplitCell}
+        onToggleAutoFit={handleToggleTableAutoFit}
+        onSetBorderPreset={handleSetTableBorderPreset}
+        onToggleRepeatHeaderRow={handleToggleRepeatHeaderRow}
+        onSetCellAlign={handleCellAlign9}
+        onSetCellBgColor={handleCellBgColor}
+        onInsertTableCaption={onInsertTableCaption}
+        onClose={() => setTableMenuOpen(false)}
+      />
 
       {/* Contextual Floating Resizable Image Toolbar */}
       {imageMenuState.open && (
@@ -955,7 +968,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             aria-label="Ketebalan garis bentuk"
             value={shapeMenuState.strokeWidth}
             onChange={(e) => applyInteractiveShapeUpdate({ strokeWidth: Number(e.target.value) })}
-            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-1.5 text-[11px] font-semibold"
+            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-1.5 text-[11px] font-semibold cursor-pointer"
           >
             <option value={1}>1 pt</option>
             <option value={2.2}>2 pt</option>
@@ -966,7 +979,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             aria-label="Gaya garis bentuk"
             value={shapeMenuState.dashStyle}
             onChange={(e) => applyInteractiveShapeUpdate({ dashStyle: e.target.value as ShapeDashStyle })}
-            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-1.5 text-[11px] font-semibold"
+            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-1.5 text-[11px] font-semibold cursor-pointer"
           >
             <option value="solid">Solid</option>
             <option value="dashed">Putus-putus</option>
@@ -1052,6 +1065,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           onMouseUp={() => onEditorMouseUp?.()}
           onKeyUp={(e) => inspectTargetContext(e.target)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           onInput={() => emitHtml(false)}
           className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
         />
@@ -1286,6 +1300,7 @@ interface SingleSheetProps {
   onEditorMouseUp?: () => void;
   onOpenHyperlink?: () => void;
   onInsertPageBreak?: () => void;
+  onInsertTableCaption?: () => void;
   onNavigateSection?: (sectionId: string) => void;
   onChangeHeaderText?: (val: string) => void;
   onChangeFooterText?: (val: string) => void;
@@ -1324,6 +1339,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   onEditorMouseUp,
   onOpenHyperlink,
   onInsertPageBreak,
+  onInsertTableCaption,
   onNavigateSection,
   onChangeHeaderText,
   onChangeFooterText,
@@ -1407,6 +1423,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     onOpenContextMenu,
     onUndo,
     onRedo,
+    onInsertTableCaption,
     hyphenation: hyphenationEnabled,
   };
 
@@ -1463,14 +1480,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                   if (e.key === 'Enter' || e.key === 'Escape') setEditingHeader(false);
                 }}
                 placeholder="Ketik teks header (misal: Judul Singkat Skripsi)..."
-                className="w-full text-right text-[9.5pt] bg-[var(--m3-surface-container)] text-black px-2 py-0.5 rounded border border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] font-serif"
+                className="w-full text-right text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
               />
             ) : !isStaticView ? (
               <button
                 type="button"
                 onClick={() => setEditingHeader(true)}
                 aria-label="Klik untuk mengedit Header halaman"
-                className="w-full text-right rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)]/70 transition-colors cursor-pointer italic min-h-[20px]"
+                className="w-full text-right rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
               >
                 {doc.headerText || (
                   <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
@@ -1907,14 +1924,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 if (e.key === 'Enter' || e.key === 'Escape') setEditingFooter(false);
               }}
               placeholder="Ketik catatan kaki / footer dokumen..."
-              className="w-full text-center text-[9.5pt] bg-[var(--m3-surface-container)] text-black px-2 py-0.5 rounded border border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] font-serif"
+              className="w-full text-center text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
             />
           ) : !isStaticView ? (
             <button
               type="button"
               onClick={() => setEditingFooter(true)}
               aria-label="Klik untuk mengedit Footer halaman"
-              className="w-full text-center text-[9.5pt] text-[#5F6368] rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)]/70 transition-colors cursor-pointer italic min-h-[20px]"
+              className="w-full text-center text-[9.5pt] text-[#5F6368] rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
             >
               {doc.footerText || (
                 <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">

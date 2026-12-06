@@ -18,6 +18,8 @@ import {
   saveDocumentToStorage,
   sortBibliography,
   STORAGE_KEY,
+  stripLeadingIndentArtifactsFromHtml,
+  stripLeadingParagraphWhitespaceAndTabs,
   toLowerRoman,
 } from './documentLogic';
 
@@ -255,5 +257,41 @@ test('computeDocumentStats calculates words, chars, paragraphs, reading time and
   });
   const loaded = mod.loadDocumentFromStorage(mockStorage);
   assert.equal(loaded?.pageSetup.watermarkText, 'DRAFT');
+});
+
+test('documentImporter & docxExporter strip leading tabs/spaces on indented paragraphs without touching internal tabs', () => {
+  // Importer: single leading tab, multiple tabs in separate spans, leading space/nbsp before tab
+  const c1 = stripLeadingIndentArtifactsFromHtml('&emsp;Berdasarkan hasil kajian Bab III.');
+  assert.equal(c1.hadLeadingTab, true);
+  assert.equal(c1.html, 'Berdasarkan hasil kajian Bab III.');
+
+  const c2 = stripLeadingIndentArtifactsFromHtml(
+    '<span style="font-size:12pt">&emsp;</span><span style="font-size:12pt">&emsp;</span>Paragraf Bab III.'
+  );
+  assert.equal(c2.hadLeadingTab, true);
+  assert.equal(c2.html, 'Paragraf Bab III.');
+
+  const c3 = stripLeadingIndentArtifactsFromHtml(' &nbsp;&emsp;  <strong>\tKata Pertama</strong> lanjutan.');
+  assert.equal(c3.hadLeadingTab, true);
+  assert.equal(c3.html, '<strong>Kata Pertama</strong> lanjutan.');
+
+  // Importer: internal tabs (e.g. Cover colon alignment or TOC) MUST stay untouched
+  const c4 = stripLeadingIndentArtifactsFromHtml('Nama&emsp;&emsp;:&emsp;Budi Santoso');
+  assert.equal(c4.hadLeadingTab, false);
+  assert.equal(c4.html, 'Nama&emsp;&emsp;:&emsp;Budi Santoso');
+
+  const c5 = stripLeadingIndentArtifactsFromHtml('\t\tNama\t:\tBudi');
+  assert.equal(c5.hadLeadingTab, true);
+  assert.equal(c5.html, 'Nama\t:\tBudi');
+
+  // Exporter: strip leading tabs, em-spaces, nbsp, and regular spaces while keeping internal tabs intact
+  assert.equal(
+    stripLeadingParagraphWhitespaceAndTabs('\t\t  \u2003\u00A0Paragraf isi Bab III.'),
+    'Paragraf isi Bab III.'
+  );
+  assert.equal(
+    stripLeadingParagraphWhitespaceAndTabs('Nama\t: Budi\u2003NIM\t: 210411'),
+    'Nama\t: Budi\u2003NIM\t: 210411'
+  );
 });
 

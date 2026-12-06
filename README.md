@@ -41,6 +41,12 @@ Di AwanDocs, alurnya dibikin lebih santai. Kamu cukup fokus nulis isi materinya 
 - **Bantuan Akademik:** Sitasi & Daftar Pustaka otomatis (APA 7th, IEEE, Chicago, Harvard, MLA), Footnote/Endnote, Cross-reference, dan cek typo.
 - **Alat Bantu Nulis:** Unified Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), penggaris (*Ruler*) cm, Split View, dan Focus Mode.
 
+### Beda Teknologi sama Microsoft Word
+
+Kalau Microsoft Word desktop itu dibangun pakai C/C++ sebagai aplikasi native yang ukurannya besar dan harus di-install dulu di perangkat, AwanDocs murni dibangun pakai teknologi web (**React, TypeScript, dan Vite**) supaya bisa langsung jalan di browser tanpa install apa-apa.
+
+Jujur aja, karena basisnya web (bukan C/C++), tentu ada keterbatasan teknis dibanding Word asli, terutama buat dokumen yang super berat atau layout yang kompleks banget. Tapi kelebihannya, AwanDocs jauh lebih ringan dan praktis kalau kamu cuma butuh langsung buka browser dan ngetik laporan atau skripsi saat itu juga.
+
 ### Catatan Jujur Soal AI
 
 Biar transparan dari awal: proyek ini memang dibuat dengan bantuan AI. Tapi semua ide, alur fitur, revisi tampilan, sampai ngecek dan ngebenerin bug tetap diarahkan sendiri dari awal sampai jadi (plus modal langganan **Google AI Pro** sendiri, hehe).
@@ -93,6 +99,12 @@ With AwanDocs, you just focus on writing the actual content. Open **Design → M
 - **Illustrations & Diagrams:** Full Shapes gallery (including Computer Science Flowchart shapes and *New Drawing Canvas*), SmartArt (27 layouts), interactive Charts with a mini spreadsheet, Math Equations, and Digital Signatures (eSignature).
 - **Academic Helpers:** Auto Citations & Bibliography (APA 7th, IEEE, Chicago, Harvard, MLA), Footnotes/Endnotes, Cross-references, and typo checks.
 - **Writing Comfort:** Unified Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), centimeter Rulers, Split View, and Focus Mode.
+
+### How It Differs from Microsoft Word
+
+While desktop Microsoft Word is built with C/C++ as a heavy native app you have to download and install first, AwanDocs is built purely with web tech (**React, TypeScript, and Vite**) so it runs straight in your browser with zero installation.
+
+To be honest, since it runs on the web instead of native C/C++, there are naturally some technical limits compared to the full desktop Word, especially for huge files or very complex layouts. On the flip side, it is much lighter and way more practical when you just want to open a browser and start typing a report right away.
 
 ### A Quick Note on AI
 

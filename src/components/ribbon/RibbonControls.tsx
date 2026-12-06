@@ -1,0 +1,902 @@
+import React, { useLayoutEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronDown } from 'lucide-react';
+import type {
+  CitationStyle,
+  ColumnLayout,
+  DocAccentColor,
+  DocumentViewMode,
+  PageBorderStyle,
+  PageColorKind,
+  PageMarginsCm,
+  PageMovementMode,
+  PageNumberingScheme,
+  PageNumberPosition,
+  PageOrientation,
+  PageSetupConfig,
+  PaperSizeKind,
+  RibbonTab,
+  ShapeEffectPreset,
+} from '../../types/document';
+import { DOC_ACCENT_HEX, PAGE_COLOR_HEX, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
+import {
+  QuickPartKind,
+  WORDART_STYLES,
+  WordArtStyleId,
+} from '../../data/wordArtPresets';
+import type { ExtendedShapeKind } from '../modals/WordShapesCatalog';
+
+
+export type VisualStyleId =
+  | 'normal'
+  | 'no-spacing'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'title'
+  | 'subtitle'
+  | 'quote'
+  | 'code';
+export type TextCaseMode = 'upper' | 'lower' | 'title' | 'sentence';
+export type TextEffectId =
+  | 'outline-blue'
+  | 'outline-orange'
+  | 'shadow-soft'
+  | 'shadow-3d'
+  | 'glow-blue'
+  | 'glow-gold'
+  | 'glow-purple'
+  | 'reflection'
+  | 'gradient-blue-cyan'
+  | 'gradient-gold'
+  | 'gradient-red-orange'
+  | 'hollow-thick'
+  | 'emboss-academic'
+  | 'neon-dark'
+  | 'classic-title'
+  | 'clear';
+
+export interface TextEffectPreset {
+  id: Exclude<TextEffectId, 'clear'>;
+  label: string;
+  inlineCss: string;
+  previewStyle: React.CSSProperties;
+  darkPreviewBg?: boolean;
+}
+
+export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
+  {
+    id: 'outline-blue',
+    label: 'Outline Biru',
+    inlineCss: '-webkit-text-stroke:0.9px #0B57D0;color:#FFFFFF;font-weight:700;',
+    previewStyle: { color: '#FFFFFF', WebkitTextStroke: '1px #0B57D0', fontWeight: 800 },
+  },
+  {
+    id: 'outline-orange',
+    label: 'Outline Oranye',
+    inlineCss: '-webkit-text-stroke:0.9px #EA580C;color:#FFFFFF;font-weight:700;',
+    previewStyle: { color: '#FFFFFF', WebkitTextStroke: '1px #EA580C', fontWeight: 800 },
+  },
+  {
+    id: 'shadow-soft',
+    label: 'Shadow Halus',
+    inlineCss: 'color:#1E293B;text-shadow:1.5px 1.5px 3px rgba(15,23,42,0.38);font-weight:700;',
+    previewStyle: { color: '#1E293B', textShadow: '1.5px 1.5px 3px rgba(15,23,42,0.4)', fontWeight: 800 },
+  },
+  {
+    id: 'shadow-3d',
+    label: 'Shadow Tegas 3D',
+    inlineCss: 'color:#0F172A;text-shadow:1px 1px 0 #94A3B8,2px 2px 0 #64748B,3px 3px 4px rgba(15,23,42,0.45);font-weight:800;',
+    previewStyle: {
+      color: '#0F172A',
+      textShadow: '1px 1px 0 #94A3B8, 2px 2px 0 #64748B, 3px 3px 4px rgba(15,23,42,0.45)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'glow-blue',
+    label: 'Glow Biru',
+    inlineCss: 'color:#0B57D0;text-shadow:0 0 8px rgba(11,87,208,0.65),0 0 2px rgba(11,87,208,0.45);font-weight:700;',
+    previewStyle: {
+      color: '#0B57D0',
+      textShadow: '0 0 7px rgba(11,87,208,0.7), 0 0 2px rgba(11,87,208,0.5)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'glow-gold',
+    label: 'Glow Emas',
+    inlineCss: 'color:#B45309;text-shadow:0 0 8px rgba(245,158,11,0.75),0 0 3px rgba(217,119,6,0.5);font-weight:700;',
+    previewStyle: {
+      color: '#B45309',
+      textShadow: '0 0 7px rgba(245,158,11,0.8), 0 0 3px rgba(217,119,6,0.55)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'glow-purple',
+    label: 'Glow Ungu',
+    inlineCss: 'color:#7E22CE;text-shadow:0 0 8px rgba(147,51,234,0.65),0 0 2px rgba(126,34,206,0.45);font-weight:700;',
+    previewStyle: {
+      color: '#7E22CE',
+      textShadow: '0 0 7px rgba(147,51,234,0.7), 0 0 2px rgba(126,34,206,0.5)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'reflection',
+    label: 'Refleksi Bawah',
+    inlineCss: 'color:#1D4ED8;display:inline-block;text-shadow:0 7px 3px rgba(29,78,216,0.28);-webkit-box-reflect:below -4px linear-gradient(transparent,rgba(0,0,0,0.24));font-weight:700;',
+    previewStyle: {
+      color: '#1D4ED8',
+      textShadow: '0 6px 2.5px rgba(29,78,216,0.32)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'gradient-blue-cyan',
+    label: 'Gradient Biru-Cyan',
+    inlineCss: 'background:linear-gradient(135deg,#0B57D0,#06B6D4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
+    previewStyle: {
+      background: 'linear-gradient(135deg, #0B57D0, #06B6D4)',
+      WebkitBackgroundClip: 'text',
+      WebkitTextFillColor: 'transparent',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'gradient-gold',
+    label: 'Gradient Emas',
+    inlineCss: 'background:linear-gradient(135deg,#92400E,#F59E0B,#FDE047);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
+    previewStyle: {
+      background: 'linear-gradient(135deg, #92400E, #F59E0B, #EAB308)',
+      WebkitBackgroundClip: 'text',
+      WebkitTextFillColor: 'transparent',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'gradient-red-orange',
+    label: 'Gradient Merah-Oranye',
+    inlineCss: 'background:linear-gradient(135deg,#B91C1C,#F97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
+    previewStyle: {
+      background: 'linear-gradient(135deg, #B91C1C, #F97316)',
+      WebkitBackgroundClip: 'text',
+      WebkitTextFillColor: 'transparent',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'hollow-thick',
+    label: 'Fill Transparan + Outline Tebal',
+    inlineCss: 'color:transparent;-webkit-text-stroke:1.4px #0F172A;font-weight:800;',
+    previewStyle: {
+      color: 'transparent',
+      WebkitTextStroke: '1.4px #0F172A',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'emboss-academic',
+    label: 'Emboss Akademik',
+    inlineCss: 'color:#334155;text-shadow:-1px -1px 0 rgba(255,255,255,0.9),1px 1px 1px rgba(15,23,42,0.52);font-weight:700;',
+    previewStyle: {
+      color: '#475569',
+      textShadow: '-1px -1px 0 rgba(255,255,255,0.95), 1px 1px 1.5px rgba(15,23,42,0.55)',
+      fontWeight: 800,
+    },
+  },
+  {
+    id: 'neon-dark',
+    label: 'Neon Gelap',
+    inlineCss: 'color:#E0F2FE;background-color:#0F172A;padding:0 3px;border-radius:3px;text-shadow:0 0 6px #38BDF8,0 0 12px #0284C7;font-weight:700;',
+    previewStyle: {
+      color: '#E0F2FE',
+      textShadow: '0 0 6px #38BDF8, 0 0 10px #0284C7',
+      fontWeight: 800,
+    },
+    darkPreviewBg: true,
+  },
+  {
+    id: 'classic-title',
+    label: 'Gaya Judul Klasik',
+    inlineCss: "color:#1E3A8A;font-family:Georgia,'Times New Roman',serif;letter-spacing:0.06em;text-shadow:1px 1px 0 rgba(30,58,138,0.22);font-weight:700;",
+    previewStyle: {
+      color: '#1E3A8A',
+      fontFamily: "Georgia, 'Times New Roman', serif",
+      letterSpacing: '0.06em',
+      textShadow: '1px 1px 0 rgba(30,58,138,0.25)',
+      fontWeight: 700,
+    },
+  },
+];
+export type ParagraphBorderStyle = 'none' | 'all' | 'bottom' | 'top' | 'left';
+export type ShapeKind = ExtendedShapeKind;
+export type BreakKind = 'page' | 'column' | 'section-next' | 'section-continuous';
+export type DocStyleSetId = 'academic-classic' | 'modern-clean' | 'journal-garamond' | 'tech-report';
+export type ArrangeAction =
+  | 'front'
+  | 'back'
+  | 'forward'
+  | 'backward'
+  | 'align-left'
+  | 'align-center'
+  | 'align-right'
+  | 'rotate-90r'
+  | 'rotate-90l'
+  | 'flip-h'
+  | 'flip-v'
+  | 'wrap-inline'
+  | 'wrap-square'
+  | 'wrap-infront'
+  | 'wrap-behind';
+
+export interface ActiveFormatState {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  strikeThrough: boolean;
+  subscript: boolean;
+  superscript: boolean;
+  align: 'left' | 'center' | 'right' | 'justify';
+}
+
+export interface WordRibbonProps {
+  activeTab: RibbonTab;
+  onSelectTab: (tab: RibbonTab) => void;
+  disabledFormatting?: boolean;
+  pageSetup: PageSetupConfig;
+  citationStyle: CitationStyle;
+  onChangeCitationStyle: (style: CitationStyle) => void;
+  viewMode: 'single' | 'all';
+  onChangeViewMode: (mode: 'single' | 'all') => void;
+  readMode: boolean;
+  onToggleReadMode: () => void;
+  focusMode: boolean;
+  onToggleFocusMode: () => void;
+  showRulers: boolean;
+  onToggleRulers: () => void;
+  showGridlines: boolean;
+  onToggleGridlines: () => void;
+  drawerOpen: boolean;
+  onToggleDrawer: () => void;
+  onZoomReset100: () => void;
+  onZoomPageWidth: () => void;
+  templatePanelOpen: boolean;
+  onToggleTemplatePanel: () => void;
+  onOpenTemplates: () => void;
+  onJumpToSectionKind: (
+    kind: 'cover' | 'pengesahan' | 'abstrak' | 'daftar_isi' | 'daftar_gambar' | 'daftar_tabel' | 'daftar_pustaka'
+  ) => void;
+  // File
+  isImporting?: boolean;
+  isExporting?: boolean;
+  onNewBlankDocument: () => void;
+  onTriggerImportFile: () => void;
+  onSaveProjectJson: () => void;
+  onExportDocx: () => void;
+  onPrintPdf: () => void;
+  onExportMarkdown: () => void;
+  onCopyPlainText: () => void;
+  // Home
+  activeFormats: ActiveFormatState;
+  formatPainterActive: boolean;
+  onToggleFormatPainter: () => void;
+  onClipboardPaste: () => void;
+  onClipboardCut: () => void;
+  onClipboardCopy: () => void;
+  onExecCommand: (cmd: string, value?: string) => void;
+  onApplyVisualStyle: (styleId: VisualStyleId) => void;
+  activeVisualStyle: VisualStyleId;
+  onChangeFontFamily: (font: string) => void;
+  onChangeFontSize: (pt: number) => void;
+  onStepFontSize: (direction: 'up' | 'down') => void;
+  onTransformCase: (mode: TextCaseMode) => void;
+  onChangeLineSpacing: (spacing: number) => void;
+  onInsertMultilevelList: () => void;
+  onToggleFirstLineIndent: () => void;
+  onApplyParagraphShading: (color: string) => void;
+  onApplyParagraphBorder: (border: ParagraphBorderStyle) => void;
+  onSortText: (order: 'asc' | 'desc') => void;
+  showPilcrow: boolean;
+  onTogglePilcrow: () => void;
+  onClearFormatting: () => void;
+  onToggleFindReplace: () => void;
+  onSelectAllEditor: () => void;
+  // Insert
+  onInsertPageBreak: () => void;
+  onInsertBreak: (kind: BreakKind) => void;
+  onInsertBlankPage: () => void;
+  onQuickInsertTable: (rows: number, cols: number) => void;
+  onOpenInsertTable: () => void;
+  onOpenInsertImage: () => void;
+  onInsertShape: (shape: ShapeKind) => void;
+  onOpenDrawingCanvas?: () => void;
+  onOpenFreeformDraw?: () => void;
+  onOpenInsertIcon: () => void;
+  onOpenInsertSmartArt: () => void;
+  onOpenInsertChart: () => void;
+  onOpenInsertVideo: () => void;
+  onInsertTextBox: () => void;
+  onInsertQuickPart: (kind: QuickPartKind) => void;
+  onInsertWordArt: (styleId: WordArtStyleId) => void;
+  onToggleDropCap: () => void;
+  onOpenSignatureLine: () => void;
+  onOpenESignature: () => void;
+  onOpenInsertHyperlink: () => void;
+  onOpenInsertBookmark: () => void;
+  onOpenCrossReference: () => void;
+  onOpenInsertEquation: () => void;
+  onInsertFootnote: () => void;
+  onInsertEndnote: () => void;
+  onOpenInsertCitation: () => void;
+  onOpenInsertCaption: () => void;
+  onInsertSymbol: (symbol: string) => void;
+  onInsertCurrentDate: () => void;
+  onFocusHeader: () => void;
+  onFocusFooter: () => void;
+  // Design & Layout
+  onApplyStyleSet: (setId: DocStyleSetId) => void;
+  onUpdatePageSetup: (patch: Partial<PageSetupConfig>) => void;
+  onOpenPageSetupModal: () => void;
+  // References
+  onRefreshAutoIndexes: () => void;
+  // Mailings
+  mailMergeCount: number;
+  mailMergeIndex: number;
+  mailMergePreview: boolean;
+  onOpenMailMergeModal: () => void;
+  onInsertMailMergeField: (fieldTag: string) => void;
+  onToggleMailMergePreview: () => void;
+  onNavigateMailMerge: (target: 'first' | 'prev' | 'next' | 'last') => void;
+  onPrintAllMailMerge: () => void;
+  // Review
+  onOpenSpellCheck: () => void;
+  speechStatus: 'idle' | 'speaking' | 'paused';
+  onToggleReadAloud: () => void;
+  onStopReadAloud: () => void;
+  commentsPanelOpen: boolean;
+  openCommentCount: number;
+  onToggleCommentsPanel: () => void;
+  onOpenNewComment: () => void;
+  onNavigateComment: (direction: 'prev' | 'next') => void;
+  trackChangesEnabled: boolean;
+  onToggleTrackChanges: () => void;
+  onMarkTrackedDeletion: () => void;
+  onNavigateTrackedChange: (direction: 'prev' | 'next') => void;
+  onAcceptCurrentChange: () => void;
+  onRejectCurrentChange: () => void;
+  onAcceptAllTrackedChanges: () => void;
+  onRejectAllTrackedChanges: () => void;
+  onShowStatsSummary: () => void;
+  // Help
+  onOpenHelp: (tab: 'shortcuts' | 'guide') => void;
+  // Extended Desktop Word 1:1 handlers
+  onPasteWithMode?: (mode: 'keep' | 'merge' | 'plain') => void;
+  onApplyUnderlineStyle?: (style: 'solid' | 'double' | 'dashed') => void;
+  onApplyTextEffect?: (effect: TextEffectId) => void;
+  onInsertNumberingStyle?: (listType: 'decimal' | 'lower-alpha' | 'upper-alpha' | 'upper-roman' | 'lower-roman') => void;
+  onSelectObjects?: () => void;
+  onOpenAcademicTools?: () => void;
+  onOpenFontModal?: () => void;
+  onApplyCoverPreset?: (preset: 'skripsi' | 'makalah' | 'laporan' | 'modern') => void;
+  onOpenIsometricAssets?: () => void;
+  onCaptureScreenshot?: () => void;
+  onInsertTextFromFile?: () => void;
+  onSaveDesignDefault?: () => void;
+  onArrangeMedia?: (action: ArrangeAction) => void;
+  selectionPaneOpen?: boolean;
+  onToggleSelectionPane?: () => void;
+  onAddTextTocLevel?: (level: 0 | 1 | 2 | 3) => void;
+  onNextFootnote?: () => void;
+  onOpenManageSources?: () => void;
+  onOpenIndexGlossary?: () => void;
+  onOpenEnvelopeLabel?: (mode: 'envelope' | 'label' | 'rules') => void;
+  onInsertAddressBlock?: () => void;
+  onInsertGreetingLine?: () => void;
+  onHighlightMergeFields?: () => void;
+  onCheckMailMergeErrors?: () => void;
+  onOpenThesaurus?: () => void;
+  onOpenTranslate?: () => void;
+  restrictEditing?: boolean;
+  onToggleRestrictEditing?: () => void;
+  documentViewMode?: DocumentViewMode;
+  onChangeDocumentViewMode?: (mode: DocumentViewMode) => void;
+  pageMovement?: PageMovementMode;
+  onChangePageMovement?: (mode: PageMovementMode) => void;
+  onOpenImmersiveReader?: () => void;
+  onOpenZoomModal?: () => void;
+  onZoomOnePage?: () => void;
+  onZoomMultiplePages?: () => void;
+  splitView?: boolean;
+  onToggleSplitView?: () => void;
+  onOpenNewWindow?: () => void;
+  onOpenMacros?: () => void;
+  onOpenDocProperties?: () => void;
+  onOpenRecentDocuments?: () => void;
+  savedDocCount?: number;
+  onOpenFeedback?: () => void;
+  onOpenAbout?: () => void;
+}
+
+export const RIBBON_FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+export const RIBBON_MODE_STORAGE_KEY = 'awandocs_ribbon_mode_v1';
+
+export const LINE_SPACINGS = [
+  { label: '1.0', desc: 'Tunggal', value: 1.0 },
+  { label: '1.15', desc: 'Rapat', value: 1.15 },
+  { label: '1.5', desc: 'Standar Skripsi', value: 1.5 },
+  { label: '2.0', desc: 'Ganda', value: 2.0 },
+];
+
+// MS Word Theme Colors: 10 columns x 6 rows (1 main row + 5 light-to-dark shade tiers).
+// Columns: Putih/Abu, Hitam, Biru Navy, Biru Aksen, Oranye, Abu-abu, Emas, Biru Langit, Hijau, Merah Marun.
+export const THEME_COLOR_ROWS: Array<Array<{ hex: string; label: string }>> = [
+  [
+    { hex: '#FFFFFF', label: 'Putih' },
+    { hex: '#000000', label: 'Hitam' },
+    { hex: '#1F3864', label: 'Biru Navy' },
+    { hex: '#0B57D0', label: 'Biru Aksen' },
+    { hex: '#ED7D31', label: 'Oranye' },
+    { hex: '#7F7F7F', label: 'Abu-abu' },
+    { hex: '#FFC000', label: 'Emas' },
+    { hex: '#5B9BD5', label: 'Biru Langit' },
+    { hex: '#70AD47', label: 'Hijau' },
+    { hex: '#9C4146', label: 'Merah Marun' },
+  ],
+  [
+    { hex: '#F2F2F2', label: 'Putih Gelap 5%' },
+    { hex: '#7F7F7F', label: 'Hitam Terang 50%' },
+    { hex: '#D9E1F2', label: 'Biru Navy Terang 80%' },
+    { hex: '#D3E3FD', label: 'Biru Aksen Terang 80%' },
+    { hex: '#FCE4D6', label: 'Oranye Terang 80%' },
+    { hex: '#EDEDED', label: 'Abu-abu Terang 80%' },
+    { hex: '#FFF2CC', label: 'Emas Terang 80%' },
+    { hex: '#DDEBF7', label: 'Biru Langit Terang 80%' },
+    { hex: '#E2EFDA', label: 'Hijau Terang 80%' },
+    { hex: '#F4DCDC', label: 'Merah Marun Terang 80%' },
+  ],
+  [
+    { hex: '#D9D9D9', label: 'Putih Gelap 15%' },
+    { hex: '#595959', label: 'Hitam Terang 35%' },
+    { hex: '#B4C6E7', label: 'Biru Navy Terang 60%' },
+    { hex: '#A8C7FA', label: 'Biru Aksen Terang 60%' },
+    { hex: '#F8CBAD', label: 'Oranye Terang 60%' },
+    { hex: '#DBDBDB', label: 'Abu-abu Terang 60%' },
+    { hex: '#FFE699', label: 'Emas Terang 60%' },
+    { hex: '#BDD7EE', label: 'Biru Langit Terang 60%' },
+    { hex: '#C6E0B4', label: 'Hijau Terang 60%' },
+    { hex: '#E8B8BA', label: 'Merah Marun Terang 60%' },
+  ],
+  [
+    { hex: '#BFBFBF', label: 'Putih Gelap 25%' },
+    { hex: '#3F3F3F', label: 'Hitam Terang 25%' },
+    { hex: '#8EA9DB', label: 'Biru Navy Terang 40%' },
+    { hex: '#669DF6', label: 'Biru Aksen Terang 40%' },
+    { hex: '#F4B084', label: 'Oranye Terang 40%' },
+    { hex: '#C9C9C9', label: 'Abu-abu Terang 40%' },
+    { hex: '#FFD966', label: 'Emas Terang 40%' },
+    { hex: '#9BC2E6', label: 'Biru Langit Terang 40%' },
+    { hex: '#A9D08E', label: 'Hijau Terang 40%' },
+    { hex: '#D48A8E', label: 'Merah Marun Terang 40%' },
+  ],
+  [
+    { hex: '#A5A5A5', label: 'Putih Gelap 35%' },
+    { hex: '#262626', label: 'Hitam Terang 15%' },
+    { hex: '#2F5597', label: 'Biru Navy Gelap 25%' },
+    { hex: '#0842A0', label: 'Biru Aksen Gelap 25%' },
+    { hex: '#C65911', label: 'Oranye Gelap 25%' },
+    { hex: '#636363', label: 'Abu-abu Gelap 25%' },
+    { hex: '#BF8F00', label: 'Emas Gelap 25%' },
+    { hex: '#2E75B6', label: 'Biru Langit Gelap 25%' },
+    { hex: '#548235', label: 'Hijau Gelap 25%' },
+    { hex: '#7A2E33', label: 'Merah Marun Gelap 25%' },
+  ],
+  [
+    { hex: '#7F7F7F', label: 'Putih Gelap 50%' },
+    { hex: '#0C0C0C', label: 'Hitam Terang 5%' },
+    { hex: '#162849', label: 'Biru Navy Gelap 50%' },
+    { hex: '#041E49', label: 'Biru Aksen Gelap 50%' },
+    { hex: '#833C0C', label: 'Oranye Gelap 50%' },
+    { hex: '#3B3B3B', label: 'Abu-abu Gelap 50%' },
+    { hex: '#806000', label: 'Emas Gelap 50%' },
+    { hex: '#1F4E78', label: 'Biru Langit Gelap 50%' },
+    { hex: '#375623', label: 'Hijau Gelap 50%' },
+    { hex: '#591D21', label: 'Merah Marun Gelap 50%' },
+  ],
+];
+
+export const STANDARD_COLORS: Array<{ hex: string; label: string }> = [
+  { hex: '#C00000', label: 'Merah Tua' },
+  { hex: '#FF0000', label: 'Merah' },
+  { hex: '#FFC000', label: 'Oranye' },
+  { hex: '#FFFF00', label: 'Kuning' },
+  { hex: '#92D050', label: 'Hijau Muda' },
+  { hex: '#00B050', label: 'Hijau' },
+  { hex: '#00B0F0', label: 'Biru Muda' },
+  { hex: '#0070C0', label: 'Biru' },
+  { hex: '#002060', label: 'Biru Tua' },
+  { hex: '#7030A0', label: 'Ungu' },
+];
+
+// 15 Standard MS Word Highlight Colors (5x3 grid).
+export const HIGHLIGHT_SWATCHES: Array<{ hex: string; label: string }> = [
+  { hex: '#FFFF00', label: 'Kuning' },
+  { hex: '#00FF00', label: 'Hijau Neon' },
+  { hex: '#00FFFF', label: 'Cyan' },
+  { hex: '#FF00FF', label: 'Pink' },
+  { hex: '#0000FF', label: 'Biru' },
+  { hex: '#FF0000', label: 'Merah' },
+  { hex: '#000080', label: 'Biru Tua' },
+  { hex: '#008080', label: 'Teal' },
+  { hex: '#008000', label: 'Hijau Tua' },
+  { hex: '#800080', label: 'Ungu' },
+  { hex: '#800000', label: 'Merah Tua' },
+  { hex: '#808000', label: 'Kuning Tua' },
+  { hex: '#808080', label: 'Abu Tua' },
+  { hex: '#C0C0C0', label: 'Abu Muda' },
+  { hex: '#000000', label: 'Hitam' },
+];
+export const SHADING_COLORS = [
+  { label: 'Tanpa Latar', value: 'transparent' },
+  { label: 'Biru Akademik', value: '#EDF2FA' },
+  { label: 'Kuning Lembut', value: '#FEF9C3' },
+  { label: 'Hijau Lembut', value: '#DCFCE7' },
+  { label: 'Merah Muda', value: '#FCE7F3' },
+  { label: 'Abu Netral', value: '#F1F5F9' },
+];
+
+export const BORDER_OPTIONS: Array<{ id: ParagraphBorderStyle; label: string }> = [
+  { id: 'none', label: 'Tanpa Garis Batas' },
+  { id: 'all', label: 'Semua Sisi (Kotak)' },
+  { id: 'bottom', label: 'Garis Bawah' },
+  { id: 'top', label: 'Garis Atas' },
+  { id: 'left', label: 'Garis Kiri Aksen' },
+];
+
+export const SPECIAL_SYMBOLS = [
+  'α', 'β', 'γ', 'δ', 'θ', 'λ', 'μ', 'π', 'σ', 'Ω',
+  '∑', '∫', '√', '±', '×', '÷', '≤', '≥', '≠', '≈',
+  '∞', '°', '©', '®', '™',
+  'ā', 'ī', 'ū', 'ṣ', 'ḍ', 'ṭ', 'ẓ', 'ḥ', '‘', '’',
+];
+
+export const MARGIN_PRESETS: Array<{ label: string; desc: string; margins: PageMarginsCm }> = [
+  { label: '4-4-3-3', desc: 'Skripsi', margins: { top: 4, left: 4, bottom: 3, right: 3 } },
+  { label: '3-3-3-3', desc: 'Makalah', margins: { top: 3, left: 3, bottom: 3, right: 3 } },
+  { label: 'Normal', desc: '2,54 cm', margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 } },
+  { label: 'Soal 2cm', desc: 'Hemat Soal 2 cm', margins: { top: 2, left: 2, bottom: 2, right: 2 } },
+];
+
+export const WATERMARK_PRESETS = [
+  { label: 'Tanpa Watermark', value: '' },
+  { label: 'DRAFT', value: 'DRAFT' },
+  { label: 'RAHASIA', value: 'RAHASIA' },
+  { label: 'SALINAN', value: 'SALINAN' },
+];
+
+export const VISUAL_STYLES: Array<{
+  id: VisualStyleId;
+  label: string;
+  preview: string;
+  previewClass: string;
+}> = [
+  { id: 'normal', label: 'Normal', preview: 'AaBbCc', previewClass: 'font-serif text-[11px] font-normal text-[var(--m3-on-surface)]' },
+  { id: 'no-spacing', label: 'Tanpa Spasi', preview: 'AaBbCc', previewClass: 'font-serif text-[10.5px] leading-none tracking-tight text-[var(--m3-on-surface)]' },
+  { id: 'h1', label: 'Heading 1', preview: 'BAB I', previewClass: 'font-serif text-[11px] font-bold uppercase text-[var(--m3-primary)]' },
+  { id: 'h2', label: 'Heading 2', preview: '1.1 Sub', previewClass: 'font-serif text-[11px] font-bold text-[var(--m3-on-surface)]' },
+  { id: 'h3', label: 'Heading 3', preview: '1.1.1 Rinci', previewClass: 'font-serif text-[10.5px] font-semibold italic text-[var(--m3-on-surface-variant)]' },
+  { id: 'title', label: 'Title', preview: 'Judul', previewClass: 'font-serif text-xs font-extrabold text-[var(--m3-on-surface)]' },
+  { id: 'subtitle', label: 'Subtitle', preview: 'Subjudul', previewClass: 'font-serif text-[10.5px] font-medium text-[var(--m3-on-surface-variant)]' },
+  { id: 'quote', label: 'Kutipan', preview: '“Kutipan”', previewClass: 'font-serif text-[10.5px] italic text-[var(--m3-primary)]' },
+  { id: 'code', label: 'Blok Kode', preview: 'code()', previewClass: 'font-mono text-[10.5px] text-[var(--m3-on-surface)]' },
+];
+
+export const CASE_OPTIONS: Array<{ mode: TextCaseMode; label: string; example: string }> = [
+  { mode: 'sentence', label: 'Sentence case', example: 'Huruf kapital di awal kalimat' },
+  { mode: 'lower', label: 'lowercase', example: 'semua huruf kecil' },
+  { mode: 'upper', label: 'UPPERCASE', example: 'SEMUA HURUF BESAR' },
+  { mode: 'title', label: 'Capitalize Each Word', example: 'Kapital Setiap Awal Kata' },
+];
+
+export const STYLE_SETS: Array<{
+  id: DocStyleSetId;
+  label: string;
+  shortLabel: string;
+  desc: string;
+  fontFamily: string;
+  accentColor: DocAccentColor;
+  accentHex: string;
+  titleAlign: 'center' | 'left';
+  lineGapClass: string;
+}> = [
+  { id: 'academic-classic', label: 'Akademik Klasik', shortLabel: 'Akademik', desc: 'Times New Roman 12pt · Spasi 1.5', fontFamily: "'Times New Roman', Times, serif", accentColor: 'ocean', accentHex: '#0B57D0', titleAlign: 'center', lineGapClass: 'gap-[3px]' },
+  { id: 'modern-clean', label: 'Modern Bersih', shortLabel: 'Modern', desc: 'Calibri 11pt · Spasi 1.15', fontFamily: "Calibri, 'Segoe UI', sans-serif", accentColor: 'emerald', accentHex: '#146C2E', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
+  { id: 'journal-garamond', label: 'Jurnal Garamond', shortLabel: 'Garamond', desc: 'Garamond 12pt · Spasi 1.15', fontFamily: 'Garamond, Georgia, serif', accentColor: 'violet', accentHex: '#6750A4', titleAlign: 'center', lineGapClass: 'gap-[2.5px]' },
+  { id: 'tech-report', label: 'Laporan Teknis', shortLabel: 'Teknis', desc: 'Arial 11pt · Spasi 1.15', fontFamily: 'Arial, Helvetica, sans-serif', accentColor: 'classic-black', accentHex: '#1E293B', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
+];
+
+export type PopoverKind =
+  | 'pasteMode'
+  | 'fontFamily'
+  | 'fontSize'
+  | 'underlineStyle'
+  | 'textEffects'
+  | 'lineSpacing'
+  | 'textColor'
+  | 'highlight'
+  | 'caseMenu'
+  | 'numberingStyle'
+  | 'sortMenu'
+  | 'shading'
+  | 'borders'
+  | 'stylesGallery'
+  | 'selectMenu'
+  | 'coverGallery'
+  | 'tableGrid'
+  | 'shapes'
+  | 'quickParts'
+  | 'wordArt'
+  | 'breaks'
+  | 'margins'
+  | 'pageNum'
+  | 'symbol'
+  | 'watermark'
+  | 'pageColor'
+  | 'pageBorder'
+  | 'shapeEffects'
+  | 'arrangeMenu'
+  | 'addTocLevel'
+  | 'quickJump'
+  | 'mergeField'
+  | null;
+
+/* Portal Popover (Never Clipped by Overflow) */
+interface RibbonPortalPopoverProps {
+  open: boolean;
+  anchorEl: HTMLElement | null;
+  widthPx: number;
+  align?: 'left' | 'right';
+  role?: string;
+  ariaLabel: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
+  open,
+  anchorEl,
+  widthPx,
+  align = 'left',
+  role = 'menu',
+  ariaLabel,
+  className = '',
+  children,
+}) => {
+  const [coords, setCoords] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open || !anchorEl) {
+      setCoords(null);
+      return;
+    }
+    const updatePosition = () => {
+      const rect = anchorEl.getBoundingClientRect();
+      const SAFE_PAD = 12;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const effectiveWidth = Math.min(widthPx, vw - SAFE_PAD * 2);
+      let left = align === 'right' ? rect.right - effectiveWidth : rect.left;
+      left = Math.max(SAFE_PAD, Math.min(left, vw - effectiveWidth - SAFE_PAD));
+      const top = Math.min(rect.bottom + 5, Math.max(SAFE_PAD, vh - 140));
+      const maxHeight = Math.max(150, vh - top - SAFE_PAD);
+      setCoords({ top, left, width: effectiveWidth, maxHeight });
+    };
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, anchorEl, widthPx, align]);
+
+  if (!open || !coords || typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      data-ribbon-popover="true"
+      role={role}
+      aria-label={ariaLabel}
+      style={{
+        position: 'fixed',
+        top: `${coords.top}px`,
+        left: `${coords.left}px`,
+        width: `${coords.width}px`,
+        maxHeight: `${coords.maxHeight}px`,
+      }}
+      className={`m3-popover-animate no-print z-[60] overflow-y-auto rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)] ${className}`}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+};
+
+/* Classic Stacked Ribbon Group Container with Uniform Full-Height Vertical Divider + Non-Clipping Bottom Label */
+export const RibbonGroup: React.FC<{
+  label: string;
+  children: React.ReactNode;
+}> = ({ label, children }) => (
+  <div
+    role="group"
+    aria-label={label}
+    className="group/rg flex items-stretch shrink-0 last:[&>.ribbon-sep]:hidden"
+  >
+    <div className="flex flex-col justify-between gap-1.5 px-2 group-first/rg:pl-0.5 shrink-0">
+      <div className="flex items-center gap-1 min-h-[62px]">{children}</div>
+      <div className="text-[11px] leading-[1.3] pb-0.5 font-medium text-[var(--m3-on-surface-variant)] text-center select-none whitespace-nowrap">
+        {label}
+      </div>
+    </div>
+    <span
+      aria-hidden="true"
+      className="ribbon-sep w-px bg-[var(--m3-outline-variant)]/60 self-stretch my-1 shrink-0"
+    />
+  </div>
+);
+
+/* Large Icon-Top Label-Bottom Classic Word Button (Locked 62px height for exact parity with 2-row & 3-row stacks) */
+export const BigBtn: React.FC<{
+  title: string;
+  label: string;
+  icon: React.ReactNode;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
+  active?: boolean;
+  primary?: boolean;
+  hasChevron?: boolean;
+}> = ({ title, label, icon, onClick, disabled, active, primary, hasChevron }) => (
+  <button
+    type="button"
+    title={title}
+    aria-label={title}
+    aria-pressed={active}
+    disabled={disabled}
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    className={`m3-tactile h-[62px] min-w-[46px] px-1.5 rounded-xl flex flex-col items-center justify-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer transition-colors shrink-0 box-border ${
+      primary
+        ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+        : active
+          ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] ring-1 ring-inset ring-[var(--m3-primary)]/45'
+          : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+    }`}
+  >
+    <span className="shrink-0 flex items-center justify-center">{icon}</span>
+    <span className="text-[10.5px] font-semibold leading-[1.15] text-center whitespace-nowrap flex items-center gap-0.5">
+      <span>{label}</span>
+      {hasChevron && <ChevronDown className="w-2.5 h-2.5 opacity-70 shrink-0" />}
+    </span>
+  </button>
+);
+
+/* Compact Mini Button for 2-Row Font / Paragraph Grids (Locked h-7 = 28px) */
+export const MiniBtn: React.FC<{
+  title: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
+  active?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ title, onClick, disabled, active, className = '', children }) => (
+  <button
+    type="button"
+    title={title}
+    aria-label={title}
+    aria-pressed={active}
+    disabled={disabled}
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    className={`m3-tactile h-7 min-w-7 px-1.5 rounded-md flex items-center justify-center gap-0.5 disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-[11px] font-semibold whitespace-nowrap shrink-0 box-border ${
+      active
+        ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] ring-1 ring-inset ring-[var(--m3-primary)]/45'
+        : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+    } ${className}`}
+  >
+    {children}
+  </button>
+);
+
+/* Slim Horizontal Row Button for 3-Row Vertical Stacks (3 x 20px + 2 x 1px = 62px exact match to BigBtn) */
+export const StackBtn: React.FC<{
+  title: string;
+  label: string;
+  icon?: React.ReactNode;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
+  active?: boolean;
+  hasChevron?: boolean;
+}> = ({ title, label, icon, onClick, disabled, active, hasChevron }) => (
+  <button
+    type="button"
+    title={title}
+    aria-label={title}
+    aria-pressed={active}
+    disabled={disabled}
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    className={`m3-tactile h-[20px] px-1.5 rounded-md flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-[10.5px] font-medium whitespace-nowrap text-left shrink-0 box-border ${
+      active
+        ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold ring-1 ring-inset ring-[var(--m3-primary)]/35'
+        : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+    }`}
+  >
+    {icon && <span className="shrink-0 flex items-center">{icon}</span>}
+    <span className="leading-[1.2]">{label}</span>
+    {hasChevron && <ChevronDown className="w-2.5 h-2.5 opacity-70 shrink-0 ml-auto" />}
+  </button>
+);
+
+/* Simplified 1-Row Button (Mobile & Compact Mode) */
+export const SimpleBtn: React.FC<{
+  title: string;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  disabled?: boolean;
+  active?: boolean;
+  children: React.ReactNode;
+}> = ({ title, onClick, disabled, active, children }) => (
+  <button
+    type="button"
+    title={title}
+    aria-label={title}
+    aria-pressed={active}
+    disabled={disabled}
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    className={`m3-tactile h-9 sm:h-7 min-w-8 px-2 rounded-lg flex items-center justify-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-[11px] font-semibold whitespace-nowrap shrink-0 ${
+      active
+        ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] ring-1 ring-[var(--m3-primary)]/40'
+        : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+    }`}
+  >
+    {children}
+  </button>
+);
+
+export const SimpleDivider = () => (
+  <div className="h-5 w-px bg-[var(--m3-outline-variant)] mx-1 shrink-0" />
+);
+
+
+export interface RibbonTabRuntimeProps {
+  ribbonProps: WordRibbonProps;
+  isClassic: boolean;
+  openPopover: PopoverKind;
+  togglePopover: (kind: Exclude<PopoverKind, null>, anchor: HTMLElement) => void;
+  activeFontColor: string;
+  activeHighlightColor: string;
+}
+
+export const isMarginEqual = (a: PageMarginsCm, b: PageMarginsCm) =>
+  Math.abs(a.top - b.top) < 0.05 &&
+  Math.abs(a.left - b.left) < 0.05 &&
+  Math.abs(a.bottom - b.bottom) < 0.05 &&
+  Math.abs(a.right - b.right) < 0.05;
+
+export const clampNum = (raw: string, min: number, max: number) => {
+  const parsed = parseFloat(raw);
+  if (!Number.isFinite(parsed)) return min;
+  return Math.min(max, Math.max(min, parsed));
+};
+
+export const normalizeHexColor = (raw: string): string | null => {
+  const cleaned = raw.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    return `#${cleaned.split('').map((c) => c + c).join('').toUpperCase()}`;
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return `#${cleaned.toUpperCase()}`;
+  }
+  return null;
+};

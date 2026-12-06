@@ -11,8 +11,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { MailMergeRecipient } from '../types/document';
-import { PuebiIssue } from '../utils/documentLogic';
+import { MailMergeRecipient } from '../../types/document';
+import { PuebiIssue } from '../../utils/documentLogic';
 export {
   buildChartHtml,
   buildChartSvgDataUrl,
@@ -188,7 +188,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
               setError('');
             }}
             placeholder="Contoh: Definisi_Utama atau Tabel_Evaluasi"
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
           {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
         </div>
@@ -354,7 +354,7 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
       </div>
@@ -537,7 +537,7 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
                 disabled={draft.length <= 1}
                 onClick={() => setDraft((prev) => prev.filter((item) => item.id !== rec.id))}
                 aria-label={`Hapus penerima ${idx + 1}`}
-                className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-30 cursor-pointer"
+                className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-30 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>

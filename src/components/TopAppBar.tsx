@@ -54,7 +54,7 @@ interface TopAppBarProps {
   quickSearchInputRef?: React.RefObject<HTMLInputElement | null>;
 }
 
-export const TopAppBar: React.FC<TopAppBarProps> = ({
+export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
   projectTitle,
   onProjectTitleChange,
   drawerOpen,
@@ -139,9 +139,9 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
     THEME_PALETTES.find((p) => p.id === themePalette) || THEME_PALETTES[0];
 
   return (
-    <header className="no-print relative h-14 shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 min-w-0">
+    <header className="no-print relative min-h-[60px] py-1.5 shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 min-w-0">
       {/* Left Zone: Drawer Toggle, Brand, QAT (Undo, Redo, Quick Save .DOCX), Editable Title & Save Status */}
-      <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
         <button
           type="button"
           onClick={onToggleDrawer}
@@ -209,7 +209,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
 
         <div className="h-5 w-px bg-[var(--m3-outline-variant)] hidden md:block shrink-0" />
 
-        <div className="flex items-center sm:flex-col sm:items-stretch min-w-0 sm:min-w-[110px] flex-1 max-w-xs overflow-hidden gap-1 sm:gap-0">
+        <div className="flex items-center sm:flex-col sm:items-stretch min-w-0 sm:min-w-[120px] flex-1 max-w-xs gap-1.5 sm:gap-1 py-0.5">
           <span
             title={saveStatusText}
             aria-label={saveStatusText}
@@ -223,9 +223,9 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
             value={projectTitle}
             onChange={(e) => onProjectTitleChange(e.target.value)}
             placeholder="Judul proyek dokumen..."
-            className="w-full min-w-0 text-[12.5px] sm:text-[13px] font-semibold text-[var(--m3-on-surface)] bg-transparent border border-transparent hover:border-[var(--m3-outline-variant)] focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface-container-low)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] rounded-lg px-1.5 sm:px-2 py-0.5 truncate transition-colors"
+            className="w-full min-w-0 h-7 text-[12.5px] sm:text-[13px] font-semibold text-[var(--m3-on-surface)] bg-transparent border border-transparent hover:border-[var(--m3-outline-variant)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/45 focus:bg-[var(--m3-surface-container-low)] rounded-md px-2 py-0.5 truncate transition-colors"
           />
-          <div className="hidden sm:flex items-center gap-1.5 px-2 text-[10.5px] text-[var(--m3-on-surface-variant)]">
+          <div className="hidden sm:flex items-center gap-1.5 px-2 text-[10.5px] leading-tight text-[var(--m3-on-surface-variant)] min-w-0">
             <span
               aria-hidden="true"
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
@@ -261,7 +261,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
               aria-label="Pencarian Cepat Alat dan Teks"
               className="m3-popover-animate fixed left-3 right-3 top-14 z-50 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 space-y-2 max-h-[calc(100dvh-5rem)] overflow-y-auto"
             >
-              <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)]">
+              <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
                 <Search className="w-4 h-4 text-[var(--m3-on-surface-variant)] shrink-0" />
                 <input
                   type="text"
@@ -283,7 +283,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                     }
                   }}
                   placeholder="Cari alat atau teks..."
-                  className="flex-1 min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] focus-visible:outline-none"
+                  className="flex-1 min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
                 />
                 <button
                   type="button"
@@ -332,7 +332,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
 
         {/* Desktop & Tablet Quick Search Tools & Text (Alt+Q) */}
         <div ref={quickBoxRef} className="relative hidden md:block w-48 lg:w-64">
-          <div className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:bg-[var(--m3-surface)] transition-colors">
+          <div className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 focus-within:bg-[var(--m3-surface)] transition-colors">
             <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
             <input
               ref={quickSearchInputRef}
@@ -358,7 +358,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
                 }
               }}
               placeholder="Cari alat atau teks (Alt+Q)..."
-              className="w-full min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus-visible:outline-none"
+              className="w-full min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
             />
           </div>
 
@@ -614,4 +614,4 @@ export const TopAppBar: React.FC<TopAppBarProps> = ({
       </div>
     </header>
   );
-};
+});

@@ -7,6 +7,7 @@
 @layer base {
   :root,
   :root[data-palette="ocean"] {
+    color-scheme: light;
     --m3-primary: #0B57D0;
     --m3-primary-hover: #0842A0;
     --m3-on-primary: #FFFFFF;
@@ -84,6 +85,7 @@
   /* Material Design 3 Dark Mode: Solid Neutral Dark Surfaces (#111318 / #1D2026) */
   :root.dark,
   :root.dark[data-palette] {
+    color-scheme: dark;
     --m3-primary: #8AB4F8;
     --m3-primary-hover: #A8C7FA;
     --m3-on-primary: #062E6F;
@@ -141,6 +143,31 @@
     color: var(--m3-on-surface);
   }
 
+  /* Ensure UI form controls & native dropdown menus adapt cleanly to Light/Dark Mode (excluding A4 paper) */
+  input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']),
+  select,
+  textarea {
+    color: var(--m3-on-surface);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--m3-on-surface-variant);
+    opacity: 0.78;
+  }
+
+  :root.dark select option,
+  :root.dark select optgroup {
+    background-color: var(--m3-surface);
+    color: var(--m3-on-surface);
+  }
+
+  .a4-sheet input::placeholder,
+  .a4-sheet textarea::placeholder {
+    color: #595E66;
+    opacity: 0.9;
+  }
+
   /* Base interaction affordances (R-39) and visible keyboard focus indicators (R-32) */
   a[href],
   button:not(:disabled),
@@ -164,14 +191,23 @@
     cursor: not-allowed;
   }
 
+  /* Crisp, non-clipping keyboard focus indicators (R-32) with zero double-border */
   a:focus-visible,
   button:focus-visible,
-  select:focus-visible,
-  input:focus-visible,
-  textarea:focus-visible,
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible,
+  input[type='range']:focus-visible,
   [tabindex]:not([tabindex='-1']):focus-visible {
     outline: 2px solid var(--m3-primary);
-    outline-offset: 2px;
+    outline-offset: -2px;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--m3-primary);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary) 35%, transparent);
   }
 }
 

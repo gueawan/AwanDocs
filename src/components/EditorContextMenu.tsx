@@ -55,6 +55,7 @@ export interface EditorContextMenuState {
   x: number;
   y: number;
   mode: 'text' | 'media';
+  inTable?: boolean;
   selectedText: string;
   wordUnderCursor: string;
   targetMediaEl: HTMLElement | null;
@@ -384,7 +385,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               title="Sorot Kuning (Highlight)"
               aria-label="Highlight Kuning"
               onClick={() => onExecCommand('hiliteColor', '#FEF08A')}
-              className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer text-amber-600"
+              className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer text-amber-600 dark:text-amber-400"
             >
               <Highlighter className="w-3.5 h-3.5" />
             </button>
@@ -544,16 +545,29 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 onClick={() => runAndClose(() => onPasteWithMode('plain'))}
                 className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
               >
-                Keep Text Only
+                Tempel Tanpa Format (Ctrl+Shift+V)
               </button>
             </div>
           )}
         </div>
+        <MenuRow
+          icon={<Clipboard className="w-3.5 h-3.5" />}
+          label="Tempel Tanpa Format"
+          shortcut="Ctrl+Shift+V"
+          onClick={() => runAndClose(() => onPasteWithMode('plain'))}
+        />
 
         <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
 
         {state.mode === 'text' ? (
           <>
+            {state.inTable && (
+              <MenuRow
+                icon={<Tag className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+                label="Sisipkan Keterangan Tabel..."
+                onClick={() => runAndClose(() => onInsertCaptionForMedia(document.body))}
+              />
+            )}
             <MenuRow
               icon={<Link2 className="w-3.5 h-3.5" />}
               label="Copy Link to Location..."

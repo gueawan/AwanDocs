@@ -49,7 +49,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
       aria-label="Cari dan Ganti Teks"
       className="no-print w-full max-w-2xl mx-auto mb-3 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl shadow-sm px-3.5 py-2.5 flex flex-wrap items-center gap-2"
     >
-      <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)]">
+      <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
         <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
         <input
           type="text"
@@ -60,7 +60,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
             setFeedback('');
           }}
           placeholder="Cari kata di bagian ini..."
-          className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+          className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
         />
         {findQuery.trim() && (
           <span className="text-[11px] font-mono tabular-nums text-[var(--m3-primary)] shrink-0">
@@ -69,7 +69,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)]">
+      <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
         <Replace className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
         <input
           type="text"
@@ -77,7 +77,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
           value={replaceQuery}
           onChange={(e) => setReplaceQuery(e.target.value)}
           placeholder="Ganti dengan..."
-          className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+          className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
         />
       </div>
 

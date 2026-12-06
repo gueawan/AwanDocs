@@ -1,4 +1,6 @@
-import { saveAs } from 'file-saver';
+import fileSaver from 'file-saver';
+const saveAs =
+  (fileSaver as unknown as { saveAs?: typeof fileSaver }).saveAs ?? fileSaver;
 import JSZip from 'jszip';
 import mammoth from 'mammoth';
 import { createDocumentFromTemplate } from '../data/templates';
@@ -12,7 +14,12 @@ import {
   PageSetupConfig,
   PaperSizeKind,
 } from '../types/document';
-import { DEFAULT_PAGE_SETUP_CONFIG, stripHtml } from './documentLogic';
+import {
+  DEFAULT_PAGE_SETUP_CONFIG,
+  stripHtml,
+  stripLeadingIndentArtifactsFromHtml,
+} from './documentLogic';
+export { stripLeadingIndentArtifactsFromHtml };
 
 export interface ImportDocumentResult {
   document: AwanDocument;
@@ -83,6 +90,33 @@ interface OpenXmlMetadata {
   hasTitlePg: boolean;
   sectionsPr: ParsedSectionPr[];
   hasMultiColumnTransition: boolean;
+}
+
+function normalizeParagraphFirstLineHtml(el: HTMLElement, sectionKind?: DocSection['kind']): string {
+  if (sectionKind === 'cover' || sectionKind === 'daftar_isi') {
+    return el.outerHTML;
+  }
+  const hasNoIndentClass =
+    el.classList.contains('no-indent') ||
+    el.classList.contains('no-spacing') ||
+    el.classList.contains('drop-cap') ||
+    el.classList.contains('table-caption');
+  const styleTextIndent = (el.style?.textIndent || '').trim();
+  const hasExplicitPositiveIndent =
+    /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(?:cm|mm|pt|in|px|em|rem)\s*$/i.test(styleTextIndent) &&
+    parseFloat(styleTextIndent) > 0;
+  const align = (el.style?.textAlign || '').trim().toLowerCase();
+  const usesAcademicFirstLine =
+    hasExplicitPositiveIndent || (!hasNoIndentClass && align !== 'center' && align !== 'right');
+
+  if (!usesAcademicFirstLine) {
+    return el.outerHTML;
+  }
+
+  const clone = el.cloneNode(true) as HTMLElement;
+  const { html } = stripLeadingIndentArtifactsFromHtml(clone.innerHTML, { stripLeadingSpaces: true });
+  clone.innerHTML = html;
+  return clone.outerHTML;
 }
 
 function escapeHtml(raw: string): string {
@@ -920,22 +954,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     return resolved || null;
   };
 
-  const stripLeadingParagraphTabs = (rawHtml: string): { html: string; hadLeadingTab: boolean } => {
-    let html = rawHtml;
-    let hadLeadingTab = false;
-    // Strip leading tab/em-space runs outside or immediately inside opening inline wrappers.
-    const leadingTabRe = /^((?:<(?:strong|b|em|i|u|span\b[^>]*)>\s*)*)(?:&emsp;|\u2003|\t)+(?:\s*(?:&emsp;|\u2003|\t|\u00A0|&nbsp;)*)/i;
-    let guard = 0;
-    while (guard++ < 8 && leadingTabRe.test(html)) {
-      hadLeadingTab = true;
-      html = html.replace(leadingTabRe, '$1');
-    }
-    // Remove empty inline tags left behind after stripping leading tabs.
-    html = html.replace(/^(?:<(?:strong|b|em|i|u|span\b[^>]*)>\s*<\/(?:strong|b|em|i|u|span)>\s*)+/gi, '');
-    // Collapse redundant consecutive tab runs inside paragraphs.
-    html = html.replace(/(?:&emsp;|\u2003|\t){2,}/g, '&emsp;');
-    return { html, hadLeadingTab };
-  };
+  const stripLeadingParagraphTabs = (rawHtml: string): { html: string; hadLeadingTab: boolean } =>
+    stripLeadingIndentArtifactsFromHtml(rawHtml, { stripLeadingSpaces: true });
 
   const renderTable = (tblEl: Element): string => {
     const tblPr = firstChild(tblEl, 'tblPr');
@@ -1336,19 +1356,31 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         }
         styles.push(...buildSpacingCss());
 
-        if (indHanging && indHanging > 100) {
+        const hasXmlHanging = Boolean(indHanging && indHanging > 100);
+        const hasXmlFirstLine = Boolean(indFirstLine && indFirstLine > 100);
+        const convertsLeadingTabToAcademicIndent =
+          !hasXmlHanging &&
+          !hasXmlFirstLine &&
+          hadLeadingTab &&
+          jc !== 'center' &&
+          jc !== 'right' &&
+          !isTocStyle &&
+          !isTocEntryLine(plainText) &&
+          plainText.length > 45;
+
+        if (hasXmlHanging) {
           classes.push('no-indent');
-          const leftCm = twipsToCm(Math.max(indLeft || indHanging, indHanging));
-          const hangCm = twipsToCm(indHanging);
+          const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+          const hangCm = twipsToCm(indHanging!);
           styles.push(`margin-left:${leftCm}cm`);
           styles.push(`text-indent:-${hangCm}cm`);
-        } else if (indFirstLine && indFirstLine > 100) {
-          const flCm = twipsToCm(indFirstLine);
+        } else if (hasXmlFirstLine) {
+          const flCm = twipsToCm(indFirstLine!);
           if (Math.abs(flCm - 1.27) > 0.12) {
             styles.push(`text-indent:${flCm}cm`);
           }
           if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-        } else if (hadLeadingTab && jc !== 'center' && jc !== 'right' && plainText.length > 45) {
+        } else if (convertsLeadingTabToAcademicIndent) {
           // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
           if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
         } else {
@@ -1360,9 +1392,11 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           styles.push(`margin-right:${twipsToCm(indRight)}cm`);
         }
 
+        const paragraphHtml =
+          hasXmlHanging || hasXmlFirstLine || convertsLeadingTabToAcademicIndent ? inlineHtml : rawInlineHtml;
         const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
         const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
-        sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${inlineHtml}</p>`);
+        sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${paragraphHtml}</p>`);
       }
     }
 
@@ -1457,7 +1491,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   };
 }
 
-function isTocEntryLine(text: string): boolean {
+export function isTocEntryLine(text: string): boolean {
   const clean = text.trim();
   if (!clean) return false;
   if (/(?:\.{2,}|\u2026|\t)\s*(?:[ivxlcdm]+|\d+)\s*$/i.test(clean)) return true;
@@ -1530,7 +1564,7 @@ function isSyntheticPlaceholderCover(sec: DocSection): boolean {
   return hasSyntheticMarker;
 }
 
-function deduplicateImportedFrontMatter(sections: DocSection[]): DocSection[] {
+export function deduplicateImportedFrontMatter(sections: DocSection[]): DocSection[] {
   if (sections.length <= 1) return sections;
   let cleaned = [...sections];
 
@@ -1759,7 +1793,10 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (isTocEntryLine(plainText) || plainText.length > 120) {
         if (!isTocEntryLine(plainText)) {
           const target = ensureBodySection();
-          target.contentHtml += `<p>${el.innerHTML}</p>`;
+          const { html: cleanBodyHtml } = stripLeadingIndentArtifactsFromHtml(el.innerHTML, {
+            stripLeadingSpaces: true,
+          });
+          target.contentHtml += `<p>${cleanBodyHtml}</p>`;
         }
         continue;
       }
@@ -1984,7 +2021,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
     if ((tag === 'h2' || (tag === 'p' && isSubbabHeadingText(plainText))) && currentBabId) {
       if (isTocEntryLine(plainText) || plainText.length > 120) {
         const target = ensureBodySection();
-        if (!isTocEntryLine(plainText)) target.contentHtml += `<p>${el.innerHTML}</p>`;
+        if (!isTocEntryLine(plainText)) {
+          const { html: cleanBodyHtml } = stripLeadingIndentArtifactsFromHtml(el.innerHTML, {
+            stripLeadingSpaces: true,
+          });
+          target.contentHtml += `<p>${cleanBodyHtml}</p>`;
+        }
         continue;
       }
       subCounter += 1;
@@ -2019,8 +2061,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
     const target = ensureBodySection();
     if (tag === 'table') {
       el.classList.add('academic-table');
+      target.contentHtml += el.outerHTML;
+    } else if (tag === 'p') {
+      target.contentHtml += normalizeParagraphFirstLineHtml(el, target.kind);
+    } else {
+      target.contentHtml += el.outerHTML;
     }
-    target.contentHtml += el.outerHTML;
   }
 
   if (sections.length === 0) {

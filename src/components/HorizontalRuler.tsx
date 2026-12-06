@@ -8,7 +8,7 @@ interface HorizontalRulerProps {
   onOpenPageSetup: () => void;
 }
 
-export const HorizontalRuler: React.FC<HorizontalRulerProps> = ({
+export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
   pageSetup,
   firstLineIndentCm = 1.27,
   onOpenPageSetup,
@@ -110,4 +110,4 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = ({
       </button>
     </div>
   );
-};
+});

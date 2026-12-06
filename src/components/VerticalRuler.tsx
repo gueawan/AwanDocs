@@ -7,7 +7,7 @@ interface VerticalRulerProps {
   onOpenPageSetup: () => void;
 }
 
-export const VerticalRuler: React.FC<VerticalRulerProps> = ({
+export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   pageSetup,
   onOpenPageSetup,
 }) => {
@@ -99,4 +99,4 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = ({
       </button>
     </div>
   );
-};
+});

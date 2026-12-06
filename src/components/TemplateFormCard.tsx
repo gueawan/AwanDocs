@@ -68,7 +68,7 @@ const M3Field: React.FC<M3FieldProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 py-2 text-[12.5px] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] transition-colors resize-y"
+        className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 py-2 text-[12.5px] text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 transition-colors resize-y"
       />
     ) : (
       <input
@@ -77,7 +77,7 @@ const M3Field: React.FC<M3FieldProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-[12.5px] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] transition-colors"
+        className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-[12.5px] text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 transition-colors"
       />
     )}
   </div>
@@ -277,7 +277,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                     id="meta-doc-type"
                     value={metadata.documentType}
                     onChange={(e) => onUpdateMetadata({ documentType: e.target.value })}
-                    className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-[12.5px] text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                    className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-[12.5px] text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   >
                     <option value="SKRIPSI">SKRIPSI</option>
                     <option value="PROPOSAL SKRIPSI">PROPOSAL SKRIPSI</option>
@@ -559,7 +559,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                         type="button"
                         onClick={() => onRemoveBibliography(item.id)}
                         aria-label={`Hapus referensi ${item.author}`}
-                        className="text-[var(--m3-on-surface-variant)] hover:text-red-600 p-1 rounded-full shrink-0 cursor-pointer"
+                        className="text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 p-1 rounded-full shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -636,7 +636,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       })
                     }
                     placeholder="Mulai mengetik paragraf akademik Anda di sini..."
-                    className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] transition-colors resize-y"
+                    className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 transition-colors resize-y"
                   />
                 </div>
               )}

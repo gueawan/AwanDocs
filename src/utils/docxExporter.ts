@@ -41,7 +41,9 @@ import {
   VerticalPositionRelativeFrom,
   WidthType,
 } from 'docx';
-import { saveAs } from 'file-saver';
+import fileSaver from 'file-saver';
+const saveAs =
+  (fileSaver as unknown as { saveAs?: typeof fileSaver }).saveAs ?? fileSaver;
 import { AwanDocument, DocSection, PageBorderStyle } from '../types/document';
 import {
   computePageNumbers,
@@ -53,7 +55,9 @@ import {
   getPaperDimensionsMm,
   PAGE_COLOR_HEX,
   sortBibliography,
+  stripLeadingParagraphWhitespaceAndTabs,
 } from './documentLogic';
+export { stripLeadingParagraphWhitespaceAndTabs };
 
 const TWIPS_PER_MM = 56.6929133858;
 const TWIPS_PER_CM = 566.929133858;
@@ -867,6 +871,29 @@ function getAlignmentFromElement(
   return fallback;
 }
 
+function cloneAndStripLeadingIndentFromElement(el: HTMLElement): HTMLElement {
+  const clone = el.cloneNode(true) as HTMLElement;
+  const stripLead = (node: Node): boolean => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const cleaned = stripLeadingParagraphWhitespaceAndTabs(node.textContent || '');
+      node.textContent = cleaned;
+      return cleaned.length > 0;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = (node as HTMLElement).tagName.toLowerCase();
+      if (tag === 'img' || tag === 'svg' || tag === 'br' || tag === 'hr') {
+        return true;
+      }
+      for (let i = 0; i < node.childNodes.length; i++) {
+        if (stripLead(node.childNodes[i])) return true;
+      }
+    }
+    return false;
+  };
+  stripLead(clone);
+  return clone;
+}
+
 function extractParagraphIndent(
   el: HTMLElement,
   ctx: DocxRenderContext,
@@ -885,13 +912,20 @@ function extractParagraphIndent(
   let firstLine: number | undefined;
   let hanging: number | undefined;
 
+  const explicitAlign = (el.style?.textAlign || '').trim().toLowerCase();
   if (styleTextIndent !== undefined) {
     if (styleTextIndent < 0) {
       hanging = Math.abs(styleTextIndent);
     } else if (styleTextIndent > 0) {
       firstLine = styleTextIndent;
     }
-  } else if (!el.classList.contains('no-indent') && !el.classList.contains('no-spacing') && !el.classList.contains('drop-cap')) {
+  } else if (
+    !el.classList.contains('no-indent') &&
+    !el.classList.contains('no-spacing') &&
+    !el.classList.contains('drop-cap') &&
+    explicitAlign !== 'center' &&
+    explicitAlign !== 'right'
+  ) {
     firstLine = mmToTwips(12.7);
   }
 
@@ -979,6 +1013,7 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
     for (let i = 0; i < maxCols; i++) columnWidths.push(equalW);
   }
 
+  const repeatHeaderAttr = el.getAttribute('data-repeat-header');
   const rows: TableRow[] = [];
   trEls.forEach((tr, rowIdx) => {
     const isInThead = tr.parentElement?.tagName.toLowerCase() === 'thead';
@@ -988,7 +1023,12 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
     if (rawCells.length === 0) return;
 
     const allTh = rawCells.every((c) => c.tagName.toLowerCase() === 'th');
-    const isHeaderRow = isInThead || (rowIdx === 0 && allTh);
+    const isHeaderRow =
+      repeatHeaderAttr === 'false'
+        ? false
+        : repeatHeaderAttr === 'true'
+          ? rowIdx === 0 || isInThead || allTh
+          : isInThead || (rowIdx === 0 && allTh);
     const cells: TableCell[] = [];
     let colCursor = 0;
 
@@ -1154,8 +1194,8 @@ function htmlToDocxBlocks(
 
   const processNode = (node: Node) => {
     if (node.nodeType === Node.TEXT_NODE) {
-      const trimmed = (node.textContent || '').trim();
-      if (trimmed) {
+      const cleaned = stripLeadingParagraphWhitespaceAndTabs(node.textContent || '').trimEnd();
+      if (cleaned) {
         blocks.push(
           new Paragraph({
             alignment: AlignmentType.JUSTIFIED,
@@ -1166,7 +1206,7 @@ function htmlToDocxBlocks(
               after: ctx.paraAfterTwips,
             },
             indent: { firstLine: mmToTwips(12.7) },
-            children: [makeRun(trimmed, ctx.fontName, ctx.defaultHalfPt, { italics: italicDefault })],
+            children: [makeRun(cleaned, ctx.fontName, ctx.defaultHalfPt, { italics: italicDefault })],
           })
         );
       }
@@ -1462,28 +1502,10 @@ function htmlToDocxBlocks(
         return;
       }
       const indentObj = extractParagraphIndent(el, ctx, isTableCaption);
-      const cloneForRuns = indentObj?.firstLine
-        ? (() => {
-            const c = el.cloneNode(true) as HTMLElement;
-            // Prevent double indentation by stripping leading tab/em-space characters on paragraphs that already carry firstLine indent.
-            const stripLead = (n: Node): boolean => {
-              if (n.nodeType === Node.TEXT_NODE) {
-                const raw = n.textContent || '';
-                const cleaned = raw.replace(/^[\t\u2003]+/, '');
-                n.textContent = cleaned;
-                return cleaned.length > 0;
-              }
-              if (n.nodeType === Node.ELEMENT_NODE) {
-                for (let i = 0; i < n.childNodes.length; i++) {
-                  if (stripLead(n.childNodes[i])) return true;
-                }
-              }
-              return false;
-            };
-            stripLead(c);
-            return c;
-          })()
-        : el;
+      const cloneForRuns =
+        indentObj?.firstLine && indentObj.firstLine > 0
+          ? cloneAndStripLeadingIndentFromElement(el)
+          : el;
 
       const runs = parseInlineRuns(cloneForRuns, ctx, {
         bold: isTableCaption,
@@ -2504,6 +2526,13 @@ export function buildWordDocument(
     },
     sections: wordSections,
   });
+}
+
+export async function buildDocxUint8Array(doc: AwanDocument): Promise<Uint8Array> {
+  const svgPngMap = await collectRasterizedSvgs(doc);
+  const wordDoc = buildWordDocument(doc, svgPngMap);
+  const blob = await Packer.toBlob(wordDoc);
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
 export async function exportDocumentToDocx(doc: AwanDocument): Promise<string> {

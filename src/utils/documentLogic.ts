@@ -1164,13 +1164,59 @@ export const WORD_FONT_OPTIONS: WordFontOption[] = [
     cssStack: "'Plus Jakarta Sans', system-ui, sans-serif",
     category: 'Sans',
   },
-  {
-    label: 'Segoe UI',
-    value: 'Segoe UI',
-    cssStack: "'Segoe UI', 'Plus Jakarta Sans', system-ui, sans-serif",
-    category: 'Sans',
-  },
 ];
+
+const EMPTY_LEADING_INLINE_TAG_RE =
+  /^(?:<(?:strong|b|em|i|u|s|sub|sup|span\b[^>]*)>(?:[\s\u00A0\u200B\uFEFF]|&nbsp;)*<\/(?:strong|b|em|i|u|s|sub|sup|span)>)+/i;
+const LEADING_TAB_TOKEN_RE =
+  /^((?:<(?:strong|b|em|i|u|s|sub|sup|span\b[^>]*)>(?:[\s\u00A0\u200B\uFEFF]|&nbsp;)*)*)(?:[\s\u00A0\u2002\u2007\u200B\uFEFF]|&nbsp;|&ensp;)*(?:&emsp;|\u2003|\t|&#9;|&#x0*9;|&#8195;|&#x2003;)+(?:[\s\u00A0\u2002\u2003\u2007\u200B\uFEFF\t]|&nbsp;|&ensp;|&emsp;|&#9;|&#x0*9;|&#8195;|&#x2003;)*/i;
+const LEADING_SPACE_ONLY_RE =
+  /^((?:<(?:strong|b|em|i|u|s|sub|sup|span\b[^>]*)>)*)(?:[\s\u00A0\u2002\u2007\u200B\uFEFF]|&nbsp;|&ensp;)+/i;
+const LEADING_INDENT_WS_RE = /^[\t\u2003\u2002\u2007\u00A0\u200B\uFEFF \r\n]+/;
+
+/**
+ * Strips leading tabs (<w:tab/> -> &emsp;, literal \t) and excess leading spaces
+ * at the very start of an indented paragraph while preserving all internal tabs
+ * (e.g. colon alignment on Cover pages or page-number tabs in Table of Contents).
+ */
+export function stripLeadingIndentArtifactsFromHtml(
+  rawHtml: string,
+  options: { stripLeadingSpaces?: boolean } = {}
+): { html: string; hadLeadingTab: boolean } {
+  const { stripLeadingSpaces = true } = options;
+  let html = rawHtml;
+  let hadLeadingTab = false;
+
+  for (let pass = 0; pass < 16; pass++) {
+    const before = html;
+    html = html.replace(EMPTY_LEADING_INLINE_TAG_RE, '');
+
+    if (LEADING_TAB_TOKEN_RE.test(html)) {
+      hadLeadingTab = true;
+      html = html.replace(LEADING_TAB_TOKEN_RE, '$1');
+      html = html.replace(EMPTY_LEADING_INLINE_TAG_RE, '');
+      continue;
+    }
+
+    if (stripLeadingSpaces && LEADING_SPACE_ONLY_RE.test(html)) {
+      html = html.replace(LEADING_SPACE_ONLY_RE, '$1');
+      html = html.replace(EMPTY_LEADING_INLINE_TAG_RE, '');
+      continue;
+    }
+
+    if (html === before) break;
+  }
+
+  return { html, hadLeadingTab };
+}
+
+/**
+ * Strips leading tabs (\t, \u2003 em-space) and excess leading spaces from the
+ * start of an indented paragraph while preserving internal tabs and spaces.
+ */
+export function stripLeadingParagraphWhitespaceAndTabs(text: string): string {
+  return text.replace(LEADING_INDENT_WS_RE, '');
+}
 
 export function getFontCssStack(fontFamily: string): string {
   const found = WORD_FONT_OPTIONS.find(

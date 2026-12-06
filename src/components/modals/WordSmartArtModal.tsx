@@ -1079,14 +1079,14 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                         onChange={(e) =>
                           setNodes((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
                         }
-                        className="flex-1 min-w-0 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs"
+                        className="flex-1 min-w-0 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5 text-xs"
                       />
                       <button
                         type="button"
                         disabled={nodes.length <= 2}
                         onClick={() => setNodes((prev) => prev.filter((_, i) => i !== idx))}
                         aria-label={`Hapus node ${idx + 1}`}
-                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 disabled:opacity-30 cursor-pointer shrink-0"
+                        className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1102,7 +1102,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                       value={caption}
                       onChange={(e) => setCaption(e.target.value)}
                       placeholder="Kosongkan jika tanpa caption..."
-                      className="w-full h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs"
+                      className="w-full h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5 text-xs"
                     />
                   </div>
                 </div>

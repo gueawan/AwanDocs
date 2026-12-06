@@ -7,8 +7,8 @@ import {
   PageOrientation,
   PageSetupConfig,
   PaperSizeKind,
-} from '../types/document';
-import { formatCmFromMm, PAPER_SIZES_MM } from '../utils/documentLogic';
+} from '../../types/document';
+import { formatCmFromMm, PAPER_SIZES_MM } from '../../utils/documentLogic';
 
 interface PageSetupModalProps {
   open: boolean;
@@ -172,7 +172,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
                       pageNumberingScheme: e.target.value as PageNumberingScheme,
                     }))
                   }
-                  className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs font-semibold text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                  className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs font-semibold text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 >
                   <option value="academic">Akademik (Romawi i, ii &amp; Angka 1, 2)</option>
                   <option value="arabic">Semua Angka (1, 2, 3)</option>
@@ -272,7 +272,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
                     max="8"
                     value={draft.margins[field]}
                     onChange={(e) => setMargin(field, e.target.value)}
-                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] tabular-nums focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] tabular-nums focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   />
                 </div>
               ))}

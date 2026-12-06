@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpenCheck, Plus, Sigma, X } from 'lucide-react';
-import { BibliographyItem, CitationStyle } from '../types/document';
-import { formatCitationInline, sortBibliography } from '../utils/documentLogic';
+import { BibliographyItem, CitationStyle } from '../../types/document';
+import { formatCitationInline, sortBibliography } from '../../utils/documentLogic';
 
 /* 1. Equation Builder Modal */
 interface InsertEquationModalProps {
@@ -133,7 +133,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
                 type="text"
                 value={formula}
                 onChange={(e) => setFormula(e.target.value)}
-                className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm font-serif text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm font-serif text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
               />
             </div>
 
@@ -322,7 +322,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                       setError('');
                     }}
                     placeholder="Sugiyono"
-                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -335,7 +335,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                     value={year}
                     onChange={(e) => setYear(e.target.value)}
                     placeholder="2022"
-                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                    className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   />
                 </div>
               </div>
@@ -353,7 +353,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                     setError('');
                   }}
                   placeholder="Metode Penelitian Kuantitatif, Kualitatif, dan R&D"
-                  className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                  className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 />
               </div>
 
@@ -367,7 +367,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                   value={publisher}
                   onChange={(e) => setPublisher(e.target.value)}
                   placeholder="Alfabeta, Bandung"
-                  className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+                  className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 />
               </div>
 

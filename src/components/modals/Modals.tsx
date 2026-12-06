@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, ImagePlus, Link2, Plus, Table2, Upload, X } from 'lucide-react';
-import { TEMPLATE_PRESETS } from '../data/templates';
-import { DocSection, TemplateKind } from '../types/document';
+import { TEMPLATE_PRESETS } from '../../data/templates';
+import { DocSection, TemplateKind } from '../../types/document';
 
 interface ModalShellProps {
   open: boolean;
@@ -181,7 +181,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
               id="add-sec-parent"
               value={effectiveParentId}
               onChange={(e) => setParentId(e.target.value)}
-              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
             >
               {babList.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -209,7 +209,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
                 ? 'Contoh: BAB VI LAMPIRAN PENELITIAN'
                 : 'Contoh: 1.8 Hipotesis Penelitian'
             }
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
           {error && <span className="text-xs text-red-700 dark:text-red-400 px-1">{error}</span>}
         </div>
@@ -548,7 +548,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
             type="text"
             value={captionTitle}
             onChange={(e) => setCaptionTitle(e.target.value)}
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
 
@@ -564,7 +564,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
               max={10}
               value={rows}
               onChange={(e) => setRows(Number(e.target.value))}
-              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -578,7 +578,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
               max={8}
               value={cols}
               onChange={(e) => setCols(Number(e.target.value))}
-              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
             />
           </div>
         </div>
@@ -679,7 +679,7 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
             type="text"
             value={captionTitle}
             onChange={(e) => setCaptionTitle(e.target.value)}
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
 
@@ -783,7 +783,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
             value={label}
             onChange={(e) => setLabel(e.target.value)}
             placeholder="Contoh: Portal Jurnal Nasional"
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
 
@@ -803,7 +803,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
               setError('');
             }}
             placeholder="https://scholar.google.com"
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)]"
+            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
           {error && <span className="text-xs text-red-600 dark:text-red-400 px-1">{error}</span>}
         </div>

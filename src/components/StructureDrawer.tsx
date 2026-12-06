@@ -49,7 +49,7 @@ function getSectionIcon(kind: DocSection['kind']) {
   }
 }
 
-export const StructureDrawer: React.FC<StructureDrawerProps> = ({
+export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
   open,
   onCloseMobile,
   sections,
@@ -214,7 +214,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = ({
                         type="button"
                         onClick={() => onDeleteSection(section.id)}
                         aria-label={`Hapus ${section.title}`}
-                        className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 cursor-pointer"
+                        className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -240,7 +240,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = ({
                     }`}
                   >
                     <div className="overflow-hidden">
-                      <div className="ml-4 pl-3 border-l border-[var(--m3-outline-variant)] my-0.5 space-y-0.5">
+                      <div className="ml-4 pl-3 pr-1 py-0.5 border-l border-[var(--m3-outline-variant)] my-0.5 space-y-0.5">
                         {children.map((child) => {
                           const childActive = activeSectionId === child.id;
                           const childFilled = !!progress.filledMap[child.id];
@@ -303,7 +303,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = ({
                                   tabIndex={isCollapsed ? -1 : 0}
                                   onClick={() => onDeleteSection(child.id)}
                                   aria-label={`Hapus ${child.title}`}
-                                  className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 cursor-pointer"
+                                  className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-3 h-3" />
                                 </button>
@@ -344,4 +344,4 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = ({
       </aside>
     </>
   );
-};
+});
