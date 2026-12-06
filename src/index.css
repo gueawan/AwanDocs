@@ -1,0 +1,1045 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   Material Design 3 Tonal Surfaces & 5 Theme Palettes (Zero Blur / 60fps)
+   ========================================================================== */
+@layer base {
+  :root,
+  :root[data-palette="ocean"] {
+    --m3-primary: #0B57D0;
+    --m3-primary-hover: #0842A0;
+    --m3-on-primary: #FFFFFF;
+    --m3-secondary-container: #D3E3FD;
+    --m3-on-secondary-container: #041E49;
+    --m3-surface: #FFFFFF;
+    --m3-surface-container-low: #F3F6FA;
+    --m3-surface-container: #EDF2FA;
+    --m3-surface-container-high: #E2E9F4;
+    --m3-outline-variant: #D0D7E2;
+    --m3-on-surface: #1B1C1E;
+    --m3-on-surface-variant: #44474E;
+  }
+
+  :root[data-palette="emerald"] {
+    --m3-primary: #146C2E;
+    --m3-primary-hover: #0E5322;
+    --m3-on-primary: #FFFFFF;
+    --m3-secondary-container: #C4EED0;
+    --m3-on-secondary-container: #072711;
+    --m3-surface: #FFFFFF;
+    --m3-surface-container-low: #F3F7F4;
+    --m3-surface-container: #EBF3ED;
+    --m3-surface-container-high: #DFECE3;
+    --m3-outline-variant: #CAD6CE;
+    --m3-on-surface: #1A1C1A;
+    --m3-on-surface-variant: #424943;
+  }
+
+  :root[data-palette="violet"] {
+    --m3-primary: #6750A4;
+    --m3-primary-hover: #4F378B;
+    --m3-on-primary: #FFFFFF;
+    --m3-secondary-container: #EADDFF;
+    --m3-on-secondary-container: #21005D;
+    --m3-surface: #FFFFFF;
+    --m3-surface-container-low: #F6F4FA;
+    --m3-surface-container: #EFEBF7;
+    --m3-surface-container-high: #E5DFF1;
+    --m3-outline-variant: #D3CDE0;
+    --m3-on-surface: #1C1B1F;
+    --m3-on-surface-variant: #49454F;
+  }
+
+  :root[data-palette="terracotta"] {
+    --m3-primary: #9C4146;
+    --m3-primary-hover: #7D3035;
+    --m3-on-primary: #FFFFFF;
+    --m3-secondary-container: #FFDAD9;
+    --m3-on-secondary-container: #410006;
+    --m3-surface: #FFFFFF;
+    --m3-surface-container-low: #F9F5F5;
+    --m3-surface-container: #F4ECEC;
+    --m3-surface-container-high: #ECE0E0;
+    --m3-outline-variant: #DDD0D0;
+    --m3-on-surface: #201A1A;
+    --m3-on-surface-variant: #524343;
+  }
+
+  :root[data-palette="graphite"] {
+    --m3-primary: #3B4046;
+    --m3-primary-hover: #262A2E;
+    --m3-on-primary: #FFFFFF;
+    --m3-secondary-container: #DCE1E7;
+    --m3-on-secondary-container: #14171A;
+    --m3-surface: #FFFFFF;
+    --m3-surface-container-low: #F4F5F6;
+    --m3-surface-container: #ECEEF0;
+    --m3-surface-container-high: #E2E5E9;
+    --m3-outline-variant: #CFD4DA;
+    --m3-on-surface: #1A1C1E;
+    --m3-on-surface-variant: #474B50;
+  }
+
+  /* Material Design 3 Dark Mode: Solid Neutral Dark Surfaces (#111318 / #1D2026) */
+  :root.dark,
+  :root.dark[data-palette] {
+    --m3-primary: #8AB4F8;
+    --m3-primary-hover: #A8C7FA;
+    --m3-on-primary: #062E6F;
+    --m3-secondary-container: #1D375E;
+    --m3-on-secondary-container: #D3E3FD;
+    --m3-surface: #181B20;
+    --m3-surface-container-low: #111318;
+    --m3-surface-container: #1D2026;
+    --m3-surface-container-high: #272B33;
+    --m3-outline-variant: #343944;
+    --m3-on-surface: #E6E8EE;
+    --m3-on-surface-variant: #A6ACB8;
+  }
+
+  :root.dark[data-palette="emerald"] {
+    --m3-primary: #6DD58C;
+    --m3-primary-hover: #8CE2A5;
+    --m3-on-primary: #063816;
+    --m3-secondary-container: #163D23;
+    --m3-on-secondary-container: #C4EED0;
+  }
+
+  :root.dark[data-palette="violet"] {
+    --m3-primary: #D0BCFF;
+    --m3-primary-hover: #E0D2FF;
+    --m3-on-primary: #371E73;
+    --m3-secondary-container: #3A2963;
+    --m3-on-secondary-container: #EADDFF;
+  }
+
+  :root.dark[data-palette="terracotta"] {
+    --m3-primary: #FFB3B4;
+    --m3-primary-hover: #FFC8C9;
+    --m3-on-primary: #5D1218;
+    --m3-secondary-container: #572327;
+    --m3-on-secondary-container: #FFDAD9;
+  }
+
+  :root.dark[data-palette="graphite"] {
+    --m3-primary: #C4CAD2;
+    --m3-primary-hover: #DCE1E8;
+    --m3-on-primary: #1B1E22;
+    --m3-secondary-container: #32373F;
+    --m3-on-secondary-container: #E6E9EE;
+  }
+
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--m3-surface-container-low);
+    color: var(--m3-on-surface);
+  }
+
+  /* Base interaction affordances (R-39) and visible keyboard focus indicators (R-32) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='range']:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab']:not([aria-disabled='true']),
+  [role='switch']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible {
+    outline: 2px solid var(--m3-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Solid Tonal Canvas Background: Clean, Zero Gradient/Blur GPU Overhead */
+.awandocs-canvas {
+  background-color: var(--m3-surface-container-low);
+}
+
+/* Tactile 60fps GPU-friendly micro-interaction (M3 Emphasized curve, zero blur) */
+.m3-tactile {
+  transition:
+    transform 150ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    color 150ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.m3-tactile:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.m3-tactile:active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+  transition-duration: 100ms;
+  box-shadow: none;
+}
+
+/* Lightweight 60fps Ribbon, Popover & Modal Micro-Animations (Zero Blur) */
+@keyframes ribbonFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.m3-ribbon-enter {
+  animation: ribbonFadeIn 150ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes popoverEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m3-popover-enter,
+.m3-popover-animate {
+  animation: popoverEnter 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m3-modal-animate {
+  animation: modalEnter 200ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* Academic Paper Formatting: always crisp paper sheet even in Dark Mode */
+.a4-sheet {
+  width: var(--paper-w, 210mm);
+  min-height: var(--paper-h, 297mm);
+  background-color: var(--page-bg, #FFFFFF);
+  color: #000000;
+  font-family: var(--doc-font, 'Times New Roman', Times, Georgia, serif);
+  font-size: var(--doc-font-size, 12pt);
+  line-height: var(--doc-line-height, 1.5);
+  padding-top: var(--margin-top, 40mm);
+  padding-left: var(--margin-left, 40mm);
+  padding-bottom: var(--margin-bottom, 30mm);
+  padding-right: var(--margin-right, 30mm);
+  box-sizing: border-box;
+  position: relative;
+  border: 1px solid #D4D8DF;
+  border-radius: 2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: width 180ms ease-out, min-height 180ms ease-out, padding 180ms ease-out, background-color 150ms ease-out;
+}
+
+/* Page Borders (Single / Double / Dashed, visible on screen & print PDF) */
+.a4-sheet.page-border-single::before,
+.print-a4-page.page-border-single::before {
+  content: '';
+  position: absolute;
+  inset: 10mm;
+  border: 1.5px solid var(--doc-accent, #1F2937);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.a4-sheet.page-border-double::before,
+.print-a4-page.page-border-double::before {
+  content: '';
+  position: absolute;
+  inset: 10mm;
+  border: 4px double var(--doc-accent, #1F2937);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.a4-sheet.page-border-dashed::before,
+.print-a4-page.page-border-dashed::before {
+  content: '';
+  position: absolute;
+  inset: 10mm;
+  border: 1.5px dashed var(--doc-accent, #1F2937);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* View Tab: Alignment Gridlines on Paper (screen-only, never printed) */
+.a4-sheet.show-gridlines {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+  background-size: 10mm 10mm;
+}
+
+/* Hide horizontal scrollbar on Ribbon tab strip while preserving smooth scroll */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html.dark .a4-sheet {
+  border-color: #0B0D11;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.a4-content {
+  font-family: var(--doc-font, 'Times New Roman', Times, Georgia, serif);
+  font-size: var(--doc-font-size, 12pt);
+  line-height: var(--doc-line-height, 1.5);
+  color: #000000;
+  text-align: justify;
+  outline: none;
+}
+
+.a4-content p {
+  margin-top: var(--para-before, 0pt);
+  margin-bottom: var(--para-after, 6pt);
+  margin-left: var(--para-indent-left, 0cm);
+  margin-right: var(--para-indent-right, 0cm);
+  text-indent: 1.27cm;
+}
+
+/* Structured automatic pages (Cover, Persetujuan, Pengesahan, Daftar Pustaka) keep exact layout while editable */
+.a4-content.a4-structured-surface {
+  text-align: inherit;
+}
+
+.a4-content.a4-structured-surface p {
+  text-indent: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.a4-content p.drop-cap {
+  text-indent: 0;
+}
+
+.a4-content p.drop-cap::first-letter {
+  float: left;
+  font-size: 3.2em;
+  line-height: 0.85;
+  font-weight: 700;
+  padding-right: 6pt;
+  padding-top: 2pt;
+  color: var(--doc-accent, #0B57D0);
+}
+
+.a4-content ol.multilevel-list {
+  counter-reset: ml-item;
+  list-style-type: none;
+  padding-left: 1.2cm;
+}
+
+.a4-content ol.multilevel-list > li {
+  counter-increment: ml-item;
+}
+
+.a4-content ol.multilevel-list > li::before {
+  content: counters(ml-item, '.') '. ';
+  font-weight: 600;
+}
+
+.a4-content .doc-bookmark {
+  border-bottom: 1.5px dotted var(--doc-accent, #0B57D0);
+  background-color: rgba(11, 87, 208, 0.06);
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.a4-content .academic-endnote {
+  margin-top: 16pt;
+  padding: 8pt 10pt;
+  border-top: 2px solid var(--doc-accent, #1F2937);
+  background-color: var(--doc-accent-soft, #F8FAFC);
+  font-size: 10pt;
+  line-height: 1.35;
+  text-indent: 0;
+}
+
+.a4-content .academic-shape {
+  margin: 10pt auto;
+  text-align: center;
+  text-indent: 0;
+}
+
+.a4-content p.no-indent,
+.a4-content li p,
+.a4-content td p,
+.a4-content th p,
+.a4-content figcaption,
+.a4-content blockquote p,
+.a4-content aside.academic-textbox p,
+.a4-content .academic-footnote {
+  text-indent: 0;
+}
+
+.a4-content p.no-spacing {
+  margin-top: 0;
+  margin-bottom: 0;
+  line-height: 1.15;
+  text-indent: 0;
+}
+
+.a4-content aside.academic-textbox {
+  margin: 10pt 0;
+  padding: 9pt 12pt;
+  border: 1.25px solid var(--doc-accent, #0B57D0);
+  border-left-width: 4px;
+  background-color: var(--doc-accent-soft, #F3F6FA);
+  border-radius: 4px;
+  text-indent: 0;
+  page-break-inside: avoid;
+}
+
+.a4-content aside.academic-textbox p {
+  margin-top: 2pt;
+  margin-bottom: 2pt;
+}
+
+.a4-content .track-active-focus {
+  outline: 2px solid #D97706;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.22);
+}
+
+.a4-content a {
+  color: #0B57D0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.a4-content ins.track-ins {
+  background-color: #DBEAFE;
+  color: #0842A0;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.a4-content del.track-del {
+  background-color: #FEE2E2;
+  color: #B91C1C;
+  text-decoration: line-through;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+/* Multi-column paper layout applied ONLY to inner text flow container (never splits editor frame/focus ring) */
+.a4-content.a4-columns-2 {
+  column-count: 2;
+  column-gap: 8mm;
+  column-rule: 1px solid #CBD5E1;
+  column-fill: balance;
+}
+
+.a4-content.a4-columns-2 h1,
+.a4-content.a4-columns-2 .column-span-all,
+.a4-content.a4-columns-2 .exam-header-block,
+.a4-content.a4-columns-3 h1,
+.a4-content.a4-columns-3 .column-span-all,
+.a4-content.a4-columns-3 .exam-header-block {
+  column-span: all;
+}
+
+.a4-content.a4-columns-3 {
+  column-count: 3;
+  column-gap: 6mm;
+  column-rule: 1px solid #CBD5E1;
+  column-fill: balance;
+}
+
+.a4-content.a4-hyphenate {
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+.a4-content pre.academic-codeblock {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 9.5pt;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  padding: 8pt 10pt;
+  overflow-x: auto;
+  text-indent: 0;
+  line-height: 1.4;
+}
+
+/* Shape & SmartArt Visual Effects from Design Tab */
+.shape-fx-soft-shadow figure.academic-shape img,
+.shape-fx-soft-shadow figure.academic-smartart img {
+  filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.14));
+}
+
+.shape-fx-crisp-outline figure.academic-shape img,
+.shape-fx-crisp-outline figure.academic-smartart img {
+  filter: drop-shadow(2px 2px 0px rgba(15, 23, 42, 0.28));
+}
+
+/* Document View Modes */
+.a4-sheet.view-web-layout {
+  width: 100% !important;
+  max-width: 960px !important;
+  min-height: 60vh !important;
+  padding: 24px 32px !important;
+  box-shadow: none !important;
+  border: 1px solid var(--m3-outline-variant) !important;
+  border-radius: 16px !important;
+}
+
+.a4-sheet.view-draft-layout {
+  box-shadow: none !important;
+  border: 1px dashed #94A3B8 !important;
+}
+
+.a4-sheet.view-outline-layout .a4-content p:not(.outline-keep) {
+  opacity: 0.45;
+  font-size: 9.5pt;
+  line-height: 1.25;
+}
+
+/* Exam Paper Styling (Naskah Soal Ujian: 1-column Kop + 2-column Questions) */
+.a4-content .exam-header-block {
+  margin-bottom: 10pt;
+  text-indent: 0;
+}
+
+.a4-content .exam-kop {
+  text-align: center;
+  padding-bottom: 6pt;
+  margin-bottom: 8pt;
+  border-bottom: 3px double #000000;
+}
+
+.a4-content .exam-kop p {
+  text-indent: 0;
+  margin-top: 0;
+  margin-bottom: 1pt;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.a4-content .exam-instructions {
+  margin: 8pt 0 10pt 0;
+  padding: 6pt 10pt;
+  border: 1px solid #1F2937;
+  background-color: #F8FAFC;
+  font-size: 10pt;
+  line-height: 1.3;
+  text-indent: 0;
+}
+
+.a4-content .exam-instructions p {
+  text-indent: 0;
+  margin: 0 0 3pt 0;
+}
+
+.a4-content .exam-instructions ol {
+  margin: 0;
+  padding-left: 16pt;
+}
+
+.a4-content .exam-instructions li {
+  margin-bottom: 1.5pt;
+}
+
+.a4-content .exam-question {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: 8pt;
+  text-indent: 0;
+}
+
+.a4-content .exam-question p {
+  text-indent: 0;
+  margin-top: 0;
+  margin-bottom: 2.5pt;
+}
+
+.a4-content .exam-options {
+  list-style-type: none;
+  padding-left: 14pt;
+  margin: 0;
+}
+
+.a4-content .exam-options li {
+  text-align: left;
+  margin-bottom: 1.5pt;
+}
+
+/* Toggleable Pilcrow (¶) non-printing paragraph marks */
+.show-pilcrow .a4-content p::after,
+.show-pilcrow .a4-content h1::after,
+.show-pilcrow .a4-content h2::after,
+.show-pilcrow .a4-content h3::after,
+.show-pilcrow .a4-content li::after,
+.show-pilcrow .a4-content blockquote::after {
+  content: ' ¶';
+  color: var(--m3-primary);
+  opacity: 0.6;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 0.8em;
+  font-style: normal;
+  font-weight: 500;
+  user-select: none;
+}
+
+.a4-content blockquote {
+  margin: 10pt 1cm 10pt 1.27cm;
+  padding: 6pt 12pt;
+  border-left: 2.5px solid var(--m3-primary);
+  background-color: #F8FAFC;
+  font-style: italic;
+  text-indent: 0;
+}
+
+.a4-content h1,
+.a4-content h2 {
+  color: var(--doc-accent, #000000);
+}
+
+.a4-content h1 {
+  font-size: 14pt;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  margin-top: 0;
+  margin-bottom: 14pt;
+  text-indent: 0;
+}
+
+.a4-content h2 {
+  font-size: 12pt;
+  font-weight: 700;
+  text-align: left;
+  margin-top: 12pt;
+  margin-bottom: 6pt;
+  text-indent: 0;
+}
+
+.a4-content h3 {
+  font-size: 12pt;
+  font-weight: 700;
+  text-align: left;
+  margin-top: 8pt;
+  margin-bottom: 4pt;
+  text-indent: 0;
+}
+
+.a4-content ul {
+  list-style-type: disc;
+  padding-left: 1.5cm;
+  margin-bottom: 8pt;
+}
+
+.a4-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5cm;
+  margin-bottom: 8pt;
+}
+
+.a4-content li {
+  margin-bottom: 3pt;
+  text-align: justify;
+}
+
+.a4-content table.academic-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8pt 0 12pt 0;
+  font-size: 11pt;
+  line-height: 1.35;
+}
+
+.a4-content table.academic-table th,
+.a4-content table.academic-table td {
+  border: 1px solid #000000;
+  padding: 5pt 7pt;
+  text-align: left;
+  vertical-align: top;
+}
+
+.a4-content table.academic-table.borderless th,
+.a4-content table.academic-table.borderless td {
+  border-color: transparent;
+}
+
+.a4-content table.academic-table.horizontal-only th,
+.a4-content table.academic-table.horizontal-only td {
+  border-left-color: transparent;
+  border-right-color: transparent;
+}
+
+.a4-content table.academic-table th {
+  font-weight: 700;
+  background-color: var(--doc-accent-soft, #F3F5F9);
+  color: #000000;
+  text-align: center;
+}
+
+.a4-content figure.academic-figure {
+  margin: 12pt auto;
+  text-align: center;
+  page-break-inside: avoid;
+}
+
+.a4-content figure.academic-figure img {
+  max-width: 100%;
+  margin: 0 auto;
+  display: inline-block;
+  border: 1px solid #E2E8F0;
+  cursor: pointer;
+  transition: outline 150ms ease;
+}
+
+.a4-content figure.academic-figure img:hover {
+  outline: 2px solid var(--m3-primary);
+  outline-offset: 2px;
+}
+
+.a4-content figure.academic-figure figcaption {
+  margin-top: 6pt;
+  font-size: 11pt;
+  text-align: center;
+  font-style: normal;
+  color: #000000;
+}
+
+.a4-content .table-caption {
+  font-size: 11pt;
+  text-align: center;
+  font-weight: 700;
+  margin-top: 10pt;
+  margin-bottom: 4pt;
+  text-indent: 0;
+}
+
+/* Academic Equation Block with right-aligned numbering */
+.a4-content .academic-equation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12pt;
+  margin: 10pt 0;
+  padding: 6pt 4pt;
+  text-indent: 0;
+}
+
+.a4-content .academic-equation .eq-formula {
+  flex: 1 1 auto;
+  text-align: center;
+  font-family: 'Cambria Math', 'Times New Roman', serif;
+  font-size: 12.5pt;
+  font-style: italic;
+}
+
+.a4-content .academic-equation .eq-number {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 12pt;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Academic Footnote Block */
+.a4-content .academic-footnote {
+  margin-top: 14pt;
+  padding-top: 6pt;
+  border-top: 1px solid #000000;
+  font-size: 10pt;
+  line-height: 1.3;
+  color: #111111;
+}
+
+/* Inline citation styling */
+.a4-content .inline-citation {
+  color: #000000;
+}
+
+.a4-content hr.page-break-marker {
+  border: none;
+  border-top: 1.5px dashed var(--m3-primary);
+  margin: 18pt 0;
+  position: relative;
+  height: 22px;
+  overflow: visible;
+  background: transparent;
+}
+
+.a4-content hr.page-break-marker::after {
+  content: 'Pemisah Halaman (Page Break)';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--m3-surface-container);
+  color: var(--m3-primary);
+  border: 1px solid var(--m3-outline-variant);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 12px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.a4-content hr.column-break-marker,
+.a4-content hr.section-break-marker {
+  border: none;
+  border-top: 1.5px dashed #0284C7;
+  margin: 14pt 0;
+  position: relative;
+  height: 20px;
+  overflow: visible;
+  background: transparent;
+}
+
+.a4-content hr.column-break-marker {
+  break-after: column;
+  -webkit-column-break-after: always;
+}
+
+.a4-content hr.column-break-marker::after {
+  content: 'Pemisah Kolom (Column Break)';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #E0F2FE;
+  color: #0369A1;
+  border: 1px solid #7DD3FC;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.a4-content hr.section-break-marker::after {
+  content: attr(data-break-label);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #EDE9FE;
+  color: #5B21B6;
+  border: 1px solid #C4B5FD;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.a4-content figure.academic-esignature img,
+.a4-content figure.interactive-shape img,
+.a4-content figure.academic-smartart img {
+  border: none;
+}
+
+.a4-content a.doc-crossref {
+  color: var(--doc-accent, #0B57D0);
+  font-weight: 600;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.a4-content .academic-video-card,
+.a4-content .academic-signature-block {
+  page-break-inside: avoid;
+  text-indent: 0;
+}
+
+/* Dot leaders for Auto Daftar Isi / Gambar / Tabel */
+.toc-row {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  margin-bottom: 4pt;
+  line-height: 1.45;
+}
+
+.toc-dots {
+  flex: 1 1 auto;
+  border-bottom: 1.2px dotted #000000;
+  margin: 0 6px;
+  min-width: 18px;
+  transform: translateY(-3px);
+}
+
+.toc-page {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 24px;
+}
+
+/* Custom thin scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 128, 140, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 110, 125, 0.7);
+}
+
+/* Print / Save PDF Styling */
+.print-only-container {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    display: block !important;
+  }
+
+  .print-a4-page {
+    width: var(--paper-w, 210mm);
+    min-height: var(--paper-h, 297mm);
+    padding-top: var(--margin-top, 40mm);
+    padding-left: var(--margin-left, 40mm);
+    padding-bottom: var(--margin-bottom, 30mm);
+    padding-right: var(--margin-right, 30mm);
+    box-sizing: border-box;
+    background: var(--page-bg, #FFFFFF);
+    color: #000000;
+    font-family: var(--doc-font, 'Times New Roman', Times, Georgia, serif);
+    font-size: var(--doc-font-size, 12pt);
+    line-height: var(--doc-line-height, 1.5);
+    position: relative;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-a4-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a4-content hr.page-break-marker,
+  .a4-content hr.section-break-marker[data-section-break="nextPage"] {
+    border: none;
+    height: 0;
+    margin: 0;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .a4-content hr.column-break-marker {
+    border: none;
+    height: 0;
+    margin: 0;
+    break-after: column;
+    -webkit-column-break-after: always;
+  }
+
+  .a4-content hr.section-break-marker[data-section-break="continuous"] {
+    display: none;
+  }
+
+  .a4-content hr.page-break-marker::after,
+  .a4-content hr.column-break-marker::after,
+  .a4-content hr.section-break-marker::after {
+    display: none;
+  }
+
+  .show-pilcrow .a4-content p::after,
+  .show-pilcrow .a4-content h1::after,
+  .show-pilcrow .a4-content h2::after,
+  .show-pilcrow .a4-content h3::after,
+  .show-pilcrow .a4-content li::after,
+  .show-pilcrow .a4-content blockquote::after {
+    content: none !important;
+  }
+
+  .a4-content a {
+    color: #000000;
+  }
+}
+
+/* Respect OS / User Reduced Motion Accessibility Preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+

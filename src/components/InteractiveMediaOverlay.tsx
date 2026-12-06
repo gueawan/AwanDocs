@@ -1,0 +1,852 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, Crop, RotateCw, Sparkles, X } from 'lucide-react';
+
+export type MediaWrapMode = 'inline' | 'square' | 'tight' | 'top-bottom' | 'behind' | 'in-front';
+export type PictureStyleId = 'none' | 'sharp' | 'rounded' | 'circle' | 'soft-shadow' | 'polaroid' | 'double-border';
+
+export interface MediaGeometryPatch {
+  wrapMode?: MediaWrapMode;
+  widthPx?: number;
+  heightPx?: number;
+  xPx?: number;
+  yPx?: number;
+  rotation?: number;
+  zIndex?: number;
+  picStyle?: PictureStyleId;
+  crop?: { top: number; right: number; bottom: number; left: number };
+  altText?: string;
+  opacity?: number;
+  brightness?: number;
+  contrast?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  borderColor?: string;
+  borderWidthPx?: number;
+  borderStyle?: 'none' | 'solid' | 'double' | 'dashed';
+  shadow?: boolean;
+  floatSide?: 'left' | 'right';
+}
+
+export const WRAP_MODE_OPTIONS: Array<{
+  id: MediaWrapMode;
+  label: string;
+  desc: string;
+  iconSvg: string;
+}> = [
+  {
+    id: 'inline',
+    label: 'In Line with Text',
+    desc: 'Sebaris mengikuti aliran teks',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M3 9h5M16 9h5M3 13h5M16 13h5M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="9" y="8" width="6" height="6" rx="1" fill="#0B57D0"/></svg>',
+  },
+  {
+    id: 'square',
+    label: 'Square (Persegi)',
+    desc: 'Mengambang kiri/kanan, teks mengalir di samping',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M13 9h8M13 13h8M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="3" y="8" width="8" height="7" rx="1" fill="#0B57D0"/></svg>',
+  },
+  {
+    id: 'tight',
+    label: 'Tight (Rapat)',
+    desc: 'Teks mengalir rapat mengikuti tepi objek',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M12 9h9M13 12h8M12 15h9M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="7" cy="12" r="4" fill="#0B57D0"/></svg>',
+  },
+  {
+    id: 'top-bottom',
+    label: 'Top and Bottom',
+    desc: 'Teks hanya di atas dan bawah objek',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="6" y="8" width="12" height="8" rx="1.5" fill="#0B57D0"/></svg>',
+  },
+  {
+    id: 'behind',
+    label: 'Behind Text',
+    desc: 'Di belakang teks (stempel, TTD, latar)',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><rect x="6" y="6" width="12" height="12" rx="2" fill="#93C5FD"/><path d="M3 8h18M3 12h18M3 16h18" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
+  },
+  {
+    id: 'in-front',
+    label: 'In Front of Text',
+    desc: 'Bebas digeser ke posisi (X, Y) di atas teks',
+    iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 6h18M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="5" y="7" width="14" height="10" rx="2" fill="#0B57D0" stroke="#FFFFFF" stroke-width="1.2"/></svg>',
+  },
+];
+
+export const PICTURE_STYLE_OPTIONS: Array<{
+  id: PictureStyleId;
+  label: string;
+  previewClass: string;
+}> = [
+  { id: 'none', label: 'Asli', previewClass: 'border border-slate-300' },
+  { id: 'sharp', label: 'Bingkai Tajam', previewClass: 'border-2 border-slate-900 rounded-none' },
+  { id: 'rounded', label: 'Sudut Membulat', previewClass: 'rounded-xl border border-slate-300' },
+  { id: 'circle', label: 'Lingkaran / Oval', previewClass: 'rounded-full border border-slate-300' },
+  { id: 'soft-shadow', label: 'Bayangan Lembut', previewClass: 'rounded-lg shadow-md border border-slate-200' },
+  { id: 'polaroid', label: 'Bingkai Polaroid', previewClass: 'border-4 border-b-8 border-white shadow-md bg-white' },
+  { id: 'double-border', label: 'Garis Ganda', previewClass: 'border-4 border-double border-slate-800' },
+];
+
+const PX_PER_CM = 37.795275591;
+
+export function pxToCm(px: number): number {
+  return Math.round((px / PX_PER_CM) * 10) / 10;
+}
+
+export function cmToPx(cm: number): number {
+  return Math.round(cm * PX_PER_CM);
+}
+
+export function getMediaElement(rawEl: HTMLElement | null): HTMLElement | null {
+  if (!rawEl) return null;
+  const mediaSelector =
+    'figure.academic-figure, figure.academic-shape, figure.academic-smartart, figure.academic-chart, figure.academic-drawing-canvas, figure.academic-esignature, aside.academic-textbox';
+  if (rawEl.matches(mediaSelector)) {
+    return rawEl;
+  }
+  const fig = rawEl.closest(mediaSelector) as HTMLElement | null;
+  if (fig) return fig;
+  if (rawEl.tagName === 'IMG') return rawEl;
+  return null;
+}
+
+export function readMediaState(el: HTMLElement) {
+  const img = el.tagName === 'IMG' ? (el as HTMLImageElement) : (el.querySelector('img') as HTMLImageElement | null);
+  const rect = el.getBoundingClientRect();
+  const wrapMode = (el.getAttribute('data-wrap') as MediaWrapMode) || 'inline';
+  const rotation = Number(el.getAttribute('data-rotation') || 0);
+  const xPx = Number(el.getAttribute('data-x') || 0);
+  const yPx = Number(el.getAttribute('data-y') || 0);
+  const zIndex = Number(el.getAttribute('data-z') || (wrapMode === 'behind' ? 1 : wrapMode === 'in-front' ? 20 : 5));
+  const picStyle = (el.getAttribute('data-pic-style') as PictureStyleId) || 'none';
+  const cropParts = (el.getAttribute('data-crop') || '0,0,0,0').split(',').map((n) => Number(n) || 0);
+  const crop = {
+    top: cropParts[0] || 0,
+    right: cropParts[1] || 0,
+    bottom: cropParts[2] || 0,
+    left: cropParts[3] || 0,
+  };
+  const altText = el.getAttribute('data-alt') || img?.getAttribute('alt') || '';
+  const opacity = Number(el.getAttribute('data-opacity') || 100);
+  const brightness = Number(el.getAttribute('data-brightness') || 100);
+  const contrast = Number(el.getAttribute('data-contrast') || 100);
+  const flipH = el.getAttribute('data-flip-h') === '1';
+  const flipV = el.getAttribute('data-flip-v') === '1';
+  const floatSide = (el.getAttribute('data-float-side') as 'left' | 'right') || 'left';
+
+  return {
+    img,
+    widthPx: Math.max(36, Math.round(rect.width)),
+    heightPx: Math.max(24, Math.round(rect.height)),
+    wrapMode,
+    rotation,
+    xPx,
+    yPx,
+    zIndex,
+    picStyle,
+    crop,
+    altText,
+    opacity,
+    brightness,
+    contrast,
+    flipH,
+    flipV,
+    floatSide,
+  };
+}
+
+export function applyMediaGeometry(el: HTMLElement, patch: MediaGeometryPatch) {
+  const curr = readMediaState(el);
+  const nextWrap = patch.wrapMode ?? curr.wrapMode;
+  const nextRot = patch.rotation !== undefined ? Math.round(patch.rotation) : curr.rotation;
+  const nextX = patch.xPx !== undefined ? Math.round(patch.xPx) : curr.xPx;
+  const nextY = patch.yPx !== undefined ? Math.round(patch.yPx) : curr.yPx;
+  const nextZ =
+    patch.zIndex !== undefined
+      ? patch.zIndex
+      : patch.wrapMode === 'behind'
+        ? 1
+        : patch.wrapMode === 'in-front'
+          ? 20
+          : curr.zIndex;
+  const nextStyle = patch.picStyle ?? curr.picStyle;
+  const nextCrop = patch.crop ?? curr.crop;
+  const nextOpacity = patch.opacity !== undefined ? patch.opacity : curr.opacity;
+  const nextBrightness = patch.brightness !== undefined ? patch.brightness : curr.brightness;
+  const nextContrast = patch.contrast !== undefined ? patch.contrast : curr.contrast;
+  const nextFlipH = patch.flipH !== undefined ? patch.flipH : curr.flipH;
+  const nextFlipV = patch.flipV !== undefined ? patch.flipV : curr.flipV;
+  const nextFloat = patch.floatSide ?? curr.floatSide;
+
+  el.setAttribute('data-wrap', nextWrap);
+  el.setAttribute('data-rotation', String(nextRot));
+  el.setAttribute('data-x', String(nextX));
+  el.setAttribute('data-y', String(nextY));
+  el.setAttribute('data-z', String(nextZ));
+  el.setAttribute('data-pic-style', nextStyle);
+  el.setAttribute('data-crop', `${nextCrop.top},${nextCrop.right},${nextCrop.bottom},${nextCrop.left}`);
+  el.setAttribute('data-opacity', String(nextOpacity));
+  el.setAttribute('data-brightness', String(nextBrightness));
+  el.setAttribute('data-contrast', String(nextContrast));
+  el.setAttribute('data-flip-h', nextFlipH ? '1' : '0');
+  el.setAttribute('data-flip-v', nextFlipV ? '1' : '0');
+  el.setAttribute('data-float-side', nextFloat);
+
+  if (patch.altText !== undefined) {
+    el.setAttribute('data-alt', patch.altText);
+    if (curr.img) curr.img.setAttribute('alt', patch.altText);
+  }
+
+  if (patch.widthPx !== undefined) {
+    const w = Math.max(40, Math.round(patch.widthPx));
+    el.style.width = `${w}px`;
+    el.setAttribute('data-width-cm', String(pxToCm(w)));
+    if (curr.img && curr.img !== el) {
+      curr.img.style.width = '100%';
+      curr.img.style.maxWidth = '100%';
+    }
+  }
+  if (patch.heightPx !== undefined) {
+    const h = Math.max(24, Math.round(patch.heightPx));
+    if (curr.img && curr.img !== el) {
+      curr.img.style.height = `${h}px`;
+      curr.img.style.objectFit = 'contain';
+    } else {
+      el.style.height = `${h}px`;
+    }
+    el.setAttribute('data-height-cm', String(pxToCm(h)));
+  }
+
+  // Apply wrap positioning CSS
+  el.style.position = '';
+  el.style.left = '';
+  el.style.top = '';
+  el.style.float = '';
+  el.style.clear = '';
+  el.style.margin = '';
+  el.style.zIndex = String(nextZ);
+
+  if (nextWrap === 'in-front' || nextWrap === 'behind') {
+    el.style.position = 'absolute';
+    el.style.left = `${nextX}px`;
+    el.style.top = `${nextY}px`;
+    el.style.margin = '0';
+    el.style.zIndex = nextWrap === 'behind' ? '1' : String(Math.max(15, nextZ));
+  } else if (nextWrap === 'square' || nextWrap === 'tight') {
+    el.style.float = nextFloat;
+    el.style.margin = nextFloat === 'left' ? '4pt 12pt 6pt 0' : '4pt 0 6pt 12pt';
+    if (nextWrap === 'tight' && nextStyle === 'circle') {
+      el.style.shapeOutside = 'circle(50%)';
+    } else {
+      el.style.shapeOutside = '';
+    }
+  } else if (nextWrap === 'top-bottom') {
+    el.style.clear = 'both';
+    el.style.display = 'block';
+    el.style.margin = '12pt auto';
+  } else {
+    el.style.display = 'block';
+    el.style.margin = '8pt auto';
+  }
+
+  // Apply transforms (rotation + flips)
+  const transforms: string[] = [];
+  if (nextRot !== 0) transforms.push(`rotate(${nextRot}deg)`);
+  if (nextFlipH) transforms.push('scaleX(-1)');
+  if (nextFlipV) transforms.push('scaleY(-1)');
+  el.style.transform = transforms.length > 0 ? transforms.join(' ') : '';
+
+  // Apply visual styling to inner <img> or element
+  const visualTarget = curr.img || el;
+  visualTarget.style.opacity = nextOpacity < 100 ? String(nextOpacity / 100) : '';
+  const filters: string[] = [];
+  if (nextBrightness !== 100) filters.push(`brightness(${nextBrightness}%)`);
+  if (nextContrast !== 100) filters.push(`contrast(${nextContrast}%)`);
+  visualTarget.style.filter = filters.length > 0 ? filters.join(' ') : '';
+
+  // Crop clip-path
+  if (nextCrop.top || nextCrop.right || nextCrop.bottom || nextCrop.left) {
+    visualTarget.style.clipPath = `inset(${nextCrop.top}% ${nextCrop.right}% ${nextCrop.bottom}% ${nextCrop.left}%)`;
+  } else {
+    visualTarget.style.clipPath = '';
+  }
+
+  // Picture styles
+  visualTarget.style.borderRadius = '';
+  visualTarget.style.boxShadow = '';
+  visualTarget.style.padding = '';
+  visualTarget.style.backgroundColor = '';
+  visualTarget.style.border = '';
+
+  if (nextStyle === 'sharp') {
+    visualTarget.style.border = '2px solid #0F172A';
+  } else if (nextStyle === 'rounded') {
+    visualTarget.style.borderRadius = '14px';
+    visualTarget.style.border = '1px solid #CBD5E1';
+  } else if (nextStyle === 'circle') {
+    visualTarget.style.borderRadius = '9999px';
+    visualTarget.style.border = '1.5px solid #94A3B8';
+  } else if (nextStyle === 'soft-shadow') {
+    visualTarget.style.borderRadius = '10px';
+    visualTarget.style.boxShadow = '0 10px 24px rgba(15, 23, 42, 0.18)';
+  } else if (nextStyle === 'polaroid') {
+    visualTarget.style.padding = '8px 8px 24px 8px';
+    visualTarget.style.backgroundColor = '#FFFFFF';
+    visualTarget.style.border = '1px solid #E2E8F0';
+    visualTarget.style.boxShadow = '0 6px 18px rgba(15, 23, 42, 0.14)';
+  } else if (nextStyle === 'double-border') {
+    visualTarget.style.border = '4px double #0F172A';
+    visualTarget.style.padding = '2px';
+  }
+
+  // Custom border overrides from Format Picture Panel
+  if (patch.borderStyle && patch.borderStyle !== 'none') {
+    visualTarget.style.border = `${patch.borderWidthPx || 2}px ${patch.borderStyle} ${patch.borderColor || '#0F172A'}`;
+  } else if (patch.borderStyle === 'none') {
+    visualTarget.style.border = 'none';
+  }
+  if (patch.shadow !== undefined) {
+    visualTarget.style.boxShadow = patch.shadow ? '0 10px 24px rgba(15, 23, 42, 0.2)' : '';
+  }
+}
+
+interface InteractiveMediaOverlayProps {
+  targetEl: HTMLElement | null;
+  containerEl: HTMLElement | null;
+  cropMode: boolean;
+  onSetCropMode: (v: boolean) => void;
+  onCommitChange: () => void;
+  onDeselect: () => void;
+}
+
+export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = ({
+  targetEl,
+  containerEl,
+  cropMode,
+  onSetCropMode,
+  onCommitChange,
+  onDeselect,
+}) => {
+  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number; rotation: number } | null>(null);
+  const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
+  const [styleMenuOpen, setStyleMenuOpen] = useState(false);
+  const [liveHud, setLiveHud] = useState<string>('');
+  const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
+  const [draftCrop, setDraftCrop] = useState<{ top: number; right: number; bottom: number; left: number }>({
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  });
+
+  const syncBox = useCallback(() => {
+    if (!targetEl || !containerEl || !containerEl.contains(targetEl)) {
+      setBox(null);
+      return;
+    }
+    const cRect = containerEl.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    const state = readMediaState(targetEl);
+    setBox({
+      left: tRect.left - cRect.left,
+      top: tRect.top - cRect.top,
+      width: tRect.width,
+      height: tRect.height,
+      rotation: state.rotation,
+    });
+    setDraftCrop(state.crop);
+  }, [targetEl, containerEl]);
+
+  useEffect(() => {
+    syncBox();
+    setLayoutMenuOpen(false);
+    setStyleMenuOpen(false);
+  }, [targetEl, syncBox]);
+
+  useEffect(() => {
+    if (!targetEl) return;
+    const onResize = () => syncBox();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [targetEl, syncBox]);
+
+  useEffect(() => {
+    if (!cropMode || !targetEl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyMediaGeometry(targetEl, { crop: draftCrop });
+        onCommitChange();
+        onSetCropMode(false);
+      } else if (e.key === 'Escape') {
+        onSetCropMode(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [cropMode, targetEl, draftCrop, onCommitChange, onSetCropMode]);
+
+  const startResize = (handle: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w') => (e: React.PointerEvent) => {
+    if (!targetEl || !containerEl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startRect = targetEl.getBoundingClientRect();
+    const startW = startRect.width;
+    const startH = startRect.height;
+    const aspect = startW / Math.max(1, startH);
+    const isCorner = handle.length === 2;
+    const rot = readMediaState(targetEl).rotation;
+    const maxW = Math.max(160, containerEl.getBoundingClientRect().width);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      let nextW = startW;
+      let nextH = startH;
+
+      if (handle.includes('e')) nextW = startW + dx;
+      if (handle.includes('w')) nextW = startW - dx;
+      if (handle.includes('s')) nextH = startH + dy;
+      if (handle.includes('n')) nextH = startH - dy;
+
+      nextW = Math.max(48, Math.min(maxW, nextW));
+      nextH = Math.max(28, Math.min(900, nextH));
+
+      if (isCorner) {
+        nextH = Math.round(nextW / aspect);
+      }
+
+      applyMediaGeometry(targetEl, {
+        widthPx: nextW,
+        heightPx: isCorner ? undefined : nextH,
+      });
+      setLiveHud(`${pxToCm(nextW)} cm × ${pxToCm(nextH)} cm | ${rot}°`);
+      syncBox();
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveHud('');
+      onCommitChange();
+      syncBox();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const startRotate = (e: React.PointerEvent) => {
+    if (!targetEl) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = targetEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+
+    const onMove = (ev: PointerEvent) => {
+      const rad = Math.atan2(ev.clientY - cy, ev.clientX - cx);
+      let deg = Math.round((rad * 180) / Math.PI + 90);
+      deg = ((deg % 360) + 360) % 360;
+      if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+      applyMediaGeometry(targetEl, { rotation: deg });
+      setLiveHud(`${pxToCm(rect.width)} cm × ${pxToCm(rect.height)} cm | ${deg}°`);
+      syncBox();
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveHud('');
+      onCommitChange();
+      syncBox();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const startMove = (e: React.PointerEvent) => {
+    if (!targetEl || !containerEl || cropMode) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const state = readMediaState(targetEl);
+    const cRect = containerEl.getBoundingClientRect();
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const initX = state.wrapMode === 'in-front' || state.wrapMode === 'behind' ? state.xPx : (box?.left || 0);
+    const initY = state.wrapMode === 'in-front' || state.wrapMode === 'behind' ? state.yPx : (box?.top || 0);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startClientX;
+      const dy = ev.clientY - startClientY;
+
+      if (state.wrapMode === 'in-front' || state.wrapMode === 'behind') {
+        let nx = Math.max(0, Math.min(cRect.width - state.widthPx, initX + dx));
+        const ny = Math.max(0, initY + dy);
+        const centerX = (cRect.width - state.widthPx) / 2;
+        if (Math.abs(nx - centerX) < 10) {
+          nx = centerX;
+          setSnapGuideX(cRect.width / 2);
+        } else if (nx < 8) {
+          nx = 0;
+          setSnapGuideX(0);
+        } else {
+          setSnapGuideX(null);
+        }
+        applyMediaGeometry(targetEl, { xPx: nx, yPx: ny });
+        setLiveHud(`X: ${pxToCm(nx)} cm · Y: ${pxToCm(ny)} cm`);
+        syncBox();
+      } else if (state.wrapMode === 'square' || state.wrapMode === 'tight') {
+        const relX = ev.clientX - cRect.left;
+        const side: 'left' | 'right' = relX > cRect.width / 2 ? 'right' : 'left';
+        applyMediaGeometry(targetEl, { floatSide: side });
+        setLiveHud(side === 'right' ? 'Mengambang Kanan' : 'Mengambang Kiri');
+        syncBox();
+      } else if (Math.abs(dy) > 36) {
+        // Move inline/top-bottom block up or down relative to sibling paragraphs
+        const sibling = dy > 0 ? targetEl.nextElementSibling : targetEl.previousElementSibling;
+        if (sibling && sibling.parentElement === targetEl.parentElement) {
+          if (dy > 0) sibling.after(targetEl);
+          else sibling.before(targetEl);
+          syncBox();
+        }
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveHud('');
+      setSnapGuideX(null);
+      onCommitChange();
+      syncBox();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const startCropDrag = (side: 'top' | 'right' | 'bottom' | 'left') => (e: React.PointerEvent) => {
+    if (!targetEl || !box) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const init = { ...draftCrop };
+
+    const onMove = (ev: PointerEvent) => {
+      const dxPct = ((ev.clientX - startX) / Math.max(40, box.width)) * 100;
+      const dyPct = ((ev.clientY - startY) / Math.max(40, box.height)) * 100;
+      const next = { ...init };
+      if (side === 'top') next.top = Math.max(0, Math.min(70 - init.bottom, Math.round(init.top + dyPct)));
+      if (side === 'bottom') next.bottom = Math.max(0, Math.min(70 - init.top, Math.round(init.bottom - dyPct)));
+      if (side === 'left') next.left = Math.max(0, Math.min(70 - init.right, Math.round(init.left + dxPct)));
+      if (side === 'right') next.right = Math.max(0, Math.min(70 - init.left, Math.round(init.right - dxPct)));
+      setDraftCrop(next);
+      applyMediaGeometry(targetEl, { crop: next });
+      setLiveHud(`Crop: T${next.top}% R${next.right}% B${next.bottom}% L${next.left}%`);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setLiveHud('');
+      onCommitChange();
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  const stateRef = useRef<ReturnType<typeof readMediaState> | null>(null);
+  stateRef.current = targetEl ? readMediaState(targetEl) : null;
+
+  if (!box || !targetEl || !stateRef.current) return null;
+  const currentState = stateRef.current;
+
+  const handles: Array<{ id: 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'; cls: string; cursor: string }> = [
+    { id: 'nw', cls: '-top-1.5 -left-1.5', cursor: 'nwse-resize' },
+    { id: 'n', cls: '-top-1.5 left-1/2 -translate-x-1/2', cursor: 'ns-resize' },
+    { id: 'ne', cls: '-top-1.5 -right-1.5', cursor: 'nesw-resize' },
+    { id: 'e', cls: 'top-1/2 -right-1.5 -translate-y-1/2', cursor: 'ew-resize' },
+    { id: 'se', cls: '-bottom-1.5 -right-1.5', cursor: 'nwse-resize' },
+    { id: 's', cls: '-bottom-1.5 left-1/2 -translate-x-1/2', cursor: 'ns-resize' },
+    { id: 'sw', cls: '-bottom-1.5 -left-1.5', cursor: 'nesw-resize' },
+    { id: 'w', cls: 'top-1/2 -left-1.5 -translate-y-1/2', cursor: 'ew-resize' },
+  ];
+
+  return (
+    <>
+      {/* Smart Snap Guideline */}
+      {snapGuideX !== null && (
+        <div
+          aria-hidden="true"
+          className="no-print pointer-events-none absolute top-0 bottom-0 z-30 border-l border-dashed border-[var(--m3-primary)]"
+          style={{ left: `${snapGuideX}px` }}
+        />
+      )}
+
+      {/* Selection Frame */}
+      <div
+        data-media-overlay="true"
+        className="no-print absolute z-30 pointer-events-none"
+        style={{
+          left: `${box.left}px`,
+          top: `${box.top}px`,
+          width: `${box.width}px`,
+          height: `${box.height}px`,
+        }}
+      >
+        {/* Selection Border + Drag surface */}
+        <div
+          onPointerDown={startMove}
+          style={{ touchAction: 'none' }}
+          title="Geser untuk memindahkan objek"
+          className={`pointer-events-auto absolute inset-0 border-2 ${
+            cropMode ? 'border-slate-900 border-dashed' : 'border-[var(--m3-primary)] cursor-move'
+          } bg-transparent`}
+        />
+
+        {/* Live Dimensions & Angle Tooltip */}
+        {liveHud && (
+          <div className="pointer-events-none absolute -bottom-8 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-mono font-semibold shadow-md">
+            {liveHud}
+          </div>
+        )}
+
+        {/* Top-Center Rotate Handle */}
+        {!cropMode && (
+          <div className="pointer-events-auto absolute -top-9 left-1/2 -translate-x-1/2 flex flex-col items-center">
+            <button
+              type="button"
+              onPointerDown={startRotate}
+              style={{ touchAction: 'none' }}
+              title="Tarik untuk memutar objek (tahan Shift untuk 15 derajat)"
+              aria-label="Putar objek"
+              className="h-6 w-6 rounded-full bg-white border-2 border-[var(--m3-primary)] text-[var(--m3-primary)] flex items-center justify-center shadow-sm cursor-grab active:cursor-grabbing"
+            >
+              <RotateCw className="w-3.5 h-3.5" />
+            </button>
+            <div className="w-0.5 h-3 bg-[var(--m3-primary)]" />
+          </div>
+        )}
+
+        {/* 8 Resize Handles */}
+        {!cropMode &&
+          handles.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              aria-label={`Ubah ukuran ${h.id}`}
+              onPointerDown={startResize(h.id)}
+              style={{ cursor: h.cursor, touchAction: 'none' }}
+              className={`pointer-events-auto absolute ${h.cls} h-3.5 w-3.5 rounded-full bg-white border-2 border-[var(--m3-primary)] shadow-sm`}
+            />
+          ))}
+
+        {/* Interactive Crop Handles (8 black L-shaped brackets) */}
+        {cropMode && (
+          <>
+            <button
+              type="button"
+              aria-label="Potong sisi atas"
+              onPointerDown={startCropDrag('top')}
+              style={{ touchAction: 'none' }}
+              className="pointer-events-auto absolute -top-1 left-1/2 -translate-x-1/2 w-8 h-2 bg-slate-900 cursor-ns-resize"
+            />
+            <button
+              type="button"
+              aria-label="Potong sisi bawah"
+              onPointerDown={startCropDrag('bottom')}
+              style={{ touchAction: 'none' }}
+              className="pointer-events-auto absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-2 bg-slate-900 cursor-ns-resize"
+            />
+            <button
+              type="button"
+              aria-label="Potong sisi kiri"
+              onPointerDown={startCropDrag('left')}
+              style={{ touchAction: 'none' }}
+              className="pointer-events-auto absolute top-1/2 -left-1 -translate-y-1/2 w-2 h-8 bg-slate-900 cursor-ew-resize"
+            />
+            <button
+              type="button"
+              aria-label="Potong sisi kanan"
+              onPointerDown={startCropDrag('right')}
+              style={{ touchAction: 'none' }}
+              className="pointer-events-auto absolute top-1/2 -right-1 -translate-y-1/2 w-2 h-8 bg-slate-900 cursor-ew-resize"
+            />
+            <div className="pointer-events-auto absolute -top-10 right-0 flex items-center gap-1 bg-slate-900 text-white rounded-xl px-2 py-1 shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  applyMediaGeometry(targetEl, { crop: draftCrop });
+                  onCommitChange();
+                  onSetCropMode(false);
+                }}
+                className="px-2 py-0.5 rounded-lg bg-emerald-600 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <Check className="w-3 h-3" /> Terapkan Crop
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftCrop({ top: 0, right: 0, bottom: 0, left: 0 });
+                  applyMediaGeometry(targetEl, { crop: { top: 0, right: 0, bottom: 0, left: 0 } });
+                  onCommitChange();
+                  onSetCropMode(false);
+                }}
+                className="px-2 py-0.5 rounded-lg bg-slate-700 text-[11px] font-semibold cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* Floating Top-Right Layout Options (Wrap Text Arch Icon) + Quick Crop & Style */}
+        {!cropMode && (
+          <div className="pointer-events-auto absolute -top-1 -right-10 flex flex-col gap-1">
+            <button
+              type="button"
+              title="Layout Options (Wrap Text)"
+              aria-label="Opsi Tata Letak Teks (Wrap Text)"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLayoutMenuOpen((o) => !o);
+                setStyleMenuOpen(false);
+              }}
+              className="m3-tactile h-8 w-8 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-md flex items-center justify-center text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M3 6h18M3 18h18" />
+                <path d="M5 14a7 7 0 0 1 14 0" stroke="#0B57D0" strokeWidth="2.2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              title="Mode Crop Gambar"
+              aria-label="Aktifkan Mode Crop"
+              onClick={(e) => {
+                e.stopPropagation();
+                onSetCropMode(true);
+                setLayoutMenuOpen(false);
+                setStyleMenuOpen(false);
+              }}
+              className="m3-tactile h-8 w-8 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-md flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+            >
+              <Crop className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Picture Styles (Gaya Bingkai)"
+              aria-label="Pilih Gaya Bingkai Gambar"
+              onClick={(e) => {
+                e.stopPropagation();
+                setStyleMenuOpen((o) => !o);
+                setLayoutMenuOpen(false);
+              }}
+              className="m3-tactile h-8 w-8 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-md flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              title="Selesai Seleksi"
+              aria-label="Tutup Seleksi Objek"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDeselect();
+              }}
+              className="m3-tactile h-7 w-8 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-sm flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Wrap Text Popover */}
+        {layoutMenuOpen && (
+          <div
+            role="dialog"
+            aria-label="Opsi Tata Letak (Wrap Text)"
+            onClick={(e) => e.stopPropagation()}
+            className="m3-popover-animate pointer-events-auto absolute top-0 left-full ml-11 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
+              Layout Options (Wrap Text)
+            </div>
+            <div className="space-y-1">
+              {WRAP_MODE_OPTIONS.map((opt) => {
+                const active = currentState.wrapMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      applyMediaGeometry(targetEl, {
+                        wrapMode: opt.id,
+                        xPx: opt.id === 'in-front' || opt.id === 'behind' ? Math.max(0, box.left) : 0,
+                        yPx: opt.id === 'in-front' || opt.id === 'behind' ? Math.max(0, box.top) : 0,
+                      });
+                      onCommitChange();
+                      syncBox();
+                      setLayoutMenuOpen(false);
+                    }}
+                    className={`m3-tactile w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left cursor-pointer border ${
+                      active
+                        ? 'bg-[var(--m3-secondary-container)] border-[var(--m3-primary)] text-[var(--m3-on-secondary-container)]'
+                        : 'border-transparent hover:bg-[var(--m3-surface-container-high)]'
+                    }`}
+                  >
+                    <span className="shrink-0" dangerouslySetInnerHTML={{ __html: opt.iconSvg }} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold truncate">{opt.label}</div>
+                      <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">{opt.desc}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Picture Styles Popover */}
+        {styleMenuOpen && (
+          <div
+            role="dialog"
+            aria-label="Galeri Picture Styles"
+            onClick={(e) => e.stopPropagation()}
+            className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
+              Picture Styles
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PICTURE_STYLE_OPTIONS.map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    applyMediaGeometry(targetEl, { picStyle: st.id });
+                    onCommitChange();
+                    syncBox();
+                    setStyleMenuOpen(false);
+                  }}
+                  className={`m3-tactile p-2 rounded-xl border text-center cursor-pointer ${
+                    currentState.picStyle === st.id
+                      ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)]'
+                      : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)]'
+                  }`}
+                >
+                  <div className={`h-7 w-10 mx-auto bg-slate-200 ${st.previewClass}`} />
+                  <div className="text-[10px] font-semibold mt-1 truncate">{st.label}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+};

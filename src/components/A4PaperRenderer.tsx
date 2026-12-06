@@ -1,0 +1,2001 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  Columns3,
+  Maximize2,
+  Merge,
+  Minus,
+  Plus,
+  Rows3,
+  SplitSquareHorizontal,
+  TableProperties,
+  X,
+} from 'lucide-react';
+import {
+  AwanDocument,
+  BibliographyItem,
+  CaptionEntry,
+  CitationStyle,
+  DocMetadata,
+  DocSection,
+  DocumentViewMode,
+  EditorMode,
+  MailMergeRecipient,
+  PageNumberInfo,
+  TocEntry,
+} from '../types/document';
+import {
+  applyMailMergeToHtml,
+  DOC_ACCENT_HEX,
+  formatBibliographyEntryText,
+  getFontCssStack,
+  getPaperDimensionsMm,
+  PAGE_COLOR_HEX,
+  sortBibliography,
+} from '../utils/documentLogic';
+import {
+  getMediaElement,
+  InteractiveMediaOverlay,
+} from './InteractiveMediaOverlay';
+import {
+  buildInteractiveShapeHtml,
+  DrawingCanvasConfig,
+  ExtendedShapeKind,
+  ShapeDashStyle,
+  SmartArtConfig,
+} from './WordInsertBuilders';
+import { ChartConfig } from './WordChartModal';
+
+export interface SurfaceContextMenuPayload {
+  x: number;
+  y: number;
+  mode: 'text' | 'media';
+  selectedText: string;
+  wordUnderCursor: string;
+  targetMediaEl: HTMLElement | null;
+  sectionId: string;
+}
+
+interface EditableRichSurfaceProps {
+  sectionId: string;
+  html: string;
+  syncToken: number;
+  editable: boolean;
+  italic?: boolean;
+  columns?: 1 | 2 | 3;
+  hyphenation?: boolean;
+  structured?: boolean;
+  minHeightClass?: string;
+  trackChangesEnabled?: boolean;
+  editorRef?: React.RefObject<HTMLDivElement | null>;
+  externalCropMediaEl?: HTMLElement | null;
+  onClearExternalCrop?: () => void;
+  onSelectedMediaChange?: (el: HTMLElement | null) => void;
+  onOpenContextMenu?: (payload: SurfaceContextMenuPayload) => void;
+  onChangeHtml: (html: string, immediate?: boolean) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onFocusSurface?: (sectionId: string, el: HTMLDivElement) => void;
+  onEditorMouseUp?: () => void;
+  onOpenHyperlink?: () => void;
+  onInsertPageBreak?: () => void;
+  onNavigateSection?: (sectionId: string) => void;
+  onEditSmartArt?: (config: SmartArtConfig, onApplyHtml: (newHtml: string) => void) => void;
+  onEditChart?: (config: ChartConfig, onApplyHtml: (newHtml: string) => void) => void;
+  onEditDrawingCanvas?: (config: DrawingCanvasConfig, onApplyHtml: (newHtml: string) => void) => void;
+}
+
+const CELL_BG_SWATCHES = [
+  { label: 'Putih', value: '#FFFFFF' },
+  { label: 'Biru Akademik', value: '#EDF2FA' },
+  { label: 'Kuning Sorot', value: '#FEF9C3' },
+  { label: 'Abu Lembut', value: '#F1F5F9' },
+];
+
+const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
+  sectionId,
+  html,
+  syncToken,
+  editable,
+  italic,
+  columns = 1,
+  hyphenation = false,
+  structured = false,
+  minHeightClass = 'min-h-[110mm]',
+  trackChangesEnabled = false,
+  editorRef,
+  externalCropMediaEl = null,
+  onClearExternalCrop,
+  onSelectedMediaChange,
+  onOpenContextMenu,
+  onChangeHtml,
+  onUndo,
+  onRedo,
+  onFocusSurface,
+  onEditorMouseUp,
+  onOpenHyperlink,
+  onInsertPageBreak,
+  onNavigateSection,
+  onEditSmartArt,
+  onEditChart,
+  onEditDrawingCanvas,
+}) => {
+  const internalRef = useRef<HTMLDivElement | null>(null);
+  const targetRef = editorRef || internalRef;
+  const surfaceBoxRef = useRef<HTMLDivElement | null>(null);
+  const shapeTextInputRef = useRef<HTMLInputElement | null>(null);
+  const lastHtmlRef = useRef<string>('');
+
+  // Active contextual selections inside Manual Mode
+  const activeCellRef = useRef<HTMLTableCellElement | null>(null);
+  const activeImageRef = useRef<HTMLImageElement | null>(null);
+  const activeShapeRef = useRef<HTMLElement | null>(null);
+  const activeSmartArtRef = useRef<HTMLElement | null>(null);
+  const [selectedMediaEl, setSelectedMediaEl] = useState<HTMLElement | null>(null);
+  const [cropMode, setCropMode] = useState(false);
+  const [tableMenuOpen, setTableMenuOpen] = useState(false);
+  const [imageMenuState, setImageMenuState] = useState<{
+    open: boolean;
+    widthPct: number;
+    align: 'left' | 'center' | 'right';
+  }>({ open: false, widthPct: 85, align: 'center' });
+  const [shapeMenuState, setShapeMenuState] = useState<{
+    open: boolean;
+    kind: ExtendedShapeKind;
+    text: string;
+    fill: string;
+    stroke: string;
+    strokeWidth: number;
+    dashStyle: ShapeDashStyle;
+  }>({
+    open: false,
+    kind: 'basic-round-rect',
+    text: '',
+    fill: '#EDF2FA',
+    stroke: '#0B57D0',
+    strokeWidth: 2.2,
+    dashStyle: 'solid',
+  });
+  const [smartArtConfig, setSmartArtConfig] = useState<SmartArtConfig | null>(null);
+
+  useEffect(() => {
+    if (externalCropMediaEl && targetRef.current?.contains(externalCropMediaEl)) {
+      setSelectedMediaEl(externalCropMediaEl);
+      setCropMode(true);
+    }
+  }, [externalCropMediaEl, targetRef]);
+
+  useEffect(() => {
+    const el = targetRef.current;
+    if (!el) return;
+    if (el.innerHTML !== html) {
+      el.innerHTML = html || '<p><br/></p>';
+    }
+    lastHtmlRef.current = html;
+    setTableMenuOpen(false);
+    setImageMenuState((prev) => ({ ...prev, open: false }));
+    setShapeMenuState((prev) => ({ ...prev, open: false }));
+    setSmartArtConfig(null);
+    setSelectedMediaEl(null);
+    setCropMode(false);
+    activeCellRef.current = null;
+    activeImageRef.current = null;
+    activeShapeRef.current = null;
+    activeSmartArtRef.current = null;
+  }, [sectionId, syncToken, editable]);
+
+  // Cursor-safe external HTML sync (updates paper live when metadata or TemplateFormCard changes)
+  useEffect(() => {
+    const el = targetRef.current;
+    if (!el) return;
+    if (html === lastHtmlRef.current) return;
+    if (el.innerHTML !== html) {
+      el.innerHTML = html || '<p><br/></p>';
+    }
+    lastHtmlRef.current = html;
+  }, [html, editable]);
+
+  const emitHtml = (immediate = true) => {
+    const el = targetRef.current;
+    if (!el) return;
+    const nextHtml = el.innerHTML;
+    lastHtmlRef.current = nextHtml;
+    onChangeHtml(nextHtml, immediate);
+  };
+
+  const inspectTargetContext = (node: EventTarget | null) => {
+    if (!(node instanceof HTMLElement)) return;
+
+    const crossRef = node.closest('a.doc-crossref') as HTMLAnchorElement | null;
+    if (crossRef && targetRef.current?.contains(crossRef)) {
+      const targetSecId = crossRef.getAttribute('data-ref-section');
+      if (targetSecId && onNavigateSection) {
+        onNavigateSection(targetSecId);
+        return;
+      }
+    }
+
+    const smartArtFig = node.closest('figure.academic-smartart') as HTMLElement | null;
+    if (smartArtFig && targetRef.current?.contains(smartArtFig)) {
+      activeSmartArtRef.current = smartArtFig;
+      try {
+        const raw = smartArtFig.getAttribute('data-smartart') || '';
+        const parsed = JSON.parse(raw) as SmartArtConfig;
+        setSmartArtConfig(parsed);
+      } catch {
+        setSmartArtConfig(null);
+      }
+    } else if (!node.closest('[data-smartart-toolbar="true"]')) {
+      activeSmartArtRef.current = null;
+      setSmartArtConfig(null);
+    }
+
+    const shapeFig = node.closest('figure.interactive-shape') as HTMLElement | null;
+    if (shapeFig && targetRef.current?.contains(shapeFig)) {
+      activeShapeRef.current = shapeFig;
+      setShapeMenuState({
+        open: true,
+        kind: (shapeFig.getAttribute('data-shape-kind') as ExtendedShapeKind) || 'basic-round-rect',
+        text: shapeFig.getAttribute('data-shape-text') || '',
+        fill: shapeFig.getAttribute('data-shape-fill') || '#EDF2FA',
+        stroke: shapeFig.getAttribute('data-shape-stroke') || '#0B57D0',
+        strokeWidth: Number(shapeFig.getAttribute('data-shape-sw') || 2.2),
+        dashStyle: ((shapeFig.getAttribute('data-shape-dash') as ShapeDashStyle) || 'solid'),
+      });
+    } else if (!node.closest('[data-shape-toolbar="true"]')) {
+      activeShapeRef.current = null;
+      setShapeMenuState((prev) => ({ ...prev, open: false }));
+    }
+
+    const cell = node.closest('td, th') as HTMLTableCellElement | null;
+    if (cell && targetRef.current?.contains(cell)) {
+      activeCellRef.current = cell;
+      setTableMenuOpen(true);
+    } else {
+      activeCellRef.current = null;
+      setTableMenuOpen(false);
+    }
+
+    const mediaHit = getMediaElement(node);
+    if (mediaHit && targetRef.current?.contains(mediaHit)) {
+      setSelectedMediaEl(mediaHit);
+      onSelectedMediaChange?.(mediaHit);
+    } else if (!node.closest('[data-media-overlay="true"]') && !node.closest('[data-image-toolbar="true"]') && !node.closest('[data-shape-toolbar="true"]')) {
+      setSelectedMediaEl(null);
+      setCropMode(false);
+      onSelectedMediaChange?.(null);
+    }
+
+    if (node.tagName === 'IMG' && targetRef.current?.contains(node) && !shapeFig && !smartArtFig) {
+      const img = node as HTMLImageElement;
+      activeImageRef.current = img;
+      const fig = img.closest('figure');
+      const currentWidth = parseInt(img.style.width, 10) || 85;
+      const currentAlign = (fig?.style.textAlign as 'left' | 'center' | 'right') || 'center';
+      setImageMenuState({ open: true, widthPct: currentWidth, align: currentAlign });
+    } else if (!node.closest('[data-image-toolbar="true"]')) {
+      activeImageRef.current = null;
+      setImageMenuState((prev) => ({ ...prev, open: false }));
+    }
+  };
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!onOpenContextMenu) return;
+    e.preventDefault();
+    if (targetRef.current) onFocusSurface?.(sectionId, targetRef.current);
+
+    const targetNode = e.target instanceof HTMLElement ? e.target : null;
+    const mediaHit = getMediaElement(targetNode);
+    if (mediaHit && targetRef.current?.contains(mediaHit)) {
+      setSelectedMediaEl(mediaHit);
+      onSelectedMediaChange?.(mediaHit);
+      onOpenContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        mode: 'media',
+        selectedText: '',
+        wordUnderCursor: '',
+        targetMediaEl: mediaHit,
+        sectionId,
+      });
+      return;
+    }
+
+    const sel = window.getSelection();
+    const selectedText = sel?.toString().trim() || '';
+    let wordUnderCursor = selectedText.split(/\s+/)[0] || '';
+    if (!wordUnderCursor && sel && sel.anchorNode && sel.anchorNode.nodeType === Node.TEXT_NODE) {
+      const txt = sel.anchorNode.textContent || '';
+      const off = sel.anchorOffset;
+      const left = txt.slice(0, off).match(/[a-zA-Z\u00C0-\u024F]+$/)?.[0] || '';
+      const right = txt.slice(off).match(/^[a-zA-Z\u00C0-\u024F]+/)?.[0] || '';
+      wordUnderCursor = `${left}${right}`;
+    }
+
+    onOpenContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      mode: 'text',
+      selectedText,
+      wordUnderCursor,
+      targetMediaEl: null,
+      sectionId,
+    });
+  };
+
+  const applyInteractiveShapeUpdate = (next: {
+    text?: string;
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    dashStyle?: ShapeDashStyle;
+  }) => {
+    const fig = activeShapeRef.current;
+    if (!fig) return;
+    const updated = {
+      kind: shapeMenuState.kind,
+      text: next.text !== undefined ? next.text : shapeMenuState.text,
+      fill: next.fill !== undefined ? next.fill : shapeMenuState.fill,
+      stroke: next.stroke !== undefined ? next.stroke : shapeMenuState.stroke,
+      strokeWidth: next.strokeWidth !== undefined ? next.strokeWidth : shapeMenuState.strokeWidth,
+      dashStyle: next.dashStyle !== undefined ? next.dashStyle : shapeMenuState.dashStyle,
+    };
+    setShapeMenuState((prev) => ({ ...prev, ...updated }));
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = buildInteractiveShapeHtml(
+      updated.kind,
+      updated.fill,
+      updated.stroke,
+      updated.text,
+      updated.strokeWidth,
+      updated.dashStyle
+    );
+    const freshFig = wrapper.querySelector('figure');
+    if (freshFig) {
+      // Preserve interactive transform/wrap geometry when restyling or editing text on a shape.
+      const keepAttrs = [
+        'data-width-cm',
+        'data-height-cm',
+        'data-rotation',
+        'data-wrap',
+        'data-x',
+        'data-y',
+        'data-z',
+        'data-float-side',
+        'style',
+      ];
+      keepAttrs.forEach((attr) => {
+        const val = fig.getAttribute(attr);
+        if (val) freshFig.setAttribute(attr, val);
+      });
+      const prevImg = fig.querySelector('img');
+      const freshImg = freshFig.querySelector('img');
+      if (prevImg && freshImg && prevImg.getAttribute('style')) {
+        freshImg.setAttribute('style', prevImg.getAttribute('style') || '');
+      }
+      fig.replaceWith(freshFig);
+      activeShapeRef.current = freshFig;
+      setSelectedMediaEl(freshFig);
+      emitHtml(true);
+    }
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const node = e.target instanceof HTMLElement ? e.target : null;
+    if (!node || !targetRef.current) return;
+
+    const replaceFigureFromHtml = (targetFig: HTMLElement, newHtml: string) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = newHtml;
+      const fresh = wrap.querySelector('figure');
+      if (fresh) {
+        targetFig.replaceWith(fresh);
+        setSelectedMediaEl(fresh);
+        emitHtml(true);
+      }
+    };
+
+    const chartFig = node.closest('figure.academic-chart') as HTMLElement | null;
+    if (chartFig && targetRef.current.contains(chartFig) && onEditChart) {
+      e.preventDefault();
+      try {
+        const parsed = JSON.parse(chartFig.getAttribute('data-chart') || '') as ChartConfig;
+        onEditChart(parsed, (newHtml) => replaceFigureFromHtml(chartFig, newHtml));
+      } catch {
+        // Ignore invalid serialized chart JSON
+      }
+      return;
+    }
+
+    const smartArtFig = node.closest('figure.academic-smartart') as HTMLElement | null;
+    if (smartArtFig && targetRef.current.contains(smartArtFig) && onEditSmartArt) {
+      e.preventDefault();
+      try {
+        const parsed = JSON.parse(smartArtFig.getAttribute('data-smartart') || '') as SmartArtConfig;
+        onEditSmartArt(parsed, (newHtml) => replaceFigureFromHtml(smartArtFig, newHtml));
+      } catch {
+        // Ignore invalid serialized SmartArt JSON
+      }
+      return;
+    }
+
+    const canvasFig = node.closest('figure.academic-drawing-canvas') as HTMLElement | null;
+    if (canvasFig && targetRef.current.contains(canvasFig) && onEditDrawingCanvas) {
+      e.preventDefault();
+      try {
+        const parsed = JSON.parse(canvasFig.getAttribute('data-drawing-canvas') || '') as DrawingCanvasConfig;
+        onEditDrawingCanvas(parsed, (newHtml) => replaceFigureFromHtml(canvasFig, newHtml));
+      } catch {
+        // Ignore invalid serialized Drawing Canvas JSON
+      }
+      return;
+    }
+
+    const shapeFig = node.closest('figure.interactive-shape') as HTMLElement | null;
+    if (shapeFig && targetRef.current.contains(shapeFig)) {
+      e.preventDefault();
+      inspectTargetContext(shapeFig);
+      window.setTimeout(() => {
+        shapeTextInputRef.current?.focus();
+        shapeTextInputRef.current?.select();
+      }, 20);
+    }
+  };
+
+  // Interactive Table Operations
+  const handleAddTableRow = () => {
+    const cell = activeCellRef.current;
+    const row = cell?.parentElement as HTMLTableRowElement | null;
+    const table = cell?.closest('table');
+    if (!row || !table) return;
+    const newRow = document.createElement('tr');
+    const colCount = row.cells.length || 3;
+    for (let i = 0; i < colCount; i++) {
+      const td = document.createElement('td');
+      td.textContent = 'Isi baru';
+      newRow.appendChild(td);
+    }
+    row.insertAdjacentElement('afterend', newRow);
+    emitHtml();
+  };
+
+  const handleRemoveTableRow = () => {
+    const cell = activeCellRef.current;
+    const row = cell?.parentElement as HTMLTableRowElement | null;
+    const table = cell?.closest('table');
+    if (!row || !table) return;
+    if (table.rows.length <= 1) return;
+    row.remove();
+    activeCellRef.current = null;
+    setTableMenuOpen(false);
+    emitHtml();
+  };
+
+  const handleAddTableCol = () => {
+    const cell = activeCellRef.current;
+    const table = cell?.closest('table');
+    if (!cell || !table) return;
+    const colIdx = cell.cellIndex;
+    Array.from(table.rows).forEach((tr, rIdx) => {
+      const tag = rIdx === 0 && tr.cells[0]?.tagName === 'TH' ? 'th' : 'td';
+      const newCell = document.createElement(tag);
+      newCell.textContent = tag === 'th' ? 'Kolom Baru' : 'Data';
+      const refCell = tr.cells[colIdx + 1] || null;
+      tr.insertBefore(newCell, refCell);
+    });
+    emitHtml();
+  };
+
+  const handleRemoveTableCol = () => {
+    const cell = activeCellRef.current;
+    const table = cell?.closest('table');
+    if (!cell || !table) return;
+    const colIdx = cell.cellIndex;
+    if ((table.rows[0]?.cells.length || 0) <= 1) return;
+    Array.from(table.rows).forEach((tr) => {
+      if (tr.cells[colIdx]) tr.cells[colIdx].remove();
+    });
+    activeCellRef.current = null;
+    setTableMenuOpen(false);
+    emitHtml();
+  };
+
+  const handleMergeCellRight = () => {
+    const cell = activeCellRef.current;
+    const nextSibling = cell?.nextElementSibling as HTMLTableCellElement | null;
+    if (!cell || !nextSibling) return;
+    cell.colSpan = (cell.colSpan || 1) + (nextSibling.colSpan || 1);
+    if (nextSibling.textContent?.trim()) {
+      cell.innerHTML = `${cell.innerHTML} ${nextSibling.innerHTML}`;
+    }
+    nextSibling.remove();
+    emitHtml();
+  };
+
+  const handleSplitCell = () => {
+    const cell = activeCellRef.current;
+    if (!cell || !cell.parentElement) return;
+    if ((cell.colSpan || 1) > 1) {
+      cell.colSpan = cell.colSpan - 1;
+      const td = document.createElement(cell.tagName.toLowerCase());
+      td.textContent = 'Sel Baru';
+      cell.insertAdjacentElement('afterend', td);
+    } else {
+      const td = document.createElement(cell.tagName.toLowerCase());
+      td.textContent = 'Sel Baru';
+      cell.insertAdjacentElement('afterend', td);
+    }
+    emitHtml();
+  };
+
+  const handleCellAlign9 = (vAlign: 'top' | 'middle' | 'bottom', hAlign: 'left' | 'center' | 'right') => {
+    const cell = activeCellRef.current;
+    if (!cell) return;
+    cell.style.verticalAlign = vAlign;
+    cell.style.textAlign = hAlign;
+    emitHtml();
+  };
+
+  const handleToggleTableAutoFit = () => {
+    const table = activeCellRef.current?.closest('table') as HTMLTableElement | null;
+    if (!table) return;
+    if (table.style.tableLayout === 'auto') {
+      table.style.tableLayout = 'fixed';
+      table.style.width = '100%';
+    } else {
+      table.style.tableLayout = 'auto';
+      table.style.width = '100%';
+    }
+    emitHtml();
+  };
+
+  const handleCellBgColor = (color: string) => {
+    const cell = activeCellRef.current;
+    if (!cell) return;
+    cell.style.backgroundColor = color;
+    emitHtml();
+  };
+
+  const handleCycleTableBorder = () => {
+    const table = activeCellRef.current?.closest('table');
+    if (!table) return;
+    if (table.classList.contains('horizontal-only')) {
+      table.classList.remove('horizontal-only');
+      table.classList.add('borderless');
+    } else if (table.classList.contains('borderless')) {
+      table.classList.remove('borderless');
+    } else {
+      table.classList.add('horizontal-only');
+    }
+    emitHtml();
+  };
+
+  // Resizable Image Operations
+  const handleResizeImage = (pct: number) => {
+    const img = activeImageRef.current;
+    if (!img) return;
+    img.style.width = `${pct}%`;
+    img.style.height = 'auto';
+    setImageMenuState((prev) => ({ ...prev, widthPct: pct }));
+    emitHtml();
+  };
+
+  const handleAlignImage = (align: 'left' | 'center' | 'right') => {
+    const img = activeImageRef.current;
+    const fig = img?.closest('figure');
+    if (!fig) return;
+    fig.style.textAlign = align;
+    setImageMenuState((prev) => ({ ...prev, align }));
+    emitHtml();
+  };
+
+  // Word-style Keyboard Shortcuts (Ctrl+B/I/U/Z/Y & Tab indentation)
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        document.execCommand('outdent');
+      } else {
+        document.execCommand('insertHTML', false, '&nbsp;&nbsp;&nbsp;&nbsp;');
+      }
+      emitHtml();
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        onInsertPageBreak?.();
+        return;
+      }
+      const lower = e.key.toLowerCase();
+      if (lower === 'a') {
+        const el = targetRef.current;
+        if (el) {
+          e.preventDefault();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const sel = window.getSelection();
+          sel?.removeAllRanges();
+          sel?.addRange(range);
+        }
+        return;
+      }
+      if (lower === 'k') {
+        e.preventDefault();
+        onOpenHyperlink?.();
+        return;
+      } else if (lower === 'b') {
+        e.preventDefault();
+        document.execCommand('bold');
+        emitHtml();
+      } else if (lower === 'i') {
+        e.preventDefault();
+        document.execCommand('italic');
+        emitHtml();
+      } else if (lower === 'u') {
+        e.preventDefault();
+        document.execCommand('underline');
+        emitHtml();
+      } else if (lower === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        if (onUndo) onUndo();
+        else {
+          document.execCommand('undo');
+          emitHtml(true);
+        }
+      } else if (lower === 'y' || (lower === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        if (onRedo) onRedo();
+        else {
+          document.execCommand('redo');
+          emitHtml(true);
+        }
+      }
+      return;
+    }
+
+    // Track Changes: intercept printable insertions and selection deletions
+    if (trackChangesEnabled) {
+      const sel = window.getSelection();
+      if ((e.key === 'Backspace' || e.key === 'Delete') && sel && !sel.isCollapsed) {
+        e.preventDefault();
+        const selected = sel.toString();
+        const safe = selected.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        document.execCommand('insertHTML', false, `<del class="track-del">${safe}</del>`);
+        emitHtml();
+        return;
+      }
+      if (e.key.length === 1 && !e.altKey) {
+        const anchorEl =
+          sel?.anchorNode instanceof HTMLElement
+            ? sel.anchorNode
+            : sel?.anchorNode?.parentElement;
+        if (!anchorEl?.closest('ins.track-ins')) {
+          e.preventDefault();
+          const safeChar = e.key.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          document.execCommand('insertHTML', false, `<ins class="track-ins">${safeChar}</ins>`);
+          emitHtml();
+        }
+      }
+    }
+  };
+
+  const colClass = columns === 3 ? 'a4-columns-3' : columns === 2 ? 'a4-columns-2' : '';
+  const hypClass = hyphenation ? 'a4-hyphenate' : '';
+
+  if (!editable) {
+    return (
+      <div
+        className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+
+  return (
+    <div className="relative">
+      {/* Contextual Floating Table Toolbar */}
+      {tableMenuOpen && (
+        <div
+          role="toolbar"
+          aria-label="Toolbar Kontekstual Tabel"
+          className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-[var(--m3-on-surface)]"
+        >
+          <span className="font-bold text-[var(--m3-primary)] px-1.5 flex items-center gap-1">
+            <TableProperties className="w-3.5 h-3.5" />
+            Tabel:
+          </span>
+          <button
+            type="button"
+            onClick={handleAddTableRow}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Plus className="w-3 h-3" /> Baris
+          </button>
+          <button
+            type="button"
+            onClick={handleRemoveTableRow}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-red-50 hover:text-red-700 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Minus className="w-3 h-3" /> Baris
+          </button>
+          <button
+            type="button"
+            onClick={handleAddTableCol}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Columns3 className="w-3 h-3" /> +Kolom
+          </button>
+          <button
+            type="button"
+            onClick={handleRemoveTableCol}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-red-50 hover:text-red-700 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Rows3 className="w-3 h-3" /> -Kolom
+          </button>
+          <button
+            type="button"
+            onClick={handleMergeCellRight}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Merge className="w-3 h-3" /> Merge
+          </button>
+          <button
+            type="button"
+            onClick={handleSplitCell}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <SplitSquareHorizontal className="w-3 h-3" /> Split
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleTableAutoFit}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            <Maximize2 className="w-3 h-3" /> AutoFit
+          </button>
+          <button
+            type="button"
+            onClick={handleCycleTableBorder}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer border border-[var(--m3-outline-variant)]"
+          >
+            Gaya Border
+          </button>
+
+          {/* 9-Position Cell Alignment Grid */}
+          <div className="grid grid-cols-3 gap-0.5 pl-1 border-l border-[var(--m3-outline-variant)]" title="Perataan 9 Posisi Sel">
+            {(['top', 'middle', 'bottom'] as const).map((va) =>
+              (['left', 'center', 'right'] as const).map((ha) => (
+                <button
+                  key={`${va}-${ha}`}
+                  type="button"
+                  title={`Rata ${va} ${ha}`}
+                  aria-label={`Rata sel ${va} ${ha}`}
+                  onClick={() => handleCellAlign9(va, ha)}
+                  className="h-2.5 w-2.5 rounded-[2px] bg-[var(--m3-outline-variant)] hover:bg-[var(--m3-primary)] cursor-pointer"
+                />
+              ))
+            )}
+          </div>
+
+          <div className="flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
+            {CELL_BG_SWATCHES.map((sw) => (
+              <button
+                key={sw.value}
+                type="button"
+                title={`Latar sel: ${sw.label}`}
+                aria-label={`Warna latar sel ${sw.label}`}
+                onClick={() => handleCellBgColor(sw.value)}
+                style={{ backgroundColor: sw.value }}
+                className="w-5 h-5 rounded-full border border-black/25 cursor-pointer hover:scale-110 transition-transform"
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setTableMenuOpen(false)}
+            aria-label="Tutup Toolbar Tabel"
+            className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Contextual Floating Resizable Image Toolbar */}
+      {imageMenuState.open && (
+        <div
+          data-image-toolbar="true"
+          role="toolbar"
+          aria-label="Toolbar Ukuran dan Posisi Gambar"
+          className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-[var(--m3-on-surface)]"
+        >
+          <span className="font-bold text-[var(--m3-primary)] px-1.5">Ukuran Gambar:</span>
+          {[25, 50, 75, 100].map((pct) => (
+            <button
+              key={pct}
+              type="button"
+              onClick={() => handleResizeImage(pct)}
+              className={`m3-tactile h-7 px-2.5 rounded-lg font-semibold cursor-pointer transition-colors border ${
+                imageMenuState.widthPct === pct
+                  ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)] border-[var(--m3-primary)]'
+                  : 'bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] border-[var(--m3-outline-variant)]'
+              }`}
+            >
+              {pct}%
+            </button>
+          ))}
+
+          <input
+            type="range"
+            aria-label="Geser Lebar Gambar"
+            min={20}
+            max={100}
+            value={imageMenuState.widthPct}
+            onChange={(e) => handleResizeImage(Number(e.target.value))}
+            style={{ accentColor: 'var(--m3-primary)' }}
+            className="w-20 cursor-pointer"
+          />
+
+          <div className="flex items-center gap-0.5 pl-1.5 border-l border-[var(--m3-outline-variant)]">
+            <button
+              type="button"
+              aria-label="Gambar Rata Kiri"
+              onClick={() => handleAlignImage('left')}
+              className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                imageMenuState.align === 'left'
+                  ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                  : 'bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)]'
+              }`}
+            >
+              <AlignLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Gambar Rata Tengah"
+              onClick={() => handleAlignImage('center')}
+              className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                imageMenuState.align === 'center'
+                  ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                  : 'bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)]'
+              }`}
+            >
+              <AlignCenter className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Gambar Rata Kanan"
+              onClick={() => handleAlignImage('right')}
+              className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
+                imageMenuState.align === 'right'
+                  ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                  : 'bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)]'
+              }`}
+            >
+              <AlignRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setImageMenuState((p) => ({ ...p, open: false }))}
+            aria-label="Tutup Toolbar Gambar"
+            className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Contextual Interactive Shape Toolbar (Text, Fill, Stroke, Stroke Width, Dash Style) */}
+      {shapeMenuState.open && (
+        <div
+          data-shape-toolbar="true"
+          role="toolbar"
+          aria-label="Toolbar Edit Bentuk SVG"
+          className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-2 font-sans text-[11px] text-[var(--m3-on-surface)]"
+        >
+          <span className="font-bold text-[var(--m3-primary)] px-1">Edit Bentuk</span>
+          {shapeMenuState.kind !== 'line-double' && (
+            <input
+              ref={shapeTextInputRef}
+              type="text"
+              aria-label="Teks di dalam bentuk"
+              value={shapeMenuState.text}
+              onChange={(e) => applyInteractiveShapeUpdate({ text: e.target.value })}
+              placeholder="Ketik teks di dalam bentuk..."
+              className="h-7 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-xs text-[var(--m3-on-surface)] w-40"
+            />
+          )}
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">Isi:</span>
+            {['#E8F0FE', '#E6F4EA', '#FEF9C3', '#FCE8E6', '#FFFFFF'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Warna isi ${c}`}
+                onClick={() => applyInteractiveShapeUpdate({ fill: c })}
+                className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.fill === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label="Warna isi kustom"
+              value={shapeMenuState.fill.startsWith('#') ? shapeMenuState.fill : '#E8F0FE'}
+              onChange={(e) => applyInteractiveShapeUpdate({ fill: e.target.value })}
+              className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">Garis:</span>
+            {['#0B57D0', '#146C2E', '#9C2B2E', '#6750A4', '#111827'].map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Warna garis ${c}`}
+                onClick={() => applyInteractiveShapeUpdate({ stroke: c })}
+                className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.stroke === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+            <input
+              type="color"
+              aria-label="Warna garis kustom"
+              value={shapeMenuState.stroke.startsWith('#') ? shapeMenuState.stroke : '#0B57D0'}
+              onChange={(e) => applyInteractiveShapeUpdate({ stroke: e.target.value })}
+              className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
+            />
+          </div>
+          <select
+            aria-label="Ketebalan garis bentuk"
+            value={shapeMenuState.strokeWidth}
+            onChange={(e) => applyInteractiveShapeUpdate({ strokeWidth: Number(e.target.value) })}
+            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-1.5 text-[11px] font-semibold"
+          >
+            <option value={1}>1 pt</option>
+            <option value={2.2}>2 pt</option>
+            <option value={3.5}>3.5 pt</option>
+            <option value={5}>5 pt</option>
+          </select>
+          <select
+            aria-label="Gaya garis bentuk"
+            value={shapeMenuState.dashStyle}
+            onChange={(e) => applyInteractiveShapeUpdate({ dashStyle: e.target.value as ShapeDashStyle })}
+            className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-1.5 text-[11px] font-semibold"
+          >
+            <option value="solid">Solid</option>
+            <option value="dashed">Putus-putus</option>
+            <option value="dotted">Titik-titik</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setShapeMenuState((p) => ({ ...p, open: false }))}
+            aria-label="Tutup Toolbar Bentuk"
+            className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Contextual SmartArt Re-Edit Banner */}
+      {smartArtConfig && onEditSmartArt && (
+        <div
+          data-smartart-toolbar="true"
+          role="toolbar"
+          aria-label="Toolbar SmartArt"
+          className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex items-center justify-between gap-2 font-sans text-[11px]"
+        >
+          <span className="font-bold text-[var(--m3-primary)] px-1">
+            Diagram SmartArt terpilih ({smartArtConfig.nodes.length} kotak)
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                const targetFig = activeSmartArtRef.current;
+                onEditSmartArt(smartArtConfig, (newHtml) => {
+                  if (!targetFig) return;
+                  const wrap = document.createElement('div');
+                  wrap.innerHTML = newHtml;
+                  const fresh = wrap.querySelector('figure');
+                  if (fresh) {
+                    targetFig.replaceWith(fresh);
+                    activeSmartArtRef.current = fresh;
+                    emitHtml();
+                  }
+                });
+                setSmartArtConfig(null);
+              }}
+              className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold cursor-pointer"
+            >
+              Edit Ulang SmartArt
+            </button>
+            <button
+              type="button"
+              onClick={() => setSmartArtConfig(null)}
+              aria-label="Tutup Toolbar SmartArt"
+              className="h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Stable single-box editor frame holds min-height, overlay positioning & focus ring */}
+      <div
+        ref={surfaceBoxRef}
+        className={`relative ${minHeightClass} rounded-sm focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/20 transition-shadow`}
+      >
+        <div
+          ref={targetRef}
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Area Editor Kertas"
+          onFocus={() => {
+            if (targetRef.current) onFocusSurface?.(sectionId, targetRef.current);
+          }}
+          onMouseDown={() => {
+            if (targetRef.current) onFocusSurface?.(sectionId, targetRef.current);
+          }}
+          onClick={(e) => inspectTargetContext(e.target)}
+          onDoubleClick={handleDoubleClick}
+          onContextMenu={handleContextMenu}
+          onMouseUp={() => onEditorMouseUp?.()}
+          onKeyUp={(e) => inspectTargetContext(e.target)}
+          onKeyDown={handleKeyDown}
+          onInput={() => emitHtml(false)}
+          className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
+        />
+        <InteractiveMediaOverlay
+          targetEl={selectedMediaEl}
+          containerEl={surfaceBoxRef.current}
+          cropMode={cropMode}
+          onSetCropMode={(v) => {
+            setCropMode(v);
+            if (!v) onClearExternalCrop?.();
+          }}
+          onCommitChange={() => emitHtml(true)}
+          onDeselect={() => {
+            setSelectedMediaEl(null);
+            setCropMode(false);
+            onSelectedMediaChange?.(null);
+            onClearExternalCrop?.();
+          }}
+        />
+      </div>
+    </div>
+  );
+};
+
+function escapeHtmlText(raw: string): string {
+  return (raw || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+const DEFAULT_CREST_DATA_URL = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="112" height="112">
+    <polygon points="60,8 106,34 106,86 60,112 14,86 14,34" fill="none" stroke="#041E49" stroke-width="3.2"/>
+    <polygon points="60,16 98,38 98,82 60,104 22,82 22,38" fill="#EDF2FA" stroke="#041E49" stroke-width="1.4"/>
+    <path d="M38 66 C45 61, 53 61, 60 66 C67 61, 75 61, 82 66 L82 47 C75 43, 67 43, 60 48 C53 43, 45 43, 38 47 Z" fill="#FFFFFF" stroke="#041E49" stroke-width="2"/>
+    <line x1="60" y1="48" x2="60" y2="66" stroke="#041E49" stroke-width="1.8"/>
+    <circle cx="60" cy="34" r="5" fill="#0B57D0"/>
+    <text x="60" y="86" text-anchor="middle" font-family="Times New Roman, serif" font-size="9" font-weight="bold" fill="#041E49" letter-spacing="1.2">AKADEMIKA</text>
+  </svg>`
+)}`;
+
+export function buildCoverHtml(m: DocMetadata): string {
+  const logoSrc = m.logoDataUrl || DEFAULT_CREST_DATA_URL;
+  return `<div style="min-height:224mm;display:flex;flex-direction:column;justify-content:space-between;text-align:center;">
+  <div>
+    <h1 style="font-size:14pt;font-weight:bold;text-transform:uppercase;line-height:1.6;margin:0 0 24px 0;text-align:center;">${escapeHtmlText(m.documentTitle || 'JUDUL DOKUMEN AKADEMIK')}</h1>
+    <p style="font-size:13pt;font-weight:bold;text-transform:uppercase;margin:0 0 8px 0;text-align:center;">${escapeHtmlText(m.documentType)}</p>
+    <p style="font-size:11pt;line-height:1.4;max-width:115mm;margin:0 auto;text-align:center;">${escapeHtmlText(m.purposeStatement)}</p>
+  </div>
+  <figure style="margin:32px auto;text-align:center;">
+    <img src="${logoSrc}" alt="Logo Universitas" style="width:112px;max-height:128px;object-fit:contain;margin:0 auto;display:block;" />
+  </figure>
+  <div style="margin:16px 0;text-align:center;">
+    <p style="font-size:12pt;margin:0 0 8px 0;text-align:center;">Disusun Oleh:</p>
+    <p style="font-size:12pt;font-weight:bold;text-decoration:underline;text-underline-offset:4px;margin:0;text-align:center;">${escapeHtmlText(m.authorName || 'Nama Penulis')}</p>
+    <p style="font-size:12pt;margin:4px 0 0 0;text-align:center;">NIM. ${escapeHtmlText(m.nim || '000000000')}</p>
+  </div>
+  <div style="padding-top:32px;font-weight:bold;text-transform:uppercase;font-size:13pt;line-height:1.4;text-align:center;">
+    <p style="margin:0;text-align:center;">${escapeHtmlText(m.studyProgram)}</p>
+    <p style="margin:0;text-align:center;">${escapeHtmlText(m.faculty)}</p>
+    <p style="margin:0;text-align:center;">${escapeHtmlText(m.university)}</p>
+    <p style="margin:4px 0 0 0;text-align:center;">${escapeHtmlText(m.city)}, ${escapeHtmlText(m.year)}</p>
+  </div>
+</div>`;
+}
+
+export function buildPersetujuanHtml(m: DocMetadata): string {
+  return `<div style="text-align:center;">
+  <h1 style="font-size:14pt;font-weight:bold;text-transform:uppercase;margin:0 0 32px 0;text-align:center;">LEMBAR PERSETUJUAN</h1>
+  <p style="font-weight:bold;text-transform:uppercase;margin:0 0 24px 0;line-height:1.6;text-align:center;">${escapeHtmlText(m.documentTitle)}</p>
+  <p style="margin:0 0 32px 0;text-align:justify;text-indent:1.27cm;">${escapeHtmlText(m.documentType)} ini disusun oleh <strong>${escapeHtmlText(m.authorName)}</strong> (NIM. ${escapeHtmlText(m.nim)}) telah diperiksa dan disetujui oleh dosen pembimbing untuk diajukan pada sidang akhir ${escapeHtmlText(m.studyProgram)}, ${escapeHtmlText(m.faculty)}, ${escapeHtmlText(m.university)}.</p>
+  <p style="margin:0 0 40px 0;text-align:center;">${escapeHtmlText(m.city)}, ${escapeHtmlText(m.approvalDate)}</p>
+  <table class="borderless" style="width:100%;border-collapse:collapse;margin-bottom:56px;text-align:center;">
+    <tbody>
+      <tr>
+        <td style="width:50%;border:none;text-align:center;vertical-align:top;padding:0 12px;">
+          <p style="margin:0 0 76px 0;text-align:center;">Pembimbing I,</p>
+          <p style="font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:0;text-align:center;">${escapeHtmlText(m.advisor1Name)}</p>
+          <p style="font-size:11pt;margin:2px 0 0 0;text-align:center;">NIP. ${escapeHtmlText(m.advisor1Nip)}</p>
+        </td>
+        <td style="width:50%;border:none;text-align:center;vertical-align:top;padding:0 12px;">
+          <p style="margin:0 0 76px 0;text-align:center;">Pembimbing II,</p>
+          <p style="font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:0;text-align:center;">${escapeHtmlText(m.advisor2Name)}</p>
+          <p style="font-size:11pt;margin:2px 0 0 0;text-align:center;">NIP. ${escapeHtmlText(m.advisor2Nip)}</p>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:32px;text-align:center;">
+    <p style="margin:0;text-align:center;">Mengetahui,</p>
+    <p style="margin:0 0 76px 0;text-align:center;">Ketua ${escapeHtmlText(m.studyProgram)}</p>
+    <p style="font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:0;text-align:center;">${escapeHtmlText(m.headOfProgramName)}</p>
+    <p style="font-size:11pt;margin:2px 0 0 0;text-align:center;">NIP. ${escapeHtmlText(m.headOfProgramNip)}</p>
+  </div>
+</div>`;
+}
+
+export function buildPengesahanHtml(m: DocMetadata): string {
+  return `<div>
+  <h1 style="font-size:14pt;font-weight:bold;text-transform:uppercase;text-align:center;margin:0 0 32px 0;">LEMBAR PENGESAHAN</h1>
+  <p style="text-align:justify;text-indent:1.27cm;margin:0 0 24px 0;">${escapeHtmlText(m.documentType)} berjudul <strong>&ldquo;${escapeHtmlText(m.documentTitle)}&rdquo;</strong> yang disusun oleh <strong>${escapeHtmlText(m.authorName)}</strong> (NIM. ${escapeHtmlText(m.nim)}) telah dipertahankan di hadapan Dewan Penguji ${escapeHtmlText(m.faculty)}, ${escapeHtmlText(m.university)} pada tanggal ${escapeHtmlText(m.approvalDate)} dan dinyatakan lulus serta diterima sebagai syarat kelulusan akademik.</p>
+  <p style="font-weight:bold;margin:28px 0 12px 0;text-align:left;">Dewan Penguji:</p>
+  <table class="borderless" style="width:100%;font-size:12pt;border-collapse:collapse;margin-bottom:32px;">
+    <tbody>
+      <tr>
+        <td style="padding:8px 4px;width:28px;border:none;">1.</td>
+        <td style="padding:8px 4px;width:130px;border:none;">Penguji I</td>
+        <td style="padding:8px 4px;border:none;">: ${escapeHtmlText(m.examiner1Name)}</td>
+        <td style="padding:8px 4px;width:110px;text-align:right;border:none;">(..................)</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 4px;border:none;">2.</td>
+        <td style="padding:8px 4px;border:none;">Penguji II</td>
+        <td style="padding:8px 4px;border:none;">: ${escapeHtmlText(m.examiner2Name)}</td>
+        <td style="padding:8px 4px;text-align:right;border:none;">(..................)</td>
+      </tr>
+      <tr>
+        <td style="padding:8px 4px;border:none;">3.</td>
+        <td style="padding:8px 4px;border:none;">Pembimbing</td>
+        <td style="padding:8px 4px;border:none;">: ${escapeHtmlText(m.advisor1Name)}</td>
+        <td style="padding:8px 4px;text-align:right;border:none;">(..................)</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:52px;text-align:center;">
+    <p style="margin:0;text-align:center;">Mengesahkan,</p>
+    <p style="margin:0 0 76px 0;text-align:center;">Dekan ${escapeHtmlText(m.faculty)}</p>
+    <p style="font-weight:bold;text-decoration:underline;text-underline-offset:3px;margin:0;text-align:center;">${escapeHtmlText(m.deanName)}</p>
+    <p style="font-size:11pt;margin:2px 0 0 0;text-align:center;">NIP. ${escapeHtmlText(m.deanNip)}</p>
+  </div>
+</div>`;
+}
+
+export function buildDaftarPustakaHtml(
+  bibliography: BibliographyItem[],
+  citationStyle: CitationStyle
+): string {
+  const header = `<h1 style="font-size:14pt;font-weight:bold;text-transform:uppercase;text-align:center;margin:0 0 24px 0;">DAFTAR PUSTAKA</h1>`;
+  if (bibliography.length === 0) {
+    return `${header}<p style="text-align:center;font-style:italic;color:#444746;margin-top:32px;">Belum ada referensi. Tambahkan melalui tombol Sitasi, Form Metadata, atau ketik langsung daftar pustaka di sini.</p>`;
+  }
+  const rows = sortBibliography(bibliography)
+    .map((item, idx) => {
+      if (citationStyle === 'IEEE') {
+        return `<p style="padding-left:1cm;text-indent:-1cm;line-height:1.45;margin:0 0 10px 0;text-align:justify;">[${idx + 1}] ${escapeHtmlText(item.author)}, &ldquo;${escapeHtmlText(item.title)},&rdquo; <em>${escapeHtmlText(item.publisher)}</em>, ${escapeHtmlText(item.year)}.</p>`;
+      }
+      if (citationStyle === 'APA') {
+        return `<p style="padding-left:1.27cm;text-indent:-1.27cm;line-height:1.45;margin:0 0 10px 0;text-align:justify;">${escapeHtmlText(item.author)} (${escapeHtmlText(item.year)}). <em>${escapeHtmlText(item.title)}</em>. ${escapeHtmlText(item.publisher)}.</p>`;
+      }
+      const formatted = formatBibliographyEntryText(item, citationStyle, idx);
+      return `<p style="padding-left:1.27cm;text-indent:-1.27cm;line-height:1.45;margin:0 0 10px 0;text-align:justify;">${escapeHtmlText(formatted)}</p>`;
+    })
+    .join('');
+  return `${header}<div>${rows}</div>`;
+}
+
+function splitBabTitle(title: string): [string, string] | null {
+  const match = title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)\s+(.*)$/i);
+  if (!match) return null;
+  return [match[1].toUpperCase(), match[2].toUpperCase()];
+}
+
+export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
+  const orientation = doc.pageSetup.orientation || 'portrait';
+  const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
+  const {
+    margins,
+    defaultFontFamily,
+    defaultFontSizePt,
+    defaultLineSpacing,
+    paragraphSpacingBeforePt = 0,
+    paragraphSpacingAfterPt = 6,
+    paragraphIndentLeftCm = 0,
+    paragraphIndentRightCm = 0,
+    pageColor = 'white',
+    docAccentColor = 'ocean',
+  } = doc.pageSetup;
+  const pageColorCfg = PAGE_COLOR_HEX[pageColor] || PAGE_COLOR_HEX.white;
+  const accentCfg = DOC_ACCENT_HEX[docAccentColor] || DOC_ACCENT_HEX.ocean;
+
+  return {
+    '--paper-w': `${dim.widthMm}mm`,
+    '--paper-h': `${dim.heightMm}mm`,
+    '--margin-top': `${margins.top * 10}mm`,
+    '--margin-left': `${margins.left * 10}mm`,
+    '--margin-bottom': `${margins.bottom * 10}mm`,
+    '--margin-right': `${margins.right * 10}mm`,
+    '--doc-font': getFontCssStack(defaultFontFamily),
+    '--doc-font-size': `${defaultFontSizePt}pt`,
+    '--doc-line-height': String(defaultLineSpacing),
+    '--para-before': `${paragraphSpacingBeforePt}pt`,
+    '--para-after': `${paragraphSpacingAfterPt}pt`,
+    '--para-indent-left': `${paragraphIndentLeftCm}cm`,
+    '--para-indent-right': `${paragraphIndentRightCm}cm`,
+    '--page-bg': pageColorCfg.bg,
+    '--doc-accent': accentCfg.primary,
+    '--doc-accent-soft': accentCfg.softBg,
+  } as React.CSSProperties;
+}
+
+const LINE_NUMBER_ITEMS = Array.from({ length: 38 }, (_, i) => i + 1);
+
+interface SingleSheetProps {
+  doc: AwanDocument;
+  section: DocSection;
+  pageMap: Record<string, PageNumberInfo>;
+  tocEntries: TocEntry[];
+  figures: CaptionEntry[];
+  tables: CaptionEntry[];
+  editorMode: EditorMode;
+  syncToken: number;
+  headerFocusToken?: number;
+  footerFocusToken?: number;
+  showPilcrow?: boolean;
+  showGridlines?: boolean;
+  readMode?: boolean;
+  documentViewMode?: DocumentViewMode;
+  mailMergeRecipient?: MailMergeRecipient | null;
+  manualEditorRef?: React.RefObject<HTMLDivElement | null>;
+  externalCropMediaEl?: HTMLElement | null;
+  onClearExternalCrop?: () => void;
+  onSelectedMediaChange?: (el: HTMLElement | null) => void;
+  onOpenContextMenu?: (payload: SurfaceContextMenuPayload) => void;
+  isPrint?: boolean;
+  onChangeHtml?: (sectionId: string, html: string, immediate?: boolean) => void;
+  onChangeAutoSectionHtml?: (sectionId: string, html: string, immediate?: boolean) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onFocusSurface?: (sectionId: string, el: HTMLDivElement) => void;
+  onEditorMouseUp?: () => void;
+  onOpenHyperlink?: () => void;
+  onInsertPageBreak?: () => void;
+  onNavigateSection?: (sectionId: string) => void;
+  onChangeHeaderText?: (val: string) => void;
+  onChangeFooterText?: (val: string) => void;
+  onEditSmartArt?: (config: SmartArtConfig, onApplyHtml: (newHtml: string) => void) => void;
+  onEditChart?: (config: ChartConfig, onApplyHtml: (newHtml: string) => void) => void;
+  onEditDrawingCanvas?: (config: DrawingCanvasConfig, onApplyHtml: (newHtml: string) => void) => void;
+}
+
+export const A4SingleSheet: React.FC<SingleSheetProps> = ({
+  doc,
+  section,
+  pageMap,
+  tocEntries,
+  figures,
+  tables,
+  editorMode: _editorMode,
+  syncToken,
+  headerFocusToken = 0,
+  footerFocusToken = 0,
+  showPilcrow = false,
+  showGridlines = false,
+  readMode = false,
+  documentViewMode = 'print',
+  mailMergeRecipient = null,
+  manualEditorRef,
+  externalCropMediaEl = null,
+  onClearExternalCrop,
+  onSelectedMediaChange,
+  onOpenContextMenu,
+  isPrint = false,
+  onChangeHtml,
+  onChangeAutoSectionHtml,
+  onUndo,
+  onRedo,
+  onFocusSurface,
+  onEditorMouseUp,
+  onOpenHyperlink,
+  onInsertPageBreak,
+  onNavigateSection,
+  onChangeHeaderText,
+  onChangeFooterText,
+  onEditSmartArt,
+  onEditChart,
+  onEditDrawingCanvas,
+}) => {
+  const m = doc.metadata;
+  const pageInfo = pageMap[section.id];
+  const pageLabel = pageInfo?.displayLabel ?? '';
+  const isStaticView = isPrint || readMode || documentViewMode === 'read';
+  const isManualEditable = !isStaticView && !mailMergeRecipient && !doc.restrictEditing;
+  const paperVars = buildPaperCssVars(doc);
+
+  const renderHtml = (raw: string) =>
+    mailMergeRecipient ? applyMailMergeToHtml(raw, mailMergeRecipient) : raw;
+
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [editingFooter, setEditingFooter] = useState(false);
+
+  useEffect(() => {
+    if (headerFocusToken > 0 && !isStaticView && section.kind !== 'cover') {
+      setEditingHeader(true);
+    }
+  }, [headerFocusToken, isStaticView, section.kind]);
+
+  useEffect(() => {
+    if (footerFocusToken > 0 && !isStaticView && section.kind !== 'cover') {
+      setEditingFooter(true);
+    }
+  }, [footerFocusToken, isStaticView, section.kind]);
+
+  const childSubbabs =
+    section.kind === 'bab' ? doc.sections.filter((s) => s.parentId === section.id) : [];
+
+  const parentBab =
+    section.kind === 'subbab' && section.parentId
+      ? doc.sections.find((s) => s.id === section.parentId)
+      : null;
+
+  const isFirstSubbabOfBab =
+    section.kind === 'subbab' && parentBab
+      ? doc.sections.find((s) => s.parentId === parentBab.id)?.id === section.id
+      : false;
+
+  const babSplit = section.kind === 'bab' ? splitBabTitle(section.title) : null;
+  const parentBabSplit = parentBab ? splitBabTitle(parentBab.title) : null;
+
+  const watermarkText = doc.pageSetup.watermarkText?.trim() || '';
+  const activeColumns = (doc.pageSetup.columns || 1) as 1 | 2 | 3;
+  const hyphenationEnabled = Boolean(doc.pageSetup.hyphenation);
+  const trackChangesEnabled = Boolean(doc.trackChangesEnabled);
+  const pageBorder = doc.pageSetup.pageBorder || 'none';
+  const pageBorderClass =
+    pageBorder === 'single'
+      ? 'page-border-single'
+      : pageBorder === 'double'
+        ? 'page-border-double'
+        : pageBorder === 'dashed'
+          ? 'page-border-dashed'
+          : '';
+  const shapeFxClass =
+    doc.pageSetup.shapeEffectPreset && doc.pageSetup.shapeEffectPreset !== 'clean'
+      ? `shape-fx-${doc.pageSetup.shapeEffectPreset}`
+      : '';
+  const docViewClass =
+    !isPrint && documentViewMode === 'web'
+      ? 'view-web-layout'
+      : !isPrint && documentViewMode === 'draft'
+        ? 'view-draft-layout'
+        : !isPrint && documentViewMode === 'outline'
+          ? 'view-outline-layout'
+          : '';
+  const pageNumPos = doc.pageSetup.pageNumberPosition || 'bottom-center';
+  const hideHeaderFooterOnFirst =
+    doc.pageSetup.differentFirstPage !== false && section.kind === 'cover';
+  const commonSurfaceProps = {
+    externalCropMediaEl,
+    onClearExternalCrop,
+    onSelectedMediaChange,
+    onOpenContextMenu,
+    onUndo,
+    onRedo,
+    hyphenation: hyphenationEnabled,
+  };
+
+  return (
+    <article
+      data-testid={isPrint ? undefined : 'a4-paper-sheet'}
+      style={paperVars}
+      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${shapeFxClass} ${docViewClass} ${
+        !isPrint && showPilcrow ? 'show-pilcrow' : ''
+      } ${!isPrint && showGridlines ? 'show-gridlines' : ''}`}
+    >
+      {/* Left-Margin Line Numbers (when enabled in Layout Tab) */}
+      {doc.pageSetup.showLineNumbers && section.kind !== 'cover' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute left-[10mm] top-[var(--margin-top,30mm)] bottom-[var(--margin-bottom,30mm)] w-[12mm] flex flex-col justify-between text-right text-[8.5pt] font-mono tabular-nums text-slate-400 z-10"
+        >
+          {LINE_NUMBER_ITEMS.map((num) => (
+            <span key={num} className="leading-none">
+              {num}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Diagonal Page Watermark (visible on screen & print PDF) */}
+      {watermarkText && (
+        <div
+          aria-hidden="true"
+          data-testid={isPrint ? undefined : 'paper-watermark'}
+          className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
+        >
+          <span className="-rotate-[35deg] uppercase font-sans font-extrabold text-[54pt] tracking-[0.22em] text-slate-900/[0.065] whitespace-nowrap">
+            {watermarkText}
+          </span>
+        </div>
+      )}
+
+      {/* Interactive Editable Header Zone */}
+      {!hideHeaderFooterOnFirst && (
+        <div
+          className="absolute top-[11mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] text-right text-[9.5pt] text-[#5F6368] select-none z-10 flex items-center justify-between gap-2"
+        >
+          <div className="flex-1">
+            {!isStaticView && editingHeader ? (
+              <input
+                type="text"
+                autoFocus
+                aria-label="Edit Teks Header Halaman"
+                value={doc.headerText}
+                onChange={(e) => onChangeHeaderText?.(e.target.value)}
+                onBlur={() => setEditingHeader(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'Escape') setEditingHeader(false);
+                }}
+                placeholder="Ketik teks header (misal: Judul Singkat Skripsi)..."
+                className="w-full text-right text-[9.5pt] bg-[var(--m3-surface-container)] text-black px-2 py-0.5 rounded border border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] font-serif"
+              />
+            ) : !isStaticView ? (
+              <button
+                type="button"
+                onClick={() => setEditingHeader(true)}
+                aria-label="Klik untuk mengedit Header halaman"
+                className="w-full text-right rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)]/70 transition-colors cursor-pointer italic min-h-[20px]"
+              >
+                {doc.headerText || (
+                  <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
+                    Header halaman (klik untuk sunting)
+                  </span>
+                )}
+              </button>
+            ) : (
+              doc.headerText && <span className="italic">{doc.headerText}</span>
+            )}
+          </div>
+          {pageLabel && (pageNumPos === 'top-right' || pageNumPos === 'top-center') && (
+            <div className={`text-[11pt] tabular-nums text-black shrink-0 ${pageNumPos === 'top-center' ? 'mx-auto' : ''}`}>
+              {pageLabel}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="relative z-10">
+
+      {/* COVER (Hybrid: auto-synced from metadata until edited directly on paper) */}
+      {section.kind === 'cover' && (
+        <EditableRichSurface
+          sectionId={section.id}
+          html={renderHtml(
+            section.manualOverride && section.contentHtml ? section.contentHtml : buildCoverHtml(m)
+          )}
+          syncToken={syncToken}
+          editable={isManualEditable}
+          structured
+          minHeightClass="min-h-[224mm]"
+          trackChangesEnabled={trackChangesEnabled}
+          editorRef={manualEditorRef}
+          onChangeHtml={(next, imm) => (onChangeAutoSectionHtml || onChangeHtml)?.(section.id, next, imm)}
+          onFocusSurface={onFocusSurface}
+          onEditorMouseUp={onEditorMouseUp}
+          onOpenHyperlink={onOpenHyperlink}
+          onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+        />
+      )}
+
+      {/* LEMBAR PERSETUJUAN (Hybrid: auto-synced from metadata until edited directly on paper) */}
+      {section.kind === 'persetujuan' && (
+        <EditableRichSurface
+          sectionId={section.id}
+          html={renderHtml(
+            section.manualOverride && section.contentHtml
+              ? section.contentHtml
+              : buildPersetujuanHtml(m)
+          )}
+          syncToken={syncToken}
+          editable={isManualEditable}
+          structured
+          minHeightClass="min-h-[160mm]"
+          trackChangesEnabled={trackChangesEnabled}
+          editorRef={manualEditorRef}
+          onChangeHtml={(next, imm) => (onChangeAutoSectionHtml || onChangeHtml)?.(section.id, next, imm)}
+          onFocusSurface={onFocusSurface}
+          onEditorMouseUp={onEditorMouseUp}
+          onOpenHyperlink={onOpenHyperlink}
+          onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+        />
+      )}
+
+      {/* LEMBAR PENGESAHAN (Hybrid: auto-synced from metadata until edited directly on paper) */}
+      {section.kind === 'pengesahan' && (
+        <EditableRichSurface
+          sectionId={section.id}
+          html={renderHtml(
+            section.manualOverride && section.contentHtml
+              ? section.contentHtml
+              : buildPengesahanHtml(m)
+          )}
+          syncToken={syncToken}
+          editable={isManualEditable}
+          structured
+          minHeightClass="min-h-[160mm]"
+          trackChangesEnabled={trackChangesEnabled}
+          editorRef={manualEditorRef}
+          onChangeHtml={(next, imm) => (onChangeAutoSectionHtml || onChangeHtml)?.(section.id, next, imm)}
+          onFocusSurface={onFocusSurface}
+          onEditorMouseUp={onEditorMouseUp}
+          onOpenHyperlink={onOpenHyperlink}
+          onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+        />
+      )}
+
+      {/* ABSTRAK & ABSTRACT */}
+      {(section.kind === 'abstrak' || section.kind === 'abstract') && (
+        <div>
+          <h1
+            className={`text-[14pt] font-bold uppercase text-center mb-6 ${
+              section.kind === 'abstract' ? 'italic' : ''
+            }`}
+          >
+            {section.title}
+          </h1>
+          <EditableRichSurface
+            sectionId={section.id}
+            html={renderHtml(section.contentHtml)}
+            syncToken={syncToken}
+            editable={isManualEditable}
+            italic={section.kind === 'abstract'}
+            trackChangesEnabled={trackChangesEnabled}
+            editorRef={manualEditorRef}
+            onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
+            onFocusSurface={onFocusSurface}
+            onEditorMouseUp={onEditorMouseUp}
+            onOpenHyperlink={onOpenHyperlink}
+            onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+          />
+          <p className={`mt-5 text-justify ${section.kind === 'abstract' ? 'italic' : ''}`}>
+            <strong>{section.kind === 'abstract' ? 'Keywords:' : 'Kata Kunci:'}</strong>{' '}
+            {section.kind === 'abstract' ? m.abstractKeywordsEn : m.abstractKeywordsId}
+          </p>
+        </div>
+      )}
+
+      {/* KATA PENGANTAR */}
+      {section.kind === 'kata_pengantar' && (
+        <div>
+          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">KATA PENGANTAR</h1>
+          <EditableRichSurface
+            sectionId={section.id}
+            html={renderHtml(section.contentHtml)}
+            syncToken={syncToken}
+            editable={isManualEditable}
+            trackChangesEnabled={trackChangesEnabled}
+            editorRef={manualEditorRef}
+            onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
+            onFocusSurface={onFocusSurface}
+            onEditorMouseUp={onEditorMouseUp}
+            onOpenHyperlink={onOpenHyperlink}
+            onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+          />
+          {!section.manualOverride &&
+            Boolean(m.city || m.approvalDate || m.authorName) &&
+            !/\b(penyusun|penulis,)/i.test(section.contentHtml || '') && (
+              <div className="mt-10 ml-auto w-56 text-left">
+                <p>
+                  {m.city}, {m.approvalDate}
+                </p>
+                <p className="mt-16 font-bold">Penulis,</p>
+                <p>{m.authorName}</p>
+              </div>
+            )}
+        </div>
+      )}
+
+      {/* DAFTAR ISI */}
+      {section.kind === 'daftar_isi' && (
+        <div>
+          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR ISI</h1>
+          <div className="space-y-1">
+            {tocEntries.map((entry) => (
+              <div
+                key={entry.sectionId}
+                className={`toc-row ${entry.level === 1 ? 'pl-7' : 'font-bold mt-1.5'}`}
+              >
+                {isPrint ? (
+                  <span>{entry.title}</span>
+                ) : (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection?.(entry.sectionId)}
+                      className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+                    >
+                      {entry.title}
+                    </button>
+                )}
+                <span className="toc-dots" aria-hidden="true" />
+                <span className="toc-page">{entry.pageLabel}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* DAFTAR GAMBAR */}
+      {section.kind === 'daftar_gambar' && (
+        <div>
+          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR GAMBAR</h1>
+          {figures.length === 0 ? (
+            <p className="text-center italic text-[#444746] mt-10">
+              Belum ada gambar dengan caption. Sisipkan gambar melalui Mode Template atau Mode Manual.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {figures.map((fig) => (
+                <div key={fig.id} className="toc-row">
+                  {isPrint ? (
+                    <span>{fig.label}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection?.(fig.sectionId)}
+                      className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+                    >
+                      {fig.label}
+                    </button>
+                  )}
+                  <span className="toc-dots" aria-hidden="true" />
+                  <span className="toc-page">{fig.pageLabel}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* DAFTAR TABEL */}
+      {section.kind === 'daftar_tabel' && (
+        <div>
+          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR TABEL</h1>
+          {tables.length === 0 ? (
+            <p className="text-center italic text-[#444746] mt-10">
+              Belum ada tabel dengan judul tabel. Sisipkan tabel melalui Mode Template atau Mode Manual.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {tables.map((tbl) => (
+                <div key={tbl.id} className="toc-row">
+                  {isPrint ? (
+                    <span>{tbl.label}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateSection?.(tbl.sectionId)}
+                      className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+                    >
+                      {tbl.label}
+                    </button>
+                  )}
+                  <span className="toc-dots" aria-hidden="true" />
+                  <span className="toc-page">{tbl.pageLabel}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* BAB */}
+      {section.kind === 'bab' && (
+        <div>
+          {!/exam-header-block/i.test(section.contentHtml) && (
+            <div className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug">
+              {babSplit ? (
+                <>
+                  <div>{babSplit[0]}</div>
+                  <div>{babSplit[1]}</div>
+                </>
+              ) : (
+                <div>{section.title}</div>
+              )}
+            </div>
+          )}
+
+          {(section.contentHtml || isManualEditable) && (
+            <div className="mb-4">
+              <EditableRichSurface
+                sectionId={section.id}
+                html={renderHtml(section.contentHtml)}
+                syncToken={syncToken}
+                editable={isManualEditable}
+                columns={activeColumns}
+                minHeightClass={childSubbabs.length > 0 ? 'min-h-[10mm]' : 'min-h-[110mm]'}
+                trackChangesEnabled={trackChangesEnabled}
+                editorRef={manualEditorRef}
+                onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
+                onFocusSurface={onFocusSurface}
+                onEditorMouseUp={onEditorMouseUp}
+                onOpenHyperlink={onOpenHyperlink}
+                onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+              />
+            </div>
+          )}
+
+          {childSubbabs.length > 0 && (
+            <div className="space-y-4">
+              {childSubbabs.map((sub) => (
+                <div key={sub.id} className="group relative">
+                  <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                    <h2 className="text-[12pt] font-bold text-left">{sub.title}</h2>
+                    {!isStaticView && (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSection?.(sub.id)}
+                        className="no-print text-[11px] font-sans font-semibold text-[var(--m3-primary)] opacity-75 group-hover:opacity-100 hover:underline cursor-pointer shrink-0"
+                      >
+                        Fokus Sub-bab
+                      </button>
+                    )}
+                  </div>
+                  <EditableRichSurface
+                    sectionId={sub.id}
+                    html={renderHtml(sub.contentHtml)}
+                    syncToken={syncToken}
+                    editable={isManualEditable}
+                    columns={activeColumns}
+                    minHeightClass="min-h-[14mm]"
+                    trackChangesEnabled={trackChangesEnabled}
+                    onChangeHtml={(next, imm) => onChangeHtml?.(sub.id, next, imm)}
+                    onFocusSurface={onFocusSurface}
+                    onEditorMouseUp={onEditorMouseUp}
+                    onOpenHyperlink={onOpenHyperlink}
+                    onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SUB-BAB */}
+      {section.kind === 'subbab' && (
+        <div>
+          {isFirstSubbabOfBab && parentBab && !/exam-header-block/i.test(parentBab.contentHtml) && (
+            <div className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug">
+              {parentBabSplit ? (
+                <>
+                  <div>{parentBabSplit[0]}</div>
+                  <div>{parentBabSplit[1]}</div>
+                </>
+              ) : (
+                <div>{parentBab.title}</div>
+              )}
+            </div>
+          )}
+
+          <h2 className="text-[12pt] font-bold mb-2">{section.title}</h2>
+          <EditableRichSurface
+            sectionId={section.id}
+            html={renderHtml(section.contentHtml)}
+            syncToken={syncToken}
+            editable={isManualEditable}
+            columns={activeColumns}
+            trackChangesEnabled={trackChangesEnabled}
+            editorRef={manualEditorRef}
+            onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
+            onFocusSurface={onFocusSurface}
+            onEditorMouseUp={onEditorMouseUp}
+            onOpenHyperlink={onOpenHyperlink}
+            onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+          />
+        </div>
+      )}
+
+      {/* DAFTAR PUSTAKA (Hybrid: APA 7th / IEEE Auto-Sorted or Direct Manual Edit) */}
+      {section.kind === 'daftar_pustaka' && (
+        <EditableRichSurface
+          sectionId={section.id}
+          html={renderHtml(
+            section.manualOverride && section.contentHtml
+              ? section.contentHtml
+              : buildDaftarPustakaHtml(doc.bibliography, doc.citationStyle)
+          )}
+          syncToken={syncToken}
+          editable={isManualEditable}
+          structured
+          minHeightClass="min-h-[140mm]"
+          trackChangesEnabled={trackChangesEnabled}
+          editorRef={manualEditorRef}
+          onChangeHtml={(next, imm) => (onChangeAutoSectionHtml || onChangeHtml)?.(section.id, next, imm)}
+          onFocusSurface={onFocusSurface}
+          onEditorMouseUp={onEditorMouseUp}
+          onOpenHyperlink={onOpenHyperlink}
+          onInsertPageBreak={onInsertPageBreak}
+            onNavigateSection={onNavigateSection}
+            onEditSmartArt={onEditSmartArt}
+            onEditChart={onEditChart}
+            onEditDrawingCanvas={onEditDrawingCanvas}
+            {...commonSurfaceProps}
+        />
+      )}
+
+      </div>
+
+      {/* Editable Footer + Page Number Band */}
+      {!hideHeaderFooterOnFirst && (
+        <footer
+          aria-label={pageLabel ? `Nomor Halaman ${pageLabel}` : 'Footer Halaman'}
+          className="absolute bottom-[10mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] flex flex-col items-center gap-0.5 select-none z-10"
+        >
+          {!isStaticView && editingFooter ? (
+            <input
+              type="text"
+              autoFocus
+              aria-label="Edit Teks Footer Halaman"
+              value={doc.footerText}
+              onChange={(e) => onChangeFooterText?.(e.target.value)}
+              onBlur={() => setEditingFooter(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === 'Escape') setEditingFooter(false);
+              }}
+              placeholder="Ketik catatan kaki / footer dokumen..."
+              className="w-full text-center text-[9.5pt] bg-[var(--m3-surface-container)] text-black px-2 py-0.5 rounded border border-[var(--m3-primary)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] font-serif"
+            />
+          ) : !isStaticView ? (
+            <button
+              type="button"
+              onClick={() => setEditingFooter(true)}
+              aria-label="Klik untuk mengedit Footer halaman"
+              className="w-full text-center text-[9.5pt] text-[#5F6368] rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)]/70 transition-colors cursor-pointer italic min-h-[20px]"
+            >
+              {doc.footerText || (
+                <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
+                  Footer halaman (klik untuk sunting)
+                </span>
+              )}
+            </button>
+          ) : (
+            doc.footerText && <div className="text-[9.5pt] italic text-[#5F6368]">{doc.footerText}</div>
+          )}
+
+          {pageLabel && (pageNumPos === 'bottom-center' || pageNumPos === 'bottom-right') && (
+            <div className={`w-full text-[11pt] tabular-nums ${pageNumPos === 'bottom-right' ? 'text-right' : 'text-center'}`}>
+              {pageLabel}
+            </div>
+          )}
+        </footer>
+      )}
+    </article>
+  );
+};
+
+interface PrintDocumentStackProps {
+  doc: AwanDocument;
+  pageMap: Record<string, PageNumberInfo>;
+  tocEntries: TocEntry[];
+  figures: CaptionEntry[];
+  tables: CaptionEntry[];
+  mailMergePrintRecipients?: MailMergeRecipient[] | null;
+}
+
+export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
+  doc,
+  pageMap,
+  tocEntries,
+  figures,
+  tables,
+  mailMergePrintRecipients = null,
+}) => {
+  const printableTopSections = doc.sections.filter((s) => s.kind !== 'subbab');
+
+  if (mailMergePrintRecipients && mailMergePrintRecipients.length > 0) {
+    return (
+      <div className="print-only-container" aria-hidden="true">
+        {mailMergePrintRecipients.map((recipient) =>
+          printableTopSections.map((sec) => (
+            <A4SingleSheet
+              key={`print-mm-${recipient.id}-${sec.id}`}
+              doc={doc}
+              section={sec}
+              pageMap={pageMap}
+              tocEntries={tocEntries}
+              figures={figures}
+              tables={tables}
+              editorMode="template"
+              syncToken={0}
+              mailMergeRecipient={recipient}
+              isPrint
+            />
+          ))
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="print-only-container" aria-hidden="true">
+      {printableTopSections.map((sec) => (
+        <A4SingleSheet
+          key={`print-${sec.id}`}
+          doc={doc}
+          section={sec}
+          pageMap={pageMap}
+          tocEntries={tocEntries}
+          figures={figures}
+          tables={tables}
+          editorMode="template"
+          syncToken={0}
+          isPrint
+        />
+      ))}
+    </div>
+  );
+};

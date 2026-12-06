@@ -1,0 +1,227 @@
+export type ThemeMode = 'light' | 'dark';
+
+export type ThemePalette = 'ocean' | 'emerald' | 'violet' | 'terracotta' | 'graphite';
+
+export type RibbonTab =
+  | 'file'
+  | 'home'
+  | 'insert'
+  | 'design'
+  | 'layout'
+  | 'references'
+  | 'mailings'
+  | 'review'
+  | 'view'
+  | 'help';
+
+export type EditorMode = 'template' | 'manual';
+
+export type TemplateKind = 'skripsi' | 'proposal' | 'makalah' | 'laporan' | 'soal_ujian' | 'kosong';
+
+export type PaperSizeKind = 'A4' | 'F4' | 'Letter' | 'Legal';
+
+export type PageOrientation = 'portrait' | 'landscape';
+
+export type PageNumberingScheme = 'academic' | 'arabic' | 'roman';
+
+export type PageNumberPosition = 'bottom-center' | 'bottom-right' | 'top-right' | 'top-center';
+
+export type CitationStyle = 'APA' | 'IEEE' | 'Chicago' | 'Harvard' | 'MLA';
+
+export type ColumnLayout = 1 | 2 | 3;
+
+export type DocumentViewMode = 'print' | 'read' | 'web' | 'outline' | 'draft';
+
+export type PageMovementMode = 'vertical' | 'side-by-side';
+
+export type ShapeEffectPreset = 'clean' | 'soft-shadow' | 'crisp-outline';
+
+export type PageColorKind = 'white' | 'cream' | 'soft-gray';
+
+export type PageBorderStyle = 'none' | 'single' | 'double' | 'dashed';
+
+export type DocAccentColor = 'ocean' | 'classic-black' | 'emerald' | 'maroon' | 'violet';
+
+export interface PageMarginsCm {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+}
+
+export interface PageSetupConfig {
+  paperSize: PaperSizeKind;
+  orientation: PageOrientation;
+  margins: PageMarginsCm;
+  defaultFontFamily: string;
+  defaultFontSizePt: number;
+  defaultLineSpacing: number;
+  paragraphSpacingBeforePt: number;
+  paragraphSpacingAfterPt: number;
+  paragraphIndentLeftCm: number;
+  paragraphIndentRightCm: number;
+  pageNumberingScheme: PageNumberingScheme;
+  watermarkText: string;
+  columns: ColumnLayout;
+  pageColor: PageColorKind;
+  pageBorder: PageBorderStyle;
+  docAccentColor: DocAccentColor;
+  showLineNumbers: boolean;
+  hyphenation?: boolean;
+  differentFirstPage?: boolean;
+  pageNumberPosition?: PageNumberPosition;
+  shapeEffectPreset?: ShapeEffectPreset;
+}
+
+export type SectionRegion = 'cover' | 'front' | 'body';
+
+export type SectionKind =
+  | 'cover'
+  | 'persetujuan'
+  | 'pengesahan'
+  | 'abstrak'
+  | 'abstract'
+  | 'kata_pengantar'
+  | 'daftar_isi'
+  | 'daftar_gambar'
+  | 'daftar_tabel'
+  | 'bab'
+  | 'subbab'
+  | 'daftar_pustaka';
+
+export interface DocSection {
+  id: string;
+  title: string;
+  kind: SectionKind;
+  region: SectionRegion;
+  parentId?: string;
+  contentHtml: string;
+  manualOverride?: boolean;
+  guideTip?: string;
+  removable?: boolean;
+}
+
+export interface DocMetadata {
+  projectTitle: string;
+  documentTitle: string;
+  documentType: string;
+  purposeStatement: string;
+  authorName: string;
+  nim: string;
+  studyProgram: string;
+  faculty: string;
+  university: string;
+  city: string;
+  year: string;
+  logoDataUrl: string | null;
+  advisor1Name: string;
+  advisor1Nip: string;
+  advisor2Name: string;
+  advisor2Nip: string;
+  headOfProgramName: string;
+  headOfProgramNip: string;
+  examiner1Name: string;
+  examiner2Name: string;
+  deanName: string;
+  deanNip: string;
+  approvalDate: string;
+  abstractKeywordsId: string;
+  abstractKeywordsEn: string;
+}
+
+export interface BibliographyItem {
+  id: string;
+  author: string;
+  year: string;
+  title: string;
+  publisher: string;
+}
+
+export interface ReviewComment {
+  id: string;
+  sectionId: string;
+  author: string;
+  quote?: string;
+  text: string;
+  createdAt: string;
+  resolved: boolean;
+}
+
+export interface MailMergeRecipient {
+  id: string;
+  nama: string;
+  nim: string;
+  prodi: string;
+  keterangan: string;
+}
+
+export interface GlossaryEntry {
+  id: string;
+  term: string;
+  definition: string;
+}
+
+export interface AwanDocument {
+  id: string;
+  templateKind: TemplateKind;
+  updatedAt: string;
+  metadata: DocMetadata;
+  pageSetup: PageSetupConfig;
+  citationStyle: CitationStyle;
+  headerText: string;
+  footerText: string;
+  sections: DocSection[];
+  bibliography: BibliographyItem[];
+  comments: ReviewComment[];
+  trackChangesEnabled: boolean;
+  restrictEditing?: boolean;
+  indexEntries?: string[];
+  glossaryEntries?: GlossaryEntry[];
+  mailMergeRecipients: MailMergeRecipient[];
+}
+
+export interface PageNumberInfo {
+  sectionId: string;
+  pageNumber: number;
+  displayLabel: string;
+  region: SectionRegion;
+  estimatedPages: number;
+}
+
+export interface TocEntry {
+  sectionId: string;
+  title: string;
+  level: 0 | 1;
+  pageLabel: string;
+}
+
+export interface CaptionEntry {
+  id: string;
+  sectionId: string;
+  kind: 'gambar' | 'tabel';
+  label: string;
+  pageLabel: string;
+}
+
+export interface SectionProgressSummary {
+  filled: number;
+  total: number;
+  percent: number;
+  filledMap: Record<string, boolean>;
+}
+
+export interface DocumentStats {
+  words: number;
+  charsWithSpaces: number;
+  charsWithoutSpaces: number;
+  paragraphs: number;
+  readingTimeMinutes: number;
+}
+
+export interface TemplatePresetInfo {
+  id: TemplateKind;
+  name: string;
+  subtitle: string;
+  chapterCountLabel: string;
+  description: string;
+}

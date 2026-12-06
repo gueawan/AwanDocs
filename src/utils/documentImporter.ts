@@ -1,0 +1,2359 @@
+import { saveAs } from 'file-saver';
+import JSZip from 'jszip';
+import mammoth from 'mammoth';
+import { createDocumentFromTemplate } from '../data/templates';
+import {
+  AwanDocument,
+  ColumnLayout,
+  DocSection,
+  PageBorderStyle,
+  PageNumberingScheme,
+  PageOrientation,
+  PageSetupConfig,
+  PaperSizeKind,
+} from '../types/document';
+import { DEFAULT_PAGE_SETUP_CONFIG, stripHtml } from './documentLogic';
+
+export interface ImportDocumentResult {
+  document: AwanDocument;
+  summary: string;
+}
+
+const TWIPS_PER_CM = 566.929133858;
+const TWIPS_PER_MM = 56.6929133858;
+
+interface ParsedSectionPr {
+  widthTwips: number;
+  heightTwips: number;
+  orientation: PageOrientation;
+  marginsCm: { top: number; right: number; bottom: number; left: number };
+  columns: number;
+  columnSpaceTwips: number;
+  columnSep: boolean;
+  sectionType: string;
+  titlePg: boolean;
+  pgNumFmt: string;
+  pgNumStart?: number;
+  headerDefaultRelId?: string;
+  headerFirstRelId?: string;
+  footerDefaultRelId?: string;
+  footerFirstRelId?: string;
+  pageBorder: PageBorderStyle;
+  hasLineNumbers: boolean;
+}
+
+interface ParsedStyleDef {
+  id: string;
+  name: string;
+  basedOn?: string;
+  outlineLvl?: number;
+  jc?: string;
+  indLeft?: number;
+  indRight?: number;
+  indFirstLine?: number;
+  indHanging?: number;
+  spacingBefore?: number;
+  spacingAfter?: number;
+  lineSpacing?: number;
+  lineRule?: string;
+  numId?: string;
+  ilvl?: number;
+  font?: string;
+  sizeHalfPt?: number;
+  bold?: boolean;
+  italic?: boolean;
+  colorHex?: string;
+}
+
+interface NumberingLevelDef {
+  numFmt: string;
+  lvlText: string;
+  start: number;
+  pStyle?: string;
+  indLeft?: number;
+  indHanging?: number;
+}
+
+interface OpenXmlMetadata {
+  pageSetup: Partial<PageSetupConfig>;
+  headerText: string;
+  footerText: string;
+  author?: string;
+  docTitle?: string;
+  hasTitlePg: boolean;
+  sectionsPr: ParsedSectionPr[];
+  hasMultiColumnTransition: boolean;
+}
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatBaseName(fileName: string): string {
+  return fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Dokumen Impor';
+}
+
+function twipsToCm(twips: number): number {
+  return Math.round((twips / TWIPS_PER_CM) * 100) / 100;
+}
+
+function clamp(val: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, val));
+}
+
+function getAttr(el: Element | null | undefined, localName: string): string | null {
+  if (!el) return null;
+  for (let i = 0; i < el.attributes.length; i++) {
+    const attr = el.attributes[i];
+    if (attr.localName === localName || attr.name === localName || attr.name.endsWith(`:${localName}`)) {
+      return attr.value;
+    }
+  }
+  return null;
+}
+
+function childElements(parent: Element | null | undefined, localName?: string): Element[] {
+  if (!parent) return [];
+  const out: Element[] = [];
+  for (let i = 0; i < parent.childNodes.length; i++) {
+    const node = parent.childNodes[i];
+    if (node.nodeType === 1) {
+      const el = node as Element;
+      if (!localName || el.localName === localName) {
+        out.push(el);
+      }
+    }
+  }
+  return out;
+}
+
+function firstChild(parent: Element | null | undefined, localName: string): Element | null {
+  if (!parent) return null;
+  for (let i = 0; i < parent.childNodes.length; i++) {
+    const node = parent.childNodes[i];
+    if (node.nodeType === 1 && (node as Element).localName === localName) {
+      return node as Element;
+    }
+  }
+  return null;
+}
+
+function findDescendants(parent: Element | null | undefined, localName: string): Element[] {
+  if (!parent) return [];
+  const out: Element[] = [];
+  const stack: Element[] = [parent];
+  while (stack.length > 0) {
+    const curr = stack.pop()!;
+    for (let i = curr.childNodes.length - 1; i >= 0; i--) {
+      const node = curr.childNodes[i];
+      if (node.nodeType === 1) {
+        const el = node as Element;
+        if (el.localName === localName) out.push(el);
+        stack.push(el);
+      }
+    }
+  }
+  return out;
+}
+
+function isToggleOn(el: Element | null): boolean | undefined {
+  if (!el) return undefined;
+  const val = getAttr(el, 'val');
+  if (val === null || val === '') return true;
+  return val !== '0' && val.toLowerCase() !== 'false' && val.toLowerCase() !== 'none';
+}
+
+function inferPaperSize(widthTwips: number, heightTwips: number): PaperSizeKind {
+  const shortMm = Math.min(widthTwips, heightTwips) / TWIPS_PER_MM;
+  const longMm = Math.max(widthTwips, heightTwips) / TWIPS_PER_MM;
+
+  if (longMm >= 312) return 'F4';
+  if (longMm <= 286 && shortMm >= 212) return 'Letter';
+  return 'A4';
+}
+
+function mapBorderVal(val: string | null): PageBorderStyle {
+  if (!val) return 'none';
+  const v = val.toLowerCase();
+  if (v === 'none' || v === 'nil') return 'none';
+  if (v.includes('double') || v.includes('triple')) return 'double';
+  if (v.includes('dash') || v.includes('dot')) return 'dashed';
+  return 'single';
+}
+
+function parseSectPrElement(sectPr: Element): ParsedSectionPr {
+  const pgSz = firstChild(sectPr, 'pgSz');
+  const widthTwips = Number(getAttr(pgSz, 'w')) || 11906;
+  const heightTwips = Number(getAttr(pgSz, 'h')) || 16838;
+  const orientAttr = (getAttr(pgSz, 'orient') || '').toLowerCase();
+  const orientation: PageOrientation =
+    orientAttr === 'landscape' || widthTwips > heightTwips ? 'landscape' : 'portrait';
+
+  const pgMar = firstChild(sectPr, 'pgMar');
+  const top = Number(getAttr(pgMar, 'top')) || 1440;
+  const right = Number(getAttr(pgMar, 'right')) || 1440;
+  const bottom = Number(getAttr(pgMar, 'bottom')) || 1440;
+  const left = Number(getAttr(pgMar, 'left')) || 1440;
+
+  const cols = firstChild(sectPr, 'cols');
+  const colNum = Math.max(1, Number(getAttr(cols, 'num')) || 1);
+  const colSpace = Number(getAttr(cols, 'space')) || 720;
+  const colSepAttr = getAttr(cols, 'sep');
+  const columnSep = colSepAttr === '1' || colSepAttr === 'true';
+
+  const typeEl = firstChild(sectPr, 'type');
+  const sectionType = (getAttr(typeEl, 'val') || 'nextPage').toLowerCase();
+
+  const titlePgEl = firstChild(sectPr, 'titlePg');
+  const titlePg = Boolean(titlePgEl && isToggleOn(titlePgEl));
+
+  const pgNumEl = firstChild(sectPr, 'pgNumType');
+  const pgNumFmt = getAttr(pgNumEl, 'fmt') || '';
+  const pgNumStartRaw = getAttr(pgNumEl, 'start');
+  const pgNumStart = pgNumStartRaw !== null ? Number(pgNumStartRaw) : undefined;
+
+  let headerDefaultRelId: string | undefined;
+  let headerFirstRelId: string | undefined;
+  let footerDefaultRelId: string | undefined;
+  let footerFirstRelId: string | undefined;
+
+  for (const hr of childElements(sectPr, 'headerReference')) {
+    const t = (getAttr(hr, 'type') || 'default').toLowerCase();
+    const id = getAttr(hr, 'id') || undefined;
+    if (t === 'first') headerFirstRelId = id;
+    else if (t === 'default') headerDefaultRelId = id;
+  }
+  for (const fr of childElements(sectPr, 'footerReference')) {
+    const t = (getAttr(fr, 'type') || 'default').toLowerCase();
+    const id = getAttr(fr, 'id') || undefined;
+    if (t === 'first') footerFirstRelId = id;
+    else if (t === 'default') footerDefaultRelId = id;
+  }
+
+  const pgBorders = firstChild(sectPr, 'pgBorders');
+  const topBdr = firstChild(pgBorders, 'top') || firstChild(pgBorders, 'left');
+  const pageBorder = mapBorderVal(getAttr(topBdr, 'val'));
+
+  const hasLineNumbers = Boolean(firstChild(sectPr, 'lnNumType'));
+
+  return {
+    widthTwips,
+    heightTwips,
+    orientation,
+    marginsCm: {
+      top: clamp(twipsToCm(top), 0.5, 8),
+      right: clamp(twipsToCm(right), 0.5, 8),
+      bottom: clamp(twipsToCm(bottom), 0.5, 8),
+      left: clamp(twipsToCm(left), 0.5, 8),
+    },
+    columns: colNum,
+    columnSpaceTwips: colSpace,
+    columnSep,
+    sectionType,
+    titlePg,
+    pgNumFmt,
+    pgNumStart,
+    headerDefaultRelId,
+    headerFirstRelId,
+    footerDefaultRelId,
+    footerFirstRelId,
+    pageBorder,
+    hasLineNumbers,
+  };
+}
+
+function parseStylesXml(xml: string | null): {
+  defaultFont?: string;
+  defaultSizePt?: number;
+  defaultLineSpacing?: number;
+  defaultBeforePt?: number;
+  defaultAfterPt?: number;
+  styles: Map<string, ParsedStyleDef>;
+} {
+  const styles = new Map<string, ParsedStyleDef>();
+  let defaultFont: string | undefined;
+  let defaultSizePt: number | undefined;
+  let defaultLineSpacing: number | undefined;
+  let defaultBeforePt: number | undefined;
+  let defaultAfterPt: number | undefined;
+
+  if (!xml) return { styles };
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'application/xml');
+  const root = doc.documentElement;
+  if (!root || root.localName === 'parsererror') return { styles };
+
+  const docDefaults = firstChild(root, 'docDefaults');
+  const rPrDef = firstChild(firstChild(docDefaults, 'rPrDefault'), 'rPr');
+  const pPrDef = firstChild(firstChild(docDefaults, 'pPrDefault'), 'pPr');
+
+  if (rPrDef) {
+    const rFonts = firstChild(rPrDef, 'rFonts');
+    const font = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi') || getAttr(rFonts, 'cs');
+    if (font) defaultFont = font;
+    const sz = Number(getAttr(firstChild(rPrDef, 'sz'), 'val'));
+    if (sz > 0) defaultSizePt = sz / 2;
+  }
+
+  if (pPrDef) {
+    const sp = firstChild(pPrDef, 'spacing');
+    if (sp) {
+      const before = Number(getAttr(sp, 'before'));
+      const after = Number(getAttr(sp, 'after'));
+      const line = Number(getAttr(sp, 'line'));
+      const lineRule = (getAttr(sp, 'lineRule') || 'auto').toLowerCase();
+      if (!Number.isNaN(before) && getAttr(sp, 'before') !== null) defaultBeforePt = Math.round((before / 20) * 10) / 10;
+      if (!Number.isNaN(after) && getAttr(sp, 'after') !== null) defaultAfterPt = Math.round((after / 20) * 10) / 10;
+      if (line > 0 && lineRule === 'auto') {
+        defaultLineSpacing = Math.round((line / 240) * 100) / 100;
+      }
+    }
+  }
+
+  for (const styleEl of childElements(root, 'style')) {
+    const type = getAttr(styleEl, 'type');
+    if (type !== 'paragraph') continue;
+    const id = getAttr(styleEl, 'styleId');
+    if (!id) continue;
+
+    const name = getAttr(firstChild(styleEl, 'name'), 'val') || id;
+    const basedOn = getAttr(firstChild(styleEl, 'basedOn'), 'val') || undefined;
+    const pPr = firstChild(styleEl, 'pPr');
+    const rPr = firstChild(styleEl, 'rPr');
+
+    const outlineLvlRaw = getAttr(firstChild(pPr, 'outlineLvl'), 'val');
+    const outlineLvl = outlineLvlRaw !== null ? Number(outlineLvlRaw) : undefined;
+    const jc = getAttr(firstChild(pPr, 'jc'), 'val') || undefined;
+
+    const ind = firstChild(pPr, 'ind');
+    const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
+    const indRight = getAttr(ind, 'right') !== null ? Number(getAttr(ind, 'right')) : undefined;
+    const indFirstLine = getAttr(ind, 'firstLine') !== null ? Number(getAttr(ind, 'firstLine')) : undefined;
+    const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
+
+    const sp = firstChild(pPr, 'spacing');
+    const spacingBefore = getAttr(sp, 'before') !== null ? Number(getAttr(sp, 'before')) : undefined;
+    const spacingAfter = getAttr(sp, 'after') !== null ? Number(getAttr(sp, 'after')) : undefined;
+    const lineSpacing = getAttr(sp, 'line') !== null ? Number(getAttr(sp, 'line')) : undefined;
+    const lineRule = getAttr(sp, 'lineRule') || undefined;
+
+    const numPr = firstChild(pPr, 'numPr');
+    const numId = getAttr(firstChild(numPr, 'numId'), 'val') || undefined;
+    const ilvlRaw = getAttr(firstChild(numPr, 'ilvl'), 'val');
+    const ilvl = ilvlRaw !== null ? Number(ilvlRaw) : undefined;
+
+    const rFonts = firstChild(rPr, 'rFonts');
+    const font = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi') || getAttr(rFonts, 'cs') || undefined;
+    const szRaw = getAttr(firstChild(rPr, 'sz'), 'val');
+    const sizeHalfPt = szRaw !== null ? Number(szRaw) : undefined;
+    const bold = isToggleOn(firstChild(rPr, 'b'));
+    const italic = isToggleOn(firstChild(rPr, 'i'));
+    const colorHex = normalizeWordHexColor(getAttr(firstChild(rPr, 'color'), 'val'));
+
+    const def: ParsedStyleDef = {
+      id,
+      name,
+      basedOn,
+      outlineLvl,
+      jc,
+      indLeft,
+      indRight,
+      indFirstLine,
+      indHanging,
+      spacingBefore,
+      spacingAfter,
+      lineSpacing,
+      lineRule,
+      numId,
+      ilvl,
+      font,
+      sizeHalfPt,
+      bold,
+      italic,
+      colorHex,
+    };
+    styles.set(id, def);
+
+    if (id === 'Normal' || getAttr(styleEl, 'default') === '1') {
+      if (font) defaultFont = font;
+      if (sizeHalfPt && sizeHalfPt > 0) defaultSizePt = sizeHalfPt / 2;
+      if (spacingBefore !== undefined) defaultBeforePt = Math.round((spacingBefore / 20) * 10) / 10;
+      if (spacingAfter !== undefined) defaultAfterPt = Math.round((spacingAfter / 20) * 10) / 10;
+      if (lineSpacing && (!lineRule || lineRule === 'auto')) {
+        defaultLineSpacing = Math.round((lineSpacing / 240) * 100) / 100;
+      }
+    }
+  }
+
+  return {
+    defaultFont,
+    defaultSizePt,
+    defaultLineSpacing,
+    defaultBeforePt,
+    defaultAfterPt,
+    styles,
+  };
+}
+
+function resolveStyle(styleId: string | undefined, styles: Map<string, ParsedStyleDef>): ParsedStyleDef | undefined {
+  if (!styleId) return undefined;
+  const chain: ParsedStyleDef[] = [];
+  let cursor: string | undefined = styleId;
+  const visited = new Set<string>();
+  while (cursor && !visited.has(cursor) && chain.length < 8) {
+    visited.add(cursor);
+    const def = styles.get(cursor);
+    if (!def) break;
+    chain.push(def);
+    cursor = def.basedOn;
+  }
+  if (chain.length === 0) return undefined;
+  const merged: ParsedStyleDef = { id: chain[0].id, name: chain[0].name };
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const item = chain[i];
+    if (item.outlineLvl !== undefined) merged.outlineLvl = item.outlineLvl;
+    if (item.jc !== undefined) merged.jc = item.jc;
+    if (item.indLeft !== undefined) merged.indLeft = item.indLeft;
+    if (item.indRight !== undefined) merged.indRight = item.indRight;
+    if (item.indFirstLine !== undefined) merged.indFirstLine = item.indFirstLine;
+    if (item.indHanging !== undefined) merged.indHanging = item.indHanging;
+    if (item.spacingBefore !== undefined) merged.spacingBefore = item.spacingBefore;
+    if (item.spacingAfter !== undefined) merged.spacingAfter = item.spacingAfter;
+    if (item.lineSpacing !== undefined) merged.lineSpacing = item.lineSpacing;
+    if (item.lineRule !== undefined) merged.lineRule = item.lineRule;
+    if (item.numId !== undefined) merged.numId = item.numId;
+    if (item.ilvl !== undefined) merged.ilvl = item.ilvl;
+    if (item.font !== undefined) merged.font = item.font;
+    if (item.sizeHalfPt !== undefined) merged.sizeHalfPt = item.sizeHalfPt;
+    if (item.bold !== undefined) merged.bold = item.bold;
+    if (item.italic !== undefined) merged.italic = item.italic;
+    if (item.colorHex !== undefined) merged.colorHex = item.colorHex;
+  }
+  return merged;
+}
+
+function parseNumberingXml(xml: string | null): Map<string, Map<number, NumberingLevelDef>> {
+  const numMap = new Map<string, Map<number, NumberingLevelDef>>();
+  if (!xml) return numMap;
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'application/xml');
+  const root = doc.documentElement;
+  if (!root || root.localName === 'parsererror') return numMap;
+
+  const abstractMap = new Map<string, Map<number, NumberingLevelDef>>();
+  for (const absEl of childElements(root, 'abstractNum')) {
+    const absId = getAttr(absEl, 'abstractNumId');
+    if (absId === null) continue;
+    const levels = new Map<number, NumberingLevelDef>();
+    for (const lvlEl of childElements(absEl, 'lvl')) {
+      const ilvl = Number(getAttr(lvlEl, 'ilvl') || 0);
+      const numFmt = getAttr(firstChild(lvlEl, 'numFmt'), 'val') || 'decimal';
+      const lvlText = getAttr(firstChild(lvlEl, 'lvlText'), 'val') || '%1.';
+      const start = Number(getAttr(firstChild(lvlEl, 'start'), 'val') || 1);
+      const pStyle = getAttr(firstChild(lvlEl, 'pStyle'), 'val') || undefined;
+      const ind = firstChild(firstChild(lvlEl, 'pPr'), 'ind');
+      const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
+      const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
+      levels.set(ilvl, { numFmt, lvlText, start, pStyle, indLeft, indHanging });
+    }
+    abstractMap.set(absId, levels);
+  }
+
+  for (const numEl of childElements(root, 'num')) {
+    const numId = getAttr(numEl, 'numId');
+    const absId = getAttr(firstChild(numEl, 'abstractNumId'), 'val');
+    if (!numId || absId === null) continue;
+    const baseLevels = abstractMap.get(absId);
+    if (!baseLevels) continue;
+
+    const cloned = new Map<number, NumberingLevelDef>();
+    baseLevels.forEach((v, k) => cloned.set(k, { ...v }));
+
+    for (const ov of childElements(numEl, 'lvlOverride')) {
+      const ilvl = Number(getAttr(ov, 'ilvl') || 0);
+      const startOv = getAttr(firstChild(ov, 'startOverride'), 'val');
+      const existing = cloned.get(ilvl);
+      if (existing && startOv !== null) {
+        existing.start = Number(startOv) || 1;
+      }
+    }
+    numMap.set(numId, cloned);
+  }
+
+  return numMap;
+}
+
+function parseRelsXml(xml: string | null): Map<string, { target: string; type: string }> {
+  const rels = new Map<string, { target: string; type: string }>();
+  if (!xml) return rels;
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'application/xml');
+  const root = doc.documentElement;
+  if (!root || root.localName === 'parsererror') return rels;
+  for (const rel of childElements(root, 'Relationship')) {
+    const id = getAttr(rel, 'Id');
+    const target = getAttr(rel, 'Target');
+    const type = getAttr(rel, 'Type') || '';
+    if (id && target) {
+      rels.set(id, { target, type });
+    }
+  }
+  return rels;
+}
+
+function extractHeaderFooterPlainText(xml: string | null): string {
+  if (!xml) return '';
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xml, 'application/xml');
+  const root = doc.documentElement;
+  if (!root || root.localName === 'parsererror') return '';
+
+  const parts: string[] = [];
+  for (const p of childElements(root, 'p')) {
+    // Skip runs belonging to PAGE / NUMPAGES field codes so only user header/footer text is extracted.
+    let inFieldCode = false;
+    let line = '';
+    for (const child of childElements(p)) {
+      if (child.localName === 'r') {
+        const fldChar = firstChild(child, 'fldChar');
+        if (fldChar) {
+          const t = getAttr(fldChar, 'fldCharType');
+          if (t === 'begin') inFieldCode = true;
+          else if (t === 'end') inFieldCode = false;
+          continue;
+        }
+        if (firstChild(child, 'instrText') || inFieldCode) continue;
+        for (const tEl of childElements(child, 't')) {
+          line += tEl.textContent || '';
+        }
+      }
+    }
+    const clean = line.trim();
+    if (clean && !/^\d+$/.test(clean) && !/^[ivxlcdm]+$/i.test(clean)) {
+      parts.push(clean);
+    }
+  }
+  return parts.join(' ').trim();
+}
+
+function toUpperRoman(num: number): string {
+  const table: Array<[number, string]> = [
+    [1000, 'M'],
+    [900, 'CM'],
+    [500, 'D'],
+    [400, 'CD'],
+    [100, 'C'],
+    [90, 'XC'],
+    [50, 'L'],
+    [40, 'XL'],
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
+  let n = Math.max(1, Math.floor(num));
+  let out = '';
+  for (const [val, sym] of table) {
+    while (n >= val) {
+      out += sym;
+      n -= val;
+    }
+  }
+  return out;
+}
+
+function formatNumValue(val: number, fmt: string): string {
+  switch (fmt) {
+    case 'upperRoman':
+      return toUpperRoman(val);
+    case 'lowerRoman':
+      return toUpperRoman(val).toLowerCase();
+    case 'upperLetter':
+      return String.fromCharCode(64 + (((val - 1) % 26) + 1));
+    case 'lowerLetter':
+      return String.fromCharCode(96 + (((val - 1) % 26) + 1));
+    default:
+      return String(val);
+  }
+}
+
+function mapJcToCss(jc: string | undefined): string | undefined {
+  if (!jc) return undefined;
+  const v = jc.toLowerCase();
+  if (v === 'center') return 'center';
+  if (v === 'right' || v === 'end') return 'right';
+  if (v === 'left' || v === 'start') return 'left';
+  if (v === 'both' || v === 'distribute') return 'justify';
+  return undefined;
+}
+
+function inferMimeFromPath(targetPath: string): string {
+  const ext = targetPath.split('.').pop()?.toLowerCase() || '';
+  if (ext === 'png') return 'image/png';
+  if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
+  if (ext === 'gif') return 'image/gif';
+  if (ext === 'webp') return 'image/webp';
+  if (ext === 'svg') return 'image/svg+xml';
+  return 'image/png';
+}
+
+function normalizeWordHexColor(val: string | null): string | undefined {
+  if (!val) return undefined;
+  const clean = val.replace(/^#/, '').trim();
+  if (clean.toLowerCase() === 'auto' || !/^[0-9a-fA-F]{6}$/.test(clean)) return undefined;
+  return clean.toUpperCase();
+}
+
+async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
+  html: string;
+  meta: OpenXmlMetadata;
+} | null> {
+  const zip = await JSZip.loadAsync(arrayBuffer);
+  const docFile = zip.file('word/document.xml');
+  if (!docFile) return null;
+
+  const docXml = await docFile.async('string');
+  const stylesXml = (await zip.file('word/styles.xml')?.async('string')) ?? null;
+  const numberingXml = (await zip.file('word/numbering.xml')?.async('string')) ?? null;
+  const relsXml = (await zip.file('word/_rels/document.xml.rels')?.async('string')) ?? null;
+  const coreXml = (await zip.file('docProps/core.xml')?.async('string')) ?? null;
+
+  const parser = new DOMParser();
+  const docDom = parser.parseFromString(docXml, 'application/xml');
+  const docRoot = docDom.documentElement;
+  if (!docRoot || docRoot.localName === 'parsererror') return null;
+
+  const body = firstChild(docRoot, 'body');
+  if (!body) return null;
+
+  const styleInfo = parseStylesXml(stylesXml);
+  const numberingMap = parseNumberingXml(numberingXml);
+  const relsMap = parseRelsXml(relsXml);
+
+  // Preload embedded raster images referenced by document.xml.rels as data URLs.
+  const imageDataMap = new Map<string, string>();
+  for (const [relId, rel] of relsMap.entries()) {
+    if (!rel.type.includes('/image')) continue;
+    const normalizedPath = rel.target.startsWith('/')
+      ? rel.target.slice(1)
+      : `word/${rel.target.replace(/^\.\//, '')}`;
+    const imgFile = zip.file(normalizedPath);
+    if (!imgFile) continue;
+    try {
+      const b64 = await imgFile.async('base64');
+      imageDataMap.set(relId, `data:${inferMimeFromPath(normalizedPath)};base64,${b64}`);
+    } catch {
+      // Skip unreadable media entries.
+    }
+  }
+
+  let author: string | undefined;
+  let docTitle: string | undefined;
+  if (coreXml) {
+    const coreDom = parser.parseFromString(coreXml, 'application/xml');
+    author = findDescendants(coreDom.documentElement, 'creator')[0]?.textContent?.trim() || undefined;
+    docTitle = findDescendants(coreDom.documentElement, 'title')[0]?.textContent?.trim() || undefined;
+  }
+
+  // Collect all w:sectPr blocks in document order: inline pPr/sectPr first, trailing body/sectPr last.
+  const bodyChildren = childElements(body);
+  const sectionsPr: ParsedSectionPr[] = [];
+  for (const child of bodyChildren) {
+    if (child.localName === 'p') {
+      const pPr = firstChild(child, 'pPr');
+      const inlineSect = firstChild(pPr, 'sectPr');
+      if (inlineSect) {
+        sectionsPr.push(parseSectPrElement(inlineSect));
+      }
+    } else if (child.localName === 'sectPr') {
+      sectionsPr.push(parseSectPrElement(child));
+    }
+  }
+
+  if (sectionsPr.length === 0) {
+    sectionsPr.push({
+      widthTwips: 11906,
+      heightTwips: 16838,
+      orientation: 'portrait',
+      marginsCm: { top: 2.54, right: 2.54, bottom: 2.54, left: 2.54 },
+      columns: 1,
+      columnSpaceTwips: 720,
+      columnSep: false,
+      sectionType: 'nextPage',
+      titlePg: false,
+      pgNumFmt: '',
+      pageBorder: 'none',
+      hasLineNumbers: false,
+    });
+  }
+
+  // Extract header & footer text from referenced XML parts.
+  let headerText = '';
+  let footerText = '';
+  for (const sp of sectionsPr) {
+    if (!headerText && (sp.headerDefaultRelId || sp.headerFirstRelId)) {
+      const rel = relsMap.get(sp.headerDefaultRelId || sp.headerFirstRelId || '');
+      if (rel) {
+        const hPath = rel.target.startsWith('/') ? rel.target.slice(1) : `word/${rel.target.replace(/^\.\//, '')}`;
+        const hXml = (await zip.file(hPath)?.async('string')) ?? null;
+        headerText = extractHeaderFooterPlainText(hXml);
+      }
+    }
+    if (!footerText && (sp.footerDefaultRelId || sp.footerFirstRelId)) {
+      const rel = relsMap.get(sp.footerDefaultRelId || sp.footerFirstRelId || '');
+      if (rel) {
+        const fPath = rel.target.startsWith('/') ? rel.target.slice(1) : `word/${rel.target.replace(/^\.\//, '')}`;
+        const fXml = (await zip.file(fPath)?.async('string')) ?? null;
+        footerText = extractHeaderFooterPlainText(fXml);
+      }
+    }
+  }
+
+  // Track dominant run font in document.xml to backstop theme-only docDefaults.
+  const runFontCounts = new Map<string, number>();
+
+  const renderRun = (runEl: Element, inheritedBold?: boolean, inheritedItalic?: boolean): string => {
+    const rPr = firstChild(runEl, 'rPr');
+    const rFonts = firstChild(rPr, 'rFonts');
+    const runFont = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi');
+    if (runFont && !/symbol|wingdings/i.test(runFont)) {
+      runFontCounts.set(runFont, (runFontCounts.get(runFont) || 0) + 1);
+    }
+
+    let inner = '';
+    for (const child of childElements(runEl)) {
+      switch (child.localName) {
+        case 't':
+          inner += escapeHtml(child.textContent || '');
+          break;
+        case 'tab':
+          inner += '&emsp;';
+          break;
+        case 'br': {
+          const brType = (getAttr(child, 'type') || '').toLowerCase();
+          if (brType !== 'page') {
+            inner += '<br/>';
+          }
+          break;
+        }
+        case 'cr':
+          inner += '<br/>';
+          break;
+        case 'drawing':
+        case 'pict': {
+          const blips = [...findDescendants(child, 'blip'), ...findDescendants(child, 'imagedata')];
+          for (const blip of blips) {
+            const embedId = getAttr(blip, 'embed') || getAttr(blip, 'id');
+            const dataUrl = embedId ? imageDataMap.get(embedId) : undefined;
+            if (dataUrl) {
+              inner += `<img src="${dataUrl}" alt="Gambar dokumen" style="max-width:100%;height:auto;" />`;
+            }
+          }
+          break;
+        }
+        default:
+          break;
+      }
+    }
+
+    if (!inner) return '';
+
+    const bVal = isToggleOn(firstChild(rPr, 'b'));
+    const iVal = isToggleOn(firstChild(rPr, 'i'));
+    const uEl = firstChild(rPr, 'u');
+    const uVal = uEl ? (getAttr(uEl, 'val') || 'single').toLowerCase() !== 'none' : false;
+    const strikeVal = Boolean(isToggleOn(firstChild(rPr, 'strike')) || isToggleOn(firstChild(rPr, 'dstrike')));
+    const vertAlign = (getAttr(firstChild(rPr, 'vertAlign'), 'val') || '').toLowerCase();
+    const colorHex = normalizeWordHexColor(getAttr(firstChild(rPr, 'color'), 'val'));
+    const szHalfPt = Number(getAttr(firstChild(rPr, 'sz'), 'val')) || 0;
+
+    const isBold = bVal !== undefined ? bVal : Boolean(inheritedBold);
+    const isItalic = iVal !== undefined ? iVal : Boolean(inheritedItalic);
+
+    let out = inner;
+    if (vertAlign === 'superscript') out = `<sup>${out}</sup>`;
+    else if (vertAlign === 'subscript') out = `<sub>${out}</sub>`;
+    if (strikeVal) out = `<s>${out}</s>`;
+    if (uVal) out = `<u>${out}</u>`;
+    if (isItalic) out = `<em>${out}</em>`;
+    if (isBold) out = `<strong>${out}</strong>`;
+
+    const spanStyles: string[] = [];
+    if (colorHex) {
+      // Preserve explicit run color (including explicit #000000 black so headings never inherit theme tint).
+      if (colorHex !== '000000') {
+        spanStyles.push(`color:#${colorHex}`);
+      }
+    }
+    if (
+      runFont &&
+      !/symbol|wingdings/i.test(runFont) &&
+      styleInfo.defaultFont &&
+      runFont.toLowerCase() !== styleInfo.defaultFont.toLowerCase() &&
+      !inner.includes('<img')
+    ) {
+      spanStyles.push(`font-family:'${runFont.replace(/['"]/g, '')}'`);
+    }
+    const baseHalfPt = (styleInfo.defaultSizePt || 12) * 2;
+    if (szHalfPt >= 12 && Math.abs(szHalfPt - baseHalfPt) >= 1 && !inner.includes('<img')) {
+      spanStyles.push(`font-size:${szHalfPt / 2}pt`);
+    }
+    if (spanStyles.length > 0) {
+      out = `<span style="${spanStyles.join(';')}">${out}</span>`;
+    }
+
+    return out;
+  };
+
+  const renderParagraphInline = (pEl: Element, styleDef?: ParsedStyleDef): { html: string; hasPageBreak: boolean } => {
+    let html = '';
+    let hasPageBreak = false;
+
+    const pPr = firstChild(pEl, 'pPr');
+    if (firstChild(pPr, 'pageBreakBefore') && isToggleOn(firstChild(pPr, 'pageBreakBefore'))) {
+      hasPageBreak = true;
+    }
+
+    let inPageField = false;
+    let suppressFieldResult = false;
+    for (const child of childElements(pEl)) {
+      if (child.localName === 'r') {
+        const fldChar = firstChild(child, 'fldChar');
+        if (fldChar) {
+          const ft = getAttr(fldChar, 'fldCharType');
+          if (ft === 'begin') {
+            inPageField = true;
+            suppressFieldResult = false;
+          } else if (ft === 'separate') {
+            inPageField = false;
+          } else if (ft === 'end') {
+            inPageField = false;
+            suppressFieldResult = false;
+          }
+          continue;
+        }
+        const instr = firstChild(child, 'instrText');
+        if (instr) {
+          if (/\b(PAGE|NUMPAGES|TOC|PAGEREF)\b/i.test(instr.textContent || '')) {
+            suppressFieldResult = true;
+          }
+          continue;
+        }
+        if (inPageField || suppressFieldResult) continue;
+
+        for (const br of childElements(child, 'br')) {
+          if ((getAttr(br, 'type') || '').toLowerCase() === 'page') {
+            hasPageBreak = true;
+          }
+        }
+        html += renderRun(child, styleDef?.bold, styleDef?.italic);
+      } else if (child.localName === 'hyperlink') {
+        const relId = getAttr(child, 'id');
+        const href = relId ? relsMap.get(relId)?.target : undefined;
+        let linkHtml = '';
+        for (const r of childElements(child, 'r')) {
+          linkHtml += renderRun(r, styleDef?.bold, styleDef?.italic);
+        }
+        if (linkHtml) {
+          if (href && /^https?:\/\//i.test(href)) {
+            html += `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${linkHtml}</a>`;
+          } else {
+            html += linkHtml;
+          }
+        }
+      } else if (child.localName === 'ins') {
+        let insHtml = '';
+        for (const r of childElements(child, 'r')) {
+          insHtml += renderRun(r, styleDef?.bold, styleDef?.italic);
+        }
+        if (insHtml) html += `<ins class="track-ins">${insHtml}</ins>`;
+      }
+    }
+
+    return { html, hasPageBreak };
+  };
+
+  // Per-numId multi-level counters (ilvl 0..8) for resolving %1.%2.%3 placeholders accurately.
+  const multiLevelCounters = new Map<string, Array<number | undefined>>();
+
+  const resolveMultiLevelLabel = (numId: string, ilvl: number): string | null => {
+    const levels = numberingMap.get(numId);
+    const lvlDef = levels?.get(ilvl);
+    if (!levels || !lvlDef || lvlDef.numFmt === 'bullet') {
+      return null;
+    }
+    // Word sometimes stores static literal labels like "2.2", "2.3", "2.4" with numFmt="none".
+    if (lvlDef.numFmt === 'none') {
+      const staticLabel = (lvlDef.lvlText || '').trim();
+      return /^\d+(?:\.\d+)+\.?$/.test(staticLabel) ? staticLabel : null;
+    }
+    let counters = multiLevelCounters.get(numId);
+    if (!counters) {
+      counters = new Array<number | undefined>(9).fill(undefined);
+      multiLevelCounters.set(numId, counters);
+    }
+    for (let parentLvl = 0; parentLvl < ilvl; parentLvl++) {
+      if (counters[parentLvl] === undefined) {
+        counters[parentLvl] = levels.get(parentLvl)?.start ?? 1;
+      }
+    }
+    counters[ilvl] = counters[ilvl] === undefined ? lvlDef.start : counters[ilvl]! + 1;
+    for (let deeper = ilvl + 1; deeper < 9; deeper++) {
+      counters[deeper] = undefined;
+    }
+    const resolved = lvlDef.lvlText
+      .replace(/%([1-9])/g, (_, rawIdx: string) => {
+        const targetLvl = Number(rawIdx) - 1;
+        const targetDef = levels.get(targetLvl);
+        const val = counters![targetLvl] ?? targetDef?.start ?? 1;
+        return formatNumValue(val, targetDef?.numFmt || 'decimal');
+      })
+      .replace(/%[1-9]/g, '')
+      .trim();
+    return resolved || null;
+  };
+
+  const stripLeadingParagraphTabs = (rawHtml: string): { html: string; hadLeadingTab: boolean } => {
+    let html = rawHtml;
+    let hadLeadingTab = false;
+    // Strip leading tab/em-space runs outside or immediately inside opening inline wrappers.
+    const leadingTabRe = /^((?:<(?:strong|b|em|i|u|span\b[^>]*)>\s*)*)(?:&emsp;|\u2003|\t)+(?:\s*(?:&emsp;|\u2003|\t|\u00A0|&nbsp;)*)/i;
+    let guard = 0;
+    while (guard++ < 8 && leadingTabRe.test(html)) {
+      hadLeadingTab = true;
+      html = html.replace(leadingTabRe, '$1');
+    }
+    // Remove empty inline tags left behind after stripping leading tabs.
+    html = html.replace(/^(?:<(?:strong|b|em|i|u|span\b[^>]*)>\s*<\/(?:strong|b|em|i|u|span)>\s*)+/gi, '');
+    // Collapse redundant consecutive tab runs inside paragraphs.
+    html = html.replace(/(?:&emsp;|\u2003|\t){2,}/g, '&emsp;');
+    return { html, hadLeadingTab };
+  };
+
+  const renderTable = (tblEl: Element): string => {
+    const tblPr = firstChild(tblEl, 'tblPr');
+    const tblBorders = firstChild(tblPr, 'tblBorders');
+
+    let tableClass = 'academic-table';
+    if (tblBorders) {
+      const sideVal = (name: string) => (getAttr(firstChild(tblBorders, name), 'val') || '').toLowerCase();
+      const topB = sideVal('top');
+      const botB = sideVal('bottom');
+      const leftB = sideVal('left') || sideVal('start');
+      const rightB = sideVal('right') || sideVal('end');
+      const insideH = sideVal('insideH');
+      const insideV = sideVal('insideV');
+      const isNone = (v: string) => v === 'none' || v === 'nil';
+      const hasAnyDefined = Boolean(topB || botB || leftB || rightB || insideH || insideV);
+      if (hasAnyDefined) {
+        if (isNone(topB) && isNone(botB) && isNone(leftB) && isNone(rightB) && (!insideH || isNone(insideH))) {
+          tableClass = 'academic-table borderless';
+        } else if ((topB || botB) && !isNone(topB) && isNone(leftB) && isNone(rightB) && (!insideV || isNone(insideV))) {
+          tableClass = 'academic-table horizontal-only';
+        }
+      }
+    }
+
+    const tblGrid = firstChild(tblEl, 'tblGrid');
+    const gridWidths = childElements(tblGrid, 'gridCol').map((gc) => Number(getAttr(gc, 'w')) || 0);
+    const totalGridWidth = gridWidths.reduce((acc, w) => acc + w, 0);
+
+    const trEls = childElements(tblEl, 'tr');
+    if (trEls.length === 0) return '';
+
+    interface CellInfo {
+      tag: 'th' | 'td';
+      colSpan: number;
+      rowSpan: number;
+      skip: boolean;
+      widthPct?: number;
+      bgHex?: string;
+      vAlign?: string;
+      textAlign?: string;
+      innerHtml: string;
+    }
+
+    const matrix: CellInfo[][] = [];
+    const headerRowFlags: boolean[] = [];
+
+    for (let rIdx = 0; rIdx < trEls.length; rIdx++) {
+      const trEl = trEls[rIdx];
+      const trPr = firstChild(trEl, 'trPr');
+      const isHeaderRow = Boolean(firstChild(trPr, 'tblHeader'));
+      headerRowFlags.push(isHeaderRow);
+
+      const rowCells: CellInfo[] = [];
+      let colCursor = 0;
+
+      for (const tcEl of childElements(trEl, 'tc')) {
+        const tcPr = firstChild(tcEl, 'tcPr');
+        const gridSpan = Math.max(1, Number(getAttr(firstChild(tcPr, 'gridSpan'), 'val')) || 1);
+        const vMergeEl = firstChild(tcPr, 'vMerge');
+        const vMergeVal = vMergeEl ? (getAttr(vMergeEl, 'val') || 'continue').toLowerCase() : null;
+
+        let widthPct: number | undefined;
+        const tcW = firstChild(tcPr, 'tcW');
+        const tcWVal = Number(getAttr(tcW, 'w')) || 0;
+        const tcWType = (getAttr(tcW, 'type') || 'dxa').toLowerCase();
+        if (tcWType === 'pct' && tcWVal > 0) {
+          widthPct = Math.round((tcWVal / 50) * 10) / 10;
+        } else if (totalGridWidth > 0) {
+          const spanSum = gridWidths.slice(colCursor, colCursor + gridSpan).reduce((a, b) => a + b, 0);
+          if (spanSum > 0) widthPct = Math.round((spanSum / totalGridWidth) * 1000) / 10;
+        }
+
+        const shd = firstChild(tcPr, 'shd');
+        const fillHex = normalizeWordHexColor(getAttr(shd, 'fill'));
+        const bgHex = fillHex && fillHex !== 'FFFFFF' ? fillHex : undefined;
+
+        const vAlignRaw = (getAttr(firstChild(tcPr, 'vAlign'), 'val') || '').toLowerCase();
+        const vAlign = vAlignRaw === 'center' ? 'middle' : vAlignRaw === 'bottom' ? 'bottom' : undefined;
+
+        const cellParas = childElements(tcEl, 'p');
+        let firstAlign: string | undefined;
+        const cellHtmlParts: string[] = [];
+        for (const cp of cellParas) {
+          const cpPr = firstChild(cp, 'pPr');
+          const styleId = getAttr(firstChild(cpPr, 'pStyle'), 'val') || undefined;
+          const styleDef = resolveStyle(styleId, styleInfo.styles);
+          const jc = mapJcToCss(getAttr(firstChild(cpPr, 'jc'), 'val') || styleDef?.jc);
+          if (!firstAlign && jc) firstAlign = jc;
+          const { html } = renderParagraphInline(cp, styleDef);
+          if (html.trim()) {
+            cellHtmlParts.push(html);
+          }
+        }
+
+        const isContinuation = vMergeEl !== null && vMergeVal !== 'restart';
+        if (isContinuation && rIdx > 0) {
+          // Walk upward to increment rowSpan on the originating merged cell at the same grid column.
+          for (let up = rIdx - 1; up >= 0; up--) {
+            let upCol = 0;
+            const prevRow = matrix[up];
+            let found = false;
+            for (const pc of prevRow) {
+              if (upCol === colCursor && !pc.skip) {
+                pc.rowSpan += 1;
+                found = true;
+                break;
+              }
+              upCol += pc.colSpan;
+            }
+            if (found) break;
+          }
+        }
+
+        rowCells.push({
+          tag: isHeaderRow ? 'th' : 'td',
+          colSpan: gridSpan,
+          rowSpan: 1,
+          skip: isContinuation,
+          widthPct,
+          bgHex,
+          vAlign,
+          textAlign: firstAlign,
+          innerHtml: cellHtmlParts.length > 1 ? cellHtmlParts.join('<br/>') : cellHtmlParts[0] || '',
+        });
+
+        colCursor += gridSpan;
+      }
+
+      matrix.push(rowCells);
+    }
+
+    const renderRowHtml = (cells: CellInfo[]) => {
+      const cellsHtml = cells
+        .filter((c) => !c.skip)
+        .map((c) => {
+          const attrs: string[] = [];
+          if (c.colSpan > 1) attrs.push(`colspan="${c.colSpan}"`);
+          if (c.rowSpan > 1) attrs.push(`rowspan="${c.rowSpan}"`);
+          const styles: string[] = [];
+          if (c.widthPct && c.widthPct > 0 && c.widthPct <= 100) styles.push(`width:${c.widthPct}%`);
+          if (c.bgHex) styles.push(`background-color:#${c.bgHex}`);
+          if (c.textAlign) styles.push(`text-align:${c.textAlign}`);
+          if (c.vAlign) styles.push(`vertical-align:${c.vAlign}`);
+          if (styles.length > 0) attrs.push(`style="${styles.join(';')}"`);
+          const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
+          return `<${c.tag}${attrStr}>${c.innerHtml}</${c.tag}>`;
+        })
+        .join('');
+      return `<tr>${cellsHtml}</tr>`;
+    };
+
+    const headRows: string[] = [];
+    const bodyRows: string[] = [];
+    matrix.forEach((cells, idx) => {
+      if (headerRowFlags[idx]) headRows.push(renderRowHtml(cells));
+      else bodyRows.push(renderRowHtml(cells));
+    });
+
+    const theadHtml = headRows.length > 0 ? `<thead>${headRows.join('')}</thead>` : '';
+    const tbodyHtml = bodyRows.length > 0 ? `<tbody>${bodyRows.join('')}</tbody>` : '';
+    return `<table class="${tableClass}">${theadHtml}${tbodyHtml}</table>`;
+  };
+
+  // Partition body blocks into Word sections so 1-col <-> 2-col transitions are preserved cleanly.
+  const sectionBuckets: Array<{ pr: ParsedSectionPr; blocks: string[] }> = sectionsPr.map((pr) => ({
+    pr,
+    blocks: [],
+  }));
+
+  let activeSectionIdx = 0;
+  let openList: { tag: 'ul' | 'ol'; numId: string; typeAttr?: string; items: string[] } | null = null;
+
+  const flushOpenList = (bucketIdx: number) => {
+    if (!openList) return;
+    const typeStr = openList.tag === 'ol' && openList.typeAttr ? ` type="${openList.typeAttr}"` : '';
+    const html = `<${openList.tag}${typeStr}>${openList.items.join('')}</${openList.tag}>`;
+    sectionBuckets[bucketIdx]?.blocks.push(html);
+    openList = null;
+  };
+
+  const processBodyChild = (el: Element) => {
+    if (el.localName === 'sdt') {
+      const sdtContent = firstChild(el, 'sdtContent');
+      for (const inner of childElements(sdtContent)) {
+        processBodyChild(inner);
+      }
+      return;
+    }
+
+    if (el.localName === 'tbl') {
+      flushOpenList(activeSectionIdx);
+      const tblHtml = renderTable(el);
+      if (tblHtml) sectionBuckets[activeSectionIdx]?.blocks.push(tblHtml);
+      return;
+    }
+
+    if (el.localName !== 'p') return;
+
+    const pPr = firstChild(el, 'pPr');
+    const inlineSect = firstChild(pPr, 'sectPr');
+    const pStyleId = getAttr(firstChild(pPr, 'pStyle'), 'val') || undefined;
+    const styleDef = resolveStyle(pStyleId, styleInfo.styles);
+    const { html: rawInlineHtml, hasPageBreak } = renderParagraphInline(el, styleDef);
+    const { html: inlineHtml, hadLeadingTab } = stripLeadingParagraphTabs(rawInlineHtml);
+    const plainText = stripHtml(inlineHtml).trim();
+
+    if (hasPageBreak) {
+      flushOpenList(activeSectionIdx);
+      sectionBuckets[activeSectionIdx]?.blocks.push('<hr class="page-break-marker"/>');
+    }
+
+    if (plainText || inlineHtml.includes('<img')) {
+      const styleNameLower = (styleDef?.name || pStyleId || '').toLowerCase();
+      const isTocStyle = /^toc\s*\d|^tocheading/i.test(styleNameLower) || /^TOC\d/i.test(pStyleId || '');
+      const outlineLvl = styleDef?.outlineLvl;
+      let headingLevel = 0;
+      if (!isTocStyle && !isTocEntryLine(plainText)) {
+        if (outlineLvl === 0 || /^heading\s*1$|^title$/.test(styleNameLower)) headingLevel = 1;
+        else if (outlineLvl === 1 || /^heading\s*2$|^subtitle$/.test(styleNameLower)) headingLevel = 2;
+        else if (outlineLvl === 2 || /^heading\s*3$/.test(styleNameLower)) headingLevel = 3;
+      }
+      // Demote accidentally Heading-styled long body paragraphs (> 120 chars) back to normal paragraphs.
+      if (headingLevel > 0 && plainText.length > 120) {
+        headingLevel = 0;
+      }
+
+      const directNumPr = firstChild(pPr, 'numPr');
+      const directNumId = getAttr(firstChild(directNumPr, 'numId'), 'val');
+      const directIlvl = Number(getAttr(firstChild(directNumPr, 'ilvl'), 'val') || 0);
+      const effectiveNumId = directNumId !== null ? directNumId : styleDef?.numId;
+      const effectiveIlvl = directNumId !== null ? directIlvl : styleDef?.ilvl || 0;
+      const numLevelDef =
+        effectiveNumId && effectiveNumId !== '0'
+          ? numberingMap.get(effectiveNumId)?.get(effectiveIlvl)
+          : undefined;
+
+      const spEl = firstChild(pPr, 'spacing');
+      const directBeforeRaw = getAttr(spEl, 'before');
+      const directAfterRaw = getAttr(spEl, 'after');
+      const directLineRaw = getAttr(spEl, 'line');
+      const directLineRule = (getAttr(spEl, 'lineRule') || styleDef?.lineRule || 'auto').toLowerCase();
+
+      const buildSpacingCss = (): string[] => {
+        const css: string[] = [];
+        const beforeTwips =
+          directBeforeRaw !== null ? Number(directBeforeRaw) : styleDef?.spacingBefore;
+        const afterTwips =
+          directAfterRaw !== null ? Number(directAfterRaw) : styleDef?.spacingAfter;
+        const lineVal =
+          directLineRaw !== null ? Number(directLineRaw) : styleDef?.lineSpacing;
+
+        if (beforeTwips !== undefined && !Number.isNaN(beforeTwips) && beforeTwips >= 0) {
+          const beforePt = Math.round((beforeTwips / 20) * 10) / 10;
+          if (directBeforeRaw !== null || beforePt !== (styleInfo.defaultBeforePt ?? 0)) {
+            css.push(`margin-top:${beforePt}pt`);
+          }
+        }
+        if (afterTwips !== undefined && !Number.isNaN(afterTwips) && afterTwips >= 0) {
+          const afterPt = Math.round((afterTwips / 20) * 10) / 10;
+          if (directAfterRaw !== null || afterPt !== (styleInfo.defaultAfterPt ?? 6)) {
+            css.push(`margin-bottom:${afterPt}pt`);
+          }
+        }
+        if (lineVal && lineVal > 0 && directLineRule === 'auto') {
+          const lh = clamp(Math.round((lineVal / 240) * 100) / 100, 1, 3);
+          if (
+            directLineRaw !== null ||
+            Math.abs(lh - (styleInfo.defaultLineSpacing || 1.5)) >= 0.05
+          ) {
+            css.push(`line-height:${lh}`);
+          }
+        }
+        return css;
+      };
+
+      const jc = mapJcToCss(getAttr(firstChild(pPr, 'jc'), 'val') || styleDef?.jc);
+
+      if (headingLevel > 0) {
+        flushOpenList(activeSectionIdx);
+        let headingContent = inlineHtml;
+        if (numLevelDef && numLevelDef.numFmt !== 'bullet' && effectiveNumId) {
+          const formatted = resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
+          const alreadyHasBabLabel = /^(BAB|CHAPTER)\s+[IVXLCDM0-9]+\b/i.test(plainText);
+          if (
+            formatted &&
+            !alreadyHasBabLabel &&
+            !plainText.toUpperCase().startsWith(formatted.toUpperCase())
+          ) {
+            headingContent = `${escapeHtml(formatted)} ${headingContent}`;
+          }
+        }
+        const hTag = headingLevel === 1 ? 'h1' : headingLevel === 2 ? 'h2' : 'h3';
+        const headingStyles: string[] = [];
+        // Keep original Word heading color; when auto/unspecified, force pure #000000 black so theme accent never tints imported headings.
+        const headingColorHex = styleDef?.colorHex || '000000';
+        headingStyles.push(`color:#${headingColorHex}`);
+        if (jc) headingStyles.push(`text-align:${jc}`);
+        if (styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12) {
+          headingStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+        }
+        if (
+          styleDef?.font &&
+          styleInfo.defaultFont &&
+          styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+        ) {
+          headingStyles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+        }
+        headingStyles.push(...buildSpacingCss());
+        const hStyleAttr = headingStyles.length > 0 ? ` style="${headingStyles.join(';')}"` : '';
+        sectionBuckets[activeSectionIdx]?.blocks.push(`<${hTag}${hStyleAttr}>${headingContent}</${hTag}>`);
+      } else if (numLevelDef && effectiveNumId) {
+        const hasStaticMultiNum =
+          numLevelDef.numFmt === 'none' && /^\d+(?:\.\d+)+\.?$/.test((numLevelDef.lvlText || '').trim());
+        const isBullet = numLevelDef.numFmt === 'bullet' || (numLevelDef.numFmt === 'none' && !hasStaticMultiNum);
+        const isMultiLevelPattern =
+          hasStaticMultiNum || /%[1-9].*%[1-9]|^\d+\.%[1-9]/.test(numLevelDef.lvlText || '');
+
+        if (!isBullet && isMultiLevelPattern) {
+          // Render explicit multi-level numbers (e.g. 1.1, 2.2, 3.4) accurately without losing parent levels.
+          flushOpenList(activeSectionIdx);
+          const formatted = resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
+          const prefix = formatted ? `${escapeHtml(formatted)} ` : '';
+          const isShortSubHeading = plainText.length <= 120 && effectiveIlvl <= 2;
+          if (isShortSubHeading && /^\d+\.\d+/.test(formatted || '')) {
+            const subStyles = [`color:#${styleDef?.colorHex || '000000'}`];
+            if (jc) subStyles.push(`text-align:${jc}`);
+            subStyles.push(...buildSpacingCss());
+            sectionBuckets[activeSectionIdx]?.blocks.push(
+              `<h2 style="${subStyles.join(';')}">${prefix}${inlineHtml}</h2>`
+            );
+          } else {
+            const padCm = effectiveIlvl > 0 ? effectiveIlvl * 0.75 : 0;
+            const pStyles: string[] = [];
+            if (padCm > 0) pStyles.push(`margin-left:${padCm}cm`);
+            if (jc) pStyles.push(`text-align:${jc}`);
+            pStyles.push(...buildSpacingCss());
+            const styleStr = pStyles.length > 0 ? ` style="${pStyles.join(';')}"` : '';
+            sectionBuckets[activeSectionIdx]?.blocks.push(
+              `<p class="no-indent"${styleStr}><strong>${prefix}</strong>${inlineHtml}</p>`
+            );
+          }
+        } else {
+          if (!isBullet) {
+            resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
+          }
+          const listTag: 'ul' | 'ol' = isBullet ? 'ul' : 'ol';
+          const typeAttr =
+            numLevelDef.numFmt === 'lowerLetter'
+              ? 'a'
+              : numLevelDef.numFmt === 'upperLetter'
+                ? 'A'
+                : numLevelDef.numFmt === 'lowerRoman'
+                  ? 'i'
+                  : numLevelDef.numFmt === 'upperRoman'
+                    ? 'I'
+                    : undefined;
+
+          if (!openList || openList.tag !== listTag || openList.numId !== effectiveNumId) {
+            flushOpenList(activeSectionIdx);
+            openList = { tag: listTag, numId: effectiveNumId, typeAttr, items: [] };
+          }
+          const liStyles: string[] = [];
+          if (effectiveIlvl > 0) liStyles.push(`margin-left:${effectiveIlvl * 0.75}cm`);
+          if (jc) liStyles.push(`text-align:${jc}`);
+          const padStyle = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
+          openList.items.push(`<li${padStyle}>${inlineHtml}</li>`);
+        }
+      } else {
+        flushOpenList(activeSectionIdx);
+        const indEl = firstChild(pPr, 'ind');
+        const indLeft = getAttr(indEl, 'left') !== null ? Number(getAttr(indEl, 'left')) : styleDef?.indLeft;
+        const indRight = getAttr(indEl, 'right') !== null ? Number(getAttr(indEl, 'right')) : styleDef?.indRight;
+        const indFirstLine =
+          getAttr(indEl, 'firstLine') !== null ? Number(getAttr(indEl, 'firstLine')) : styleDef?.indFirstLine;
+        const indHanging =
+          getAttr(indEl, 'hanging') !== null ? Number(getAttr(indEl, 'hanging')) : styleDef?.indHanging;
+
+        const classes: string[] = [];
+        const styles: string[] = [];
+        if (jc) styles.push(`text-align:${jc}`);
+        if (styleDef?.colorHex && styleDef.colorHex !== '000000') {
+          styles.push(`color:#${styleDef.colorHex}`);
+        }
+        if (
+          styleDef?.font &&
+          styleInfo.defaultFont &&
+          styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+        ) {
+          styles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+        }
+        if (
+          styleDef?.sizeHalfPt &&
+          styleDef.sizeHalfPt >= 12 &&
+          Math.abs(styleDef.sizeHalfPt - (styleInfo.defaultSizePt || 12) * 2) >= 1
+        ) {
+          styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+        }
+        styles.push(...buildSpacingCss());
+
+        if (indHanging && indHanging > 100) {
+          classes.push('no-indent');
+          const leftCm = twipsToCm(Math.max(indLeft || indHanging, indHanging));
+          const hangCm = twipsToCm(indHanging);
+          styles.push(`margin-left:${leftCm}cm`);
+          styles.push(`text-indent:-${hangCm}cm`);
+        } else if (indFirstLine && indFirstLine > 100) {
+          const flCm = twipsToCm(indFirstLine);
+          if (Math.abs(flCm - 1.27) > 0.12) {
+            styles.push(`text-indent:${flCm}cm`);
+          }
+          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+        } else if (hadLeadingTab && jc !== 'center' && jc !== 'right' && plainText.length > 45) {
+          // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
+          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+        } else {
+          classes.push('no-indent');
+          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+        }
+
+        if (indRight && indRight > 100) {
+          styles.push(`margin-right:${twipsToCm(indRight)}cm`);
+        }
+
+        const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
+        const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
+        sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${inlineHtml}</p>`);
+      }
+    }
+
+    if (inlineSect && activeSectionIdx + 1 < sectionBuckets.length) {
+      flushOpenList(activeSectionIdx);
+      activeSectionIdx += 1;
+    }
+  };
+
+  for (const child of bodyChildren) {
+    processBodyChild(child);
+  }
+  flushOpenList(activeSectionIdx);
+
+  // Assemble HTML across Word sections, preserving 1-col -> 2-col -> 1-col layout regions.
+  const hasTwoColSection = sectionsPr.some((s) => s.columns >= 2);
+  const hasOneColSection = sectionsPr.some((s) => s.columns === 1);
+  const hasMultiColumnTransition = hasTwoColSection && hasOneColSection;
+
+  let seenTwoCol = false;
+  const assembledHtmlParts: string[] = [];
+  for (const bucket of sectionBuckets) {
+    if (bucket.blocks.length === 0) continue;
+    const chunkHtml = bucket.blocks.join('');
+    if (hasMultiColumnTransition) {
+      if (bucket.pr.columns >= 2) {
+        seenTwoCol = true;
+        assembledHtmlParts.push(chunkHtml);
+      } else if (!seenTwoCol) {
+        assembledHtmlParts.push(`<div class="exam-header-block">${chunkHtml}</div>`);
+      } else {
+        assembledHtmlParts.push(`<div class="column-span-all">${chunkHtml}</div>`);
+      }
+    } else {
+      assembledHtmlParts.push(chunkHtml);
+    }
+  }
+
+  // Pick dominant body section properties (preferring the first multi-column or non-cover body section).
+  const primarySection =
+    sectionsPr.find((s) => s.columns >= 2) ||
+    sectionsPr[sectionsPr.length - 1] ||
+    sectionsPr[0];
+
+  const hasRoman = sectionsPr.some((s) => /roman/i.test(s.pgNumFmt));
+  const hasDecimal = sectionsPr.some((s) => /decimal/i.test(s.pgNumFmt));
+  const pageNumberingScheme: PageNumberingScheme =
+    hasRoman && hasDecimal ? 'academic' : hasRoman ? 'roman' : 'arabic';
+
+  let dominantFont = styleInfo.defaultFont;
+  if (!dominantFont && runFontCounts.size > 0) {
+    dominantFont = Array.from(runFontCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
+  }
+
+  const maxCols = Math.max(1, ...sectionsPr.map((s) => s.columns || 1));
+  const pageSetup: Partial<PageSetupConfig> = {
+    paperSize: inferPaperSize(primarySection.widthTwips, primarySection.heightTwips),
+    orientation: primarySection.orientation,
+    margins: primarySection.marginsCm,
+    columns: (maxCols >= 3 ? 3 : hasTwoColSection ? 2 : 1) as ColumnLayout,
+    pageNumberingScheme,
+    pageBorder: primarySection.pageBorder,
+    showLineNumbers: sectionsPr.some((s) => s.hasLineNumbers),
+  };
+
+  if (dominantFont) pageSetup.defaultFontFamily = dominantFont;
+  if (styleInfo.defaultSizePt) {
+    pageSetup.defaultFontSizePt = clamp(Math.round(styleInfo.defaultSizePt * 2) / 2, 9, 16);
+  }
+  if (styleInfo.defaultLineSpacing) {
+    pageSetup.defaultLineSpacing = clamp(styleInfo.defaultLineSpacing, 1, 2.5);
+  }
+  if (styleInfo.defaultBeforePt !== undefined) {
+    pageSetup.paragraphSpacingBeforePt = clamp(styleInfo.defaultBeforePt, 0, 24);
+  }
+  if (styleInfo.defaultAfterPt !== undefined) {
+    pageSetup.paragraphSpacingAfterPt = clamp(styleInfo.defaultAfterPt, 0, 24);
+  }
+
+  return {
+    html: assembledHtmlParts.join(''),
+    meta: {
+      pageSetup,
+      headerText,
+      footerText,
+      author,
+      docTitle,
+      hasTitlePg: sectionsPr.some((s) => s.titlePg),
+      sectionsPr,
+      hasMultiColumnTransition,
+    },
+  };
+}
+
+function isTocEntryLine(text: string): boolean {
+  const clean = text.trim();
+  if (!clean) return false;
+  if (/(?:\.{2,}|\u2026|\t)\s*(?:[ivxlcdm]+|\d+)\s*$/i.test(clean)) return true;
+  // Also catch Word/old-export TOC rows where trailing page number(s) follow text directly (e.g. "1.1 Latar belakang masalah 4" or "3.8 ...13" or "4   6").
+  if (/^(?:BAB\s+[IVXLCDM0-9]+\b|\d+\.\d+\s+|KATA PENGANTAR|DAFTAR ISI|DAFTAR PUSTAKA)/i.test(clean)) {
+    if (/(?:\s+\d{1,3}){1,2}\s*$/.test(clean) && !/\b(?:19|20)\d{2}\s*$/.test(clean)) {
+      return true;
+    }
+    if (/[a-zA-Z]\d{1,2}\s*$/.test(clean)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isAuthenticCoverContent(html: string, title = ''): boolean {
+  const text = `${title} ${stripHtml(html)}`.toUpperCase();
+  if (isSyntheticPlaceholderCover({ id: '', title, kind: 'cover', region: 'cover', contentHtml: html, removable: false })) {
+    return false;
+  }
+  const hasCoverType = /\b(MAKALAH|SKRIPSI|TESIS|DISERTASI|PROPOSAL|LAPORAN)\b/.test(text);
+  const hasUniOrAuthor = /\b(UNIVERSITAS|FAKULTAS|PROGRAM STUDI|PRODI|DI\s*SUSUN\s*OLEH|DISUSUN\s*OLEH|INSTITUT|POLITEKNIK)\b/.test(text);
+  return hasCoverType && hasUniOrAuthor;
+}
+
+function stripTrailingSyntheticSignatureFromPreface(html: string): string {
+  const plain = stripHtml(html);
+  // If the preface already contains an authentic closing signature ("Penyusun"), strip a duplicate trailing synthetic "Penulis," block.
+  if (/\bPenyusun\b/i.test(plain) && /\bPenulis,?\b/i.test(plain)) {
+    return html
+      .replace(/<p[^>]*>\s*[A-Z][a-z]+,\s*\d{1,2}\s+[A-Z][a-z]+\s+\d{4}\s*<\/p>\s*(?=<p[^>]*>\s*(?:<strong>)?\s*Penulis,?\s*(?:<\/strong>)?\s*<\/p>)/gi, '')
+      .replace(/<p[^>]*>\s*(?:<strong>)?\s*Penulis,?\s*(?:<\/strong>)?\s*<\/p>\s*$/gi, '');
+  }
+  return html;
+}
+
+function isStandaloneBabLabel(text: string): boolean {
+  const clean = text.trim().replace(/^\d+\.\s+/, '');
+  return /^BAB\s+[IVXLCDM0-9]+\s*$/i.test(clean) || /^CHAPTER\s+[IVXLCDM0-9]+\s*$/i.test(clean);
+}
+
+function isBabHeadingText(text: string): boolean {
+  const clean = text.trim();
+  if (!clean || clean.length > 140 || isTocEntryLine(clean)) return false;
+  return (
+    /^BAB\s+[IVXLCDM0-9]+\b/i.test(clean) ||
+    /^CHAPTER\s+[IVXLCDM0-9]+\b/i.test(clean) ||
+    /^PART\s+[IVXLCDM0-9]+\b/i.test(clean) ||
+    /^(DAFTAR PUSTAKA|REFERENCES|DAFTAR ISI|DAFTAR GAMBAR|DAFTAR TABEL|LEMBAR PERSETUJUAN|LEMBAR PENGESAHAN|ABSTRAK|ABSTRACT|KATA PENGANTAR|LAMPIRAN|APPENDIX)$/i.test(
+      clean
+    )
+  );
+}
+
+function isSubbabHeadingText(text: string): boolean {
+  const clean = text.trim();
+  if (!clean || clean.length > 140 || isTocEntryLine(clean)) return false;
+  return /^\d+\.\d+(\.\d+)?\s+\S+/.test(clean);
+}
+
+function isSyntheticPlaceholderCover(sec: DocSection): boolean {
+  const bodyUpper = stripHtml(sec.contentHtml).toUpperCase();
+  const titleUpper = (sec.title || '').toUpperCase();
+  const text = `${titleUpper} ${bodyUpper}`;
+  const hasSyntheticMarker =
+    text.includes('DOKUMEN IMPOR') ||
+    text.includes('UNIVERSITAS NUSANTARA TEKNOLOGI') ||
+    text.includes('210411100142') ||
+    /DISUSUN OLEH\s*:?\s*USER\b/.test(text);
+  return hasSyntheticMarker;
+}
+
+function deduplicateImportedFrontMatter(sections: DocSection[]): DocSection[] {
+  if (sections.length <= 1) return sections;
+  let cleaned = [...sections];
+
+  // 1. Reclassify authentic cover blocks that were captured as an untitled initial body section or standalone "MAKALAH" bab.
+  cleaned = cleaned.map((sec, idx) => {
+    if (
+      sec.kind !== 'cover' &&
+      !isBabHeadingText(sec.title) &&
+      isAuthenticCoverContent(sec.contentHtml, sec.title)
+    ) {
+      const hasHeadingInside = /<h1/i.test(sec.contentHtml) || stripHtml(sec.contentHtml).toUpperCase().includes(sec.title.toUpperCase());
+      const fullCoverHtml = hasHeadingInside
+        ? sec.contentHtml
+        : `<p class="no-indent" style="text-align:center;"><strong>${escapeHtml(sec.title)}</strong></p>${sec.contentHtml}`;
+      return {
+        ...sec,
+        id: `cover-authentic-${idx}`,
+        title: 'HALAMAN SAMPUL (COVER)',
+        kind: 'cover' as const,
+        region: 'cover' as const,
+        contentHtml: fullCoverHtml,
+        manualOverride: true,
+        removable: false,
+      };
+    }
+    return sec;
+  });
+
+  // 2. Drop leading synthetic placeholder cover(s) from prior exports.
+  while (cleaned.length > 1 && isSyntheticPlaceholderCover(cleaned[0])) {
+    cleaned.shift();
+  }
+  cleaned = cleaned.filter((s) => !isSyntheticPlaceholderCover(s));
+
+  // 3. Drop ghost TOC-as-heading sections (empty content whose title ends with a page number like "1.1 Latar belakang masalah 4").
+  cleaned = cleaned.filter((s) => {
+    if (s.kind === 'subbab' || s.kind === 'bab') {
+      const bodyLen = stripHtml(s.contentHtml).trim().length;
+      if (bodyLen === 0 && isTocEntryLine(s.title)) {
+        return false;
+      }
+      if (s.kind === 'bab' && bodyLen === 0 && /^BAB\s+[IVXLCDM0-9]+/i.test(s.title)) {
+        const hasChildren = cleaned.some((c) => c.parentId === s.id && stripHtml(c.contentHtml).trim().length > 0);
+        const hasAnyRealNext = cleaned.some(
+          (other) => other.id !== s.id && other.title.toUpperCase().startsWith(s.title.toUpperCase().replace(/\s+\d+$/, '')) && (stripHtml(other.contentHtml).trim().length > 0 || cleaned.some((c) => c.parentId === other.id && stripHtml(c.contentHtml).trim().length > 0))
+        );
+        if (!hasChildren && hasAnyRealNext) return false;
+      }
+    }
+    return true;
+  });
+
+  // 4. Deduplicate repeated Cover sections, preferring the authentic cover, and move it to the very front.
+  const coverIndices = cleaned
+    .map((s, idx) => (s.kind === 'cover' || /^HALAMAN SAMPUL|^COVER$/i.test(s.title) ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (coverIndices.length > 0) {
+    const keepIdx =
+      coverIndices.find((idx) => !isSyntheticPlaceholderCover(cleaned[idx])) ??
+      coverIndices[coverIndices.length - 1];
+    const keptCover = {
+      ...cleaned[keepIdx],
+      kind: 'cover' as const,
+      region: 'cover' as const,
+      manualOverride: true,
+      removable: false,
+    };
+    const dropSet = new Set(coverIndices);
+    cleaned = [keptCover, ...cleaned.filter((_, idx) => !dropSet.has(idx))];
+  }
+
+  // 5. Deduplicate Kata Pengantar (strip trailing synthetic signature) and Daftar Isi (keep 1 clean auto TOC).
+  const prefaceIndices = cleaned
+    .map((s, idx) => (s.kind === 'kata_pengantar' || /^KATA PENGANTAR$/i.test(s.title.trim()) ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (prefaceIndices.length > 0) {
+    const keepIdx = prefaceIndices.reduce((best, idx) =>
+      stripHtml(cleaned[idx].contentHtml).length >= stripHtml(cleaned[best].contentHtml).length ? idx : best
+    , prefaceIndices[0]);
+    cleaned[keepIdx] = {
+      ...cleaned[keepIdx],
+      contentHtml: stripTrailingSyntheticSignatureFromPreface(cleaned[keepIdx].contentHtml),
+    };
+    const dropSet = new Set(prefaceIndices.filter((idx) => idx !== keepIdx));
+    cleaned = cleaned.filter((_, idx) => !dropSet.has(idx));
+  }
+
+  const tocIndices = cleaned
+    .map((s, idx) => (s.kind === 'daftar_isi' || /^DAFTAR ISI$/i.test(s.title.trim()) ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (tocIndices.length > 1) {
+    const keepIdx = tocIndices[0];
+    const dropSet = new Set(tocIndices.filter((idx) => idx !== keepIdx));
+    cleaned = cleaned.filter((_, idx) => !dropSet.has(idx));
+  }
+  cleaned = cleaned.map((s) => (s.kind === 'daftar_isi' ? { ...s, contentHtml: '' } : s));
+
+  // 6. Ensure front-matter sections (cover -> kata_pengantar -> daftar_isi) stay in clean order before body.
+  const covers = cleaned.filter((s) => s.region === 'cover');
+  const fronts = cleaned.filter((s) => s.region === 'front');
+  let bodies = cleaned.filter((s) => s.region === 'body');
+
+  // Drop leaked TOC-as-BAB blocks that precede the authentic BAB I (with real sub-babs/content).
+  const babOneIndices = bodies
+    .map((s, idx) => (s.kind === 'bab' && /^BAB\s+(?:I|1)\b/i.test(s.title) ? idx : -1))
+    .filter((idx) => idx >= 0);
+  if (babOneIndices.length > 0) {
+    // Pick the authentic BAB I (prefer one that owns child sub-babs or substantial text).
+    const realBabOneIdx =
+      babOneIndices.find((idx) => {
+        const babId = bodies[idx].id;
+        const hasSubs = bodies.some((c) => c.parentId === babId && stripHtml(c.contentHtml).length > 100);
+        return hasSubs || stripHtml(bodies[idx].contentHtml).length > 350;
+      }) ?? babOneIndices[babOneIndices.length - 1];
+
+    if (realBabOneIdx > 0) {
+      // Drop leaked TOC fragments before the authentic BAB I (e.g. stray BAB III or old exported TOC BAB I..IV).
+      bodies = bodies.filter((s, idx) => {
+        if (idx >= realBabOneIdx) return true;
+        if (s.kind === 'bab' && /^BAB\s+[IVXLCDM0-9]+/i.test(s.title)) return false;
+        if (s.kind === 'subbab') return false;
+        return stripHtml(s.contentHtml).length > 350;
+      });
+    }
+  }
+
+  // Remove orphaned subbabs whose parentId was dropped during deduplication.
+  const validBabIds = new Set(bodies.filter((s) => s.kind === 'bab').map((s) => s.id));
+  const cleanBodies = bodies.filter((s) => s.kind !== 'subbab' || (s.parentId && validBabIds.has(s.parentId)));
+
+  return [...covers, ...fronts, ...cleanBodies];
+}
+
+function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[] {
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+  const root = parsed.body.firstElementChild;
+  if (!root) {
+    return [
+      {
+        id: 'bab-1',
+        title: fallbackTitle.toUpperCase(),
+        kind: 'bab',
+        region: 'body',
+        contentHtml: html || '<p><br/></p>',
+        removable: true,
+      },
+    ];
+  }
+
+  const sections: DocSection[] = [];
+  let currentSection: DocSection | null = null;
+  let currentBabId: string | undefined;
+  let babCounter = 0;
+  let subCounter = 0;
+
+  const ensureBodySection = (customTitle?: string) => {
+    if (!currentSection) {
+      babCounter += 1;
+      currentSection = {
+        id: `bab-import-${babCounter}`,
+        title: customTitle || (babCounter === 1 ? fallbackTitle.toUpperCase() : `BAB ${babCounter}`),
+        kind: 'bab',
+        region: 'body',
+        contentHtml: '',
+        removable: true,
+      };
+      currentBabId = currentSection.id;
+      sections.push(currentSection);
+    }
+    return currentSection;
+  };
+
+  const nodes = Array.from(root.childNodes);
+  for (let i = 0; i < nodes.length; i++) {
+    const node = nodes[i];
+    if (node.nodeType === Node.TEXT_NODE) {
+      const txt = (node.textContent || '').trim();
+      if (txt) {
+        const target = ensureBodySection();
+        target.contentHtml += `<p class="no-indent">${escapeHtml(txt)}</p>`;
+      }
+      continue;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) continue;
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+    const plainText = stripHtml(el.innerHTML).trim();
+
+    if (!plainText && !el.querySelector('img, table, hr') && tag !== 'hr') continue;
+
+    // Leading 1-column Kop / Exam Header block becomes its own dedicated top bab section.
+    if (tag === 'div' && el.classList.contains('exam-header-block')) {
+      babCounter += 1;
+      currentSection = {
+        id: `kop-import-${babCounter}`,
+        title: 'KOP & HEADER DOKUMEN',
+        kind: 'bab',
+        region: 'body',
+        contentHtml: el.outerHTML,
+        removable: true,
+      };
+      currentBabId = currentSection.id;
+      sections.push(currentSection);
+      continue;
+    }
+
+    if (tag === 'div' && el.classList.contains('column-span-all')) {
+      babCounter += 1;
+      currentSection = {
+        id: `bagian-import-${babCounter}`,
+        title: `BAGIAN ${babCounter} (1 KOLOM)`,
+        kind: 'bab',
+        region: 'body',
+        contentHtml: el.outerHTML,
+        removable: true,
+      };
+      currentBabId = currentSection.id;
+      sections.push(currentSection);
+      continue;
+    }
+
+    if (tag === 'h1' || (tag === 'p' && isBabHeadingText(plainText))) {
+      let upper = plainText.toUpperCase();
+      if (isTocEntryLine(plainText) || plainText.length > 120) {
+        if (!isTocEntryLine(plainText)) {
+          const target = ensureBodySection();
+          target.contentHtml += `<p>${el.innerHTML}</p>`;
+        }
+        continue;
+      }
+
+      // If we are inside an authentic cover block, keep institution/program lines (e.g. PROGRAM STUDI / FAKULTAS / UNIVERSITAS) inside the Cover!
+      if (
+        currentSection?.kind === 'cover' &&
+        /^(PROGRAM STUDI|PRODI|FAKULTAS|UNIVERSITAS|INSTITUT|POLITEKNIK|JURUSAN)\b/i.test(upper)
+      ) {
+        const existingCoverLineStyle = el.getAttribute('style') || '';
+        const coverLineStyles = [
+          existingCoverLineStyle.replace(/;+$/, ''),
+          !/\bcolor\s*:/i.test(existingCoverLineStyle) ? 'color:#000000' : '',
+          !/\btext-align\s*:/i.test(existingCoverLineStyle) ? 'text-align:center' : '',
+        ]
+          .filter(Boolean)
+          .join(';');
+        currentSection.contentHtml += `<p class="no-indent" style="${coverLineStyles}"><strong>${el.innerHTML}</strong></p>`;
+        continue;
+      }
+
+      // Recognize explicit cover title heading ("MAKALAH", "SKRIPSI", "PROPOSAL", "LAPORAN") so all following cover lines & logo stay unified!
+      if (/^(MAKALAH|SKRIPSI|TESIS|DISERTASI|PROPOSAL|LAPORAN PRAKTIKUM|LAPORAN)$/i.test(upper)) {
+        const existingStyle = el.getAttribute('style') || '';
+        const coverHeadingStyles = [
+          existingStyle.replace(/;+$/, ''),
+          !/\bcolor\s*:/i.test(existingStyle) ? 'color:#000000' : '',
+          !/\btext-align\s*:/i.test(existingStyle) ? 'text-align:center' : '',
+          !/\bfont-size\s*:/i.test(existingStyle) ? 'font-size:14pt' : '',
+          'font-weight:bold',
+        ]
+          .filter(Boolean)
+          .join(';');
+        currentSection = {
+          id: `cover-import-${sections.length}`,
+          title: 'HALAMAN SAMPUL (COVER)',
+          kind: 'cover',
+          region: 'cover',
+          contentHtml: `<h1 style="${coverHeadingStyles}">${el.innerHTML}</h1>`,
+          manualOverride: true,
+          removable: false,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+
+      // While inside DAFTAR ISI, ignore stray TOC lines (even a BAB II/III/IV TOC entry without page number) until we reach BAB I / CHAPTER 1 or another front/back section.
+      if (
+        currentSection?.kind === 'daftar_isi' &&
+        !/^(BAB\s+(?:I|1)\b|CHAPTER\s+(?:I|1)\b|DAFTAR GAMBAR|DAFTAR TABEL|KATA PENGANTAR|ABSTRAK|ABSTRACT|MAKALAH|SKRIPSI)/i.test(upper)
+      ) {
+        continue;
+      }
+
+      // Merge 2-line Bab headings (e.g. "BAB II" followed directly by "METODE KAJIAN") into a single Bab section.
+      if (isStandaloneBabLabel(upper)) {
+        let peekIdx = i + 1;
+        while (peekIdx < nodes.length) {
+          const nextNode = nodes[peekIdx];
+          if (nextNode.nodeType === Node.ELEMENT_NODE) {
+            const nextEl = nextNode as HTMLElement;
+            const nextTag = nextEl.tagName.toLowerCase();
+            const nextPlain = stripHtml(nextEl.innerHTML).trim();
+            if (!nextPlain && nextTag !== 'hr' && !nextEl.querySelector('img, table')) {
+              peekIdx++;
+              continue;
+            }
+            const canMergeSubtitle =
+              Boolean(nextPlain) &&
+              nextPlain.length <= 120 &&
+              (nextTag === 'h1' || nextTag === 'h2' || nextTag === 'p') &&
+              !isBabHeadingText(nextPlain) &&
+              !isSubbabHeadingText(nextPlain) &&
+              !nextEl.querySelector('table, ul, ol, img');
+            if (canMergeSubtitle) {
+              upper = `${upper} ${nextPlain.toUpperCase()}`;
+              i = peekIdx;
+            }
+            break;
+          }
+          peekIdx++;
+        }
+      }
+
+      if (/^LEMBAR PERSETUJUAN$/i.test(upper)) {
+        currentSection = {
+          id: `persetujuan-import-${sections.length}`,
+          title: 'LEMBAR PERSETUJUAN',
+          kind: 'persetujuan',
+          region: 'front',
+          contentHtml: '',
+          manualOverride: true,
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^LEMBAR PENGESAHAN$/i.test(upper)) {
+        currentSection = {
+          id: `pengesahan-import-${sections.length}`,
+          title: 'LEMBAR PENGESAHAN',
+          kind: 'pengesahan',
+          region: 'front',
+          contentHtml: '',
+          manualOverride: true,
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^DAFTAR ISI$/i.test(upper)) {
+        currentSection = {
+          id: `daftar-isi-import-${sections.length}`,
+          title: 'DAFTAR ISI',
+          kind: 'daftar_isi',
+          region: 'front',
+          contentHtml: '',
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^DAFTAR GAMBAR$/i.test(upper)) {
+        currentSection = {
+          id: `daftar-gambar-import-${sections.length}`,
+          title: 'DAFTAR GAMBAR',
+          kind: 'daftar_gambar',
+          region: 'front',
+          contentHtml: '',
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^DAFTAR TABEL$/i.test(upper)) {
+        currentSection = {
+          id: `daftar-tabel-import-${sections.length}`,
+          title: 'DAFTAR TABEL',
+          kind: 'daftar_tabel',
+          region: 'front',
+          contentHtml: '',
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^ABSTRAK$/i.test(upper)) {
+        currentSection = {
+          id: `abstrak-import-${sections.length}`,
+          title: 'ABSTRAK',
+          kind: 'abstrak',
+          region: 'front',
+          contentHtml: '',
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^ABSTRACT$/i.test(upper)) {
+        currentSection = {
+          id: `abstract-import-${sections.length}`,
+          title: 'ABSTRACT',
+          kind: 'abstract',
+          region: 'front',
+          contentHtml: '',
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^KATA PENGANTAR$/i.test(upper)) {
+        currentSection = {
+          id: `kata-pengantar-import-${sections.length}`,
+          title: 'KATA PENGANTAR',
+          kind: 'kata_pengantar',
+          region: 'front',
+          contentHtml: '',
+          manualOverride: true,
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+      if (/^(DAFTAR PUSTAKA|REFERENCES)$/i.test(upper)) {
+        currentSection = {
+          id: `daftar-pustaka-import-${sections.length}`,
+          title: upper,
+          kind: 'daftar_pustaka',
+          region: 'body',
+          contentHtml: '',
+          manualOverride: true,
+          removable: true,
+        };
+        currentBabId = undefined;
+        sections.push(currentSection);
+        continue;
+      }
+
+      babCounter += 1;
+      currentSection = {
+        id: `bab-import-${babCounter}`,
+        title: upper,
+        kind: 'bab',
+        region: 'body',
+        contentHtml: '',
+        removable: true,
+      };
+      currentBabId = currentSection.id;
+      sections.push(currentSection);
+      continue;
+    }
+
+    if ((tag === 'h2' || (tag === 'p' && isSubbabHeadingText(plainText))) && currentBabId) {
+      if (isTocEntryLine(plainText) || plainText.length > 120) {
+        const target = ensureBodySection();
+        if (!isTocEntryLine(plainText)) target.contentHtml += `<p>${el.innerHTML}</p>`;
+        continue;
+      }
+      subCounter += 1;
+      currentSection = {
+        id: `subbab-import-${subCounter}`,
+        title: plainText,
+        kind: 'subbab',
+        region: 'body',
+        parentId: currentBabId,
+        contentHtml: '',
+        removable: true,
+      };
+      sections.push(currentSection);
+      continue;
+    }
+
+    // If current section is an exam-header-block and a 2-col body element follows, attach it as a child subbab.
+    if (currentSection && /exam-header-block/i.test(currentSection.contentHtml) && currentBabId) {
+      subCounter += 1;
+      currentSection = {
+        id: `subbab-import-${subCounter}`,
+        title: 'ISI DOKUMEN (2 KOLOM)',
+        kind: 'subbab',
+        region: 'body',
+        parentId: currentBabId,
+        contentHtml: '',
+        removable: true,
+      };
+      sections.push(currentSection);
+    }
+
+    const target = ensureBodySection();
+    if (tag === 'table') {
+      el.classList.add('academic-table');
+    }
+    target.contentHtml += el.outerHTML;
+  }
+
+  if (sections.length === 0) {
+    sections.push({
+      id: 'bab-import-1',
+      title: fallbackTitle.toUpperCase(),
+      kind: 'bab',
+      region: 'body',
+      contentHtml: '<p><br/></p>',
+      removable: true,
+    });
+  }
+
+  return deduplicateImportedFrontMatter(sections);
+}
+
+function buildDocumentFromParsedSections(
+  title: string,
+  parsedSections: DocSection[],
+  _includeAcademicFront: boolean,
+  openXmlMeta?: OpenXmlMetadata
+): AwanDocument {
+  const base = createDocumentFromTemplate('kosong');
+  // Preserve exact 1:1 imported structure without ever injecting dummy Cover, Kata Pengantar, or Daftar Isi.
+  const sections = deduplicateImportedFrontMatter(parsedSections);
+  const looksLikeAcademic =
+    sections.some((s) => s.region === 'front') ||
+    openXmlMeta?.pageSetup.pageNumberingScheme === 'academic';
+
+  const mergedPageSetup: PageSetupConfig = {
+    ...DEFAULT_PAGE_SETUP_CONFIG,
+    // Imported Word documents default to pure #000000 black headings unless the original XML explicitly sets a color.
+    docAccentColor: 'classic-black',
+    pageNumberingScheme: looksLikeAcademic ? 'academic' : 'arabic',
+    ...(openXmlMeta?.pageSetup || {}),
+    margins: {
+      top: openXmlMeta?.pageSetup.margins?.top ?? 3,
+      left: openXmlMeta?.pageSetup.margins?.left ?? 3,
+      bottom: openXmlMeta?.pageSetup.margins?.bottom ?? 3,
+      right: openXmlMeta?.pageSetup.margins?.right ?? 3,
+    },
+  };
+
+  const resolvedTitle = openXmlMeta?.docTitle || title;
+
+  return {
+    ...base,
+    id: `doc-import-${Date.now()}`,
+    templateKind: openXmlMeta?.hasMultiColumnTransition ? 'soal_ujian' : 'kosong',
+    updatedAt: new Date().toISOString(),
+    metadata: {
+      ...base.metadata,
+      projectTitle: resolvedTitle,
+      documentTitle: resolvedTitle,
+      documentType: '',
+      purposeStatement: '',
+      authorName: openXmlMeta?.author || '',
+      nim: '',
+      studyProgram: '',
+      faculty: '',
+      university: '',
+      city: '',
+      year: '',
+      approvalDate: '',
+    },
+    pageSetup: mergedPageSetup,
+    headerText: openXmlMeta?.headerText || '',
+    footerText: openXmlMeta?.footerText || '',
+    sections: sections.length > 0 ? sections : base.sections,
+  };
+}
+
+function markdownInlineToHtml(raw: string): string {
+  return escapeHtml(raw)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/`(.+?)`/g, '<code>$1</code>')
+    .replace(
+      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    );
+}
+
+function markdownToHtml(mdText: string): string {
+  const lines = mdText.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) {
+      out.push('</ul>');
+      inUl = false;
+    }
+    if (inOl) {
+      out.push('</ol>');
+      inOl = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeLists();
+      continue;
+    }
+    if (/^---+$/.test(line)) {
+      closeLists();
+      continue;
+    }
+
+    const h1 = line.match(/^#\s+(.+)$/);
+    if (h1) {
+      closeLists();
+      out.push(`<h1>${markdownInlineToHtml(h1[1])}</h1>`);
+      continue;
+    }
+    const h2 = line.match(/^##\s+(.+)$/);
+    if (h2) {
+      closeLists();
+      const titleText = h2[1].trim();
+      const tag = isBabHeadingText(titleText) ? 'h1' : 'h2';
+      out.push(`<${tag}>${markdownInlineToHtml(titleText)}</${tag}>`);
+      continue;
+    }
+    const h3 = line.match(/^###\s+(.+)$/);
+    if (h3) {
+      closeLists();
+      out.push(`<h2>${markdownInlineToHtml(h3[1])}</h2>`);
+      continue;
+    }
+    const quote = line.match(/^>\s+(.+)$/);
+    if (quote) {
+      closeLists();
+      out.push(`<blockquote><p>${markdownInlineToHtml(quote[1])}</p></blockquote>`);
+      continue;
+    }
+    const ul = line.match(/^[-*•]\s+(.+)$/);
+    if (ul) {
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+      if (!inUl) {
+        out.push('<ul>');
+        inUl = true;
+      }
+      out.push(`<li>${markdownInlineToHtml(ul[1])}</li>`);
+      continue;
+    }
+    const ol = line.match(/^\d+\.\s+(.+)$/);
+    if (ol) {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+      if (!inOl) {
+        out.push('<ol>');
+        inOl = true;
+      }
+      out.push(`<li>${markdownInlineToHtml(ol[1])}</li>`);
+      continue;
+    }
+
+    closeLists();
+    out.push(`<p>${markdownInlineToHtml(line)}</p>`);
+  }
+
+  closeLists();
+  return out.join('');
+}
+
+function plainTextToHtml(text: string): string {
+  const blocks = text
+    .replace(/\r\n/g, '\n')
+    .split(/\n{2,}/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  return blocks
+    .map((block) => {
+      if (isBabHeadingText(block)) {
+        return `<h1>${escapeHtml(block)}</h1>`;
+      }
+      if (isSubbabHeadingText(block)) {
+        return `<h2>${escapeHtml(block)}</h2>`;
+      }
+      return `<p>${escapeHtml(block).replace(/\n/g, '<br/>')}</p>`;
+    })
+    .join('');
+}
+
+export function normalizeImportedProjectJson(rawJson: string): AwanDocument {
+  const parsed = JSON.parse(rawJson) as Partial<AwanDocument>;
+  if (!parsed || !parsed.metadata || !Array.isArray(parsed.sections) || parsed.sections.length === 0) {
+    throw new Error('Berkas JSON bukan format proyek AwanDocs yang valid.');
+  }
+
+  const base = createDocumentFromTemplate('kosong');
+  return {
+    ...base,
+    ...(parsed as AwanDocument),
+    updatedAt: new Date().toISOString(),
+    metadata: {
+      ...base.metadata,
+      ...parsed.metadata,
+    },
+    pageSetup: {
+      ...DEFAULT_PAGE_SETUP_CONFIG,
+      ...(parsed.pageSetup || {}),
+      margins: {
+        ...DEFAULT_PAGE_SETUP_CONFIG.margins,
+        ...(parsed.pageSetup?.margins || {}),
+      },
+      columns: parsed.pageSetup?.columns === 2 ? 2 : 1,
+      paragraphSpacingBeforePt:
+        typeof parsed.pageSetup?.paragraphSpacingBeforePt === 'number'
+          ? parsed.pageSetup.paragraphSpacingBeforePt
+          : DEFAULT_PAGE_SETUP_CONFIG.paragraphSpacingBeforePt,
+      paragraphSpacingAfterPt:
+        typeof parsed.pageSetup?.paragraphSpacingAfterPt === 'number'
+          ? parsed.pageSetup.paragraphSpacingAfterPt
+          : DEFAULT_PAGE_SETUP_CONFIG.paragraphSpacingAfterPt,
+      paragraphIndentLeftCm:
+        typeof parsed.pageSetup?.paragraphIndentLeftCm === 'number'
+          ? parsed.pageSetup.paragraphIndentLeftCm
+          : 0,
+      paragraphIndentRightCm:
+        typeof parsed.pageSetup?.paragraphIndentRightCm === 'number'
+          ? parsed.pageSetup.paragraphIndentRightCm
+          : 0,
+      watermarkText:
+        typeof parsed.pageSetup?.watermarkText === 'string' ? parsed.pageSetup.watermarkText : '',
+    },
+    citationStyle: parsed.citationStyle === 'IEEE' ? 'IEEE' : 'APA',
+    headerText: typeof parsed.headerText === 'string' ? parsed.headerText : '',
+    footerText: typeof parsed.footerText === 'string' ? parsed.footerText : '',
+    bibliography: Array.isArray(parsed.bibliography) ? parsed.bibliography : [],
+    comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+    trackChangesEnabled: Boolean(parsed.trackChangesEnabled),
+    mailMergeRecipients:
+      Array.isArray(parsed.mailMergeRecipients) && parsed.mailMergeRecipients.length > 0
+        ? parsed.mailMergeRecipients
+        : base.mailMergeRecipients,
+  };
+}
+
+export async function importDocxArrayBuffer(
+  arrayBuffer: ArrayBuffer,
+  fileName: string
+): Promise<ImportDocumentResult> {
+  const baseTitle = formatBaseName(fileName);
+  let html = '';
+  let openXmlMeta: OpenXmlMetadata | undefined;
+
+  try {
+    const parsed = await parseDocxOpenXml(arrayBuffer);
+    if (parsed && parsed.html.trim()) {
+      html = parsed.html;
+      openXmlMeta = parsed.meta;
+    }
+  } catch {
+    // Fall back to mammoth when an archive uses non-standard OOXML layout.
+  }
+
+  if (!html) {
+    const result = await mammoth.convertToHtml({ arrayBuffer });
+    html = result.value;
+  }
+
+  const sections = splitHtmlIntoSections(html, baseTitle);
+  const document = buildDocumentFromParsedSections(baseTitle, sections, true, openXmlMeta);
+  const babCount = document.sections.filter((s) => s.kind === 'bab' || s.kind === 'daftar_pustaka').length;
+  const colInfo = document.pageSetup.columns === 2 ? ' • 2 kolom' : '';
+  const sizeInfo = `${document.pageSetup.paperSize} ${document.pageSetup.orientation}`;
+
+  return {
+    document,
+    summary: `Berkas Word "${fileName}" berhasil diimpor (${babCount} bagian, ${sizeInfo}${colInfo}).`,
+  };
+}
+
+export async function importDocumentFile(file: File): Promise<ImportDocumentResult> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  const baseTitle = formatBaseName(file.name);
+
+  if (ext === 'json') {
+    const raw = await file.text();
+    const document = normalizeImportedProjectJson(raw);
+    return {
+      document,
+      summary: `Proyek JSON "${file.name}" dimuat (${document.sections.length} bagian).`,
+    };
+  }
+
+  if (ext === 'docx') {
+    const arrayBuffer = await file.arrayBuffer();
+    return importDocxArrayBuffer(arrayBuffer, file.name);
+  }
+
+  if (ext === 'md' || ext === 'markdown') {
+    const raw = await file.text();
+    const html = markdownToHtml(raw);
+    const sections = splitHtmlIntoSections(html, baseTitle);
+    const document = buildDocumentFromParsedSections(baseTitle, sections, true);
+    return {
+      document,
+      summary: `Markdown "${file.name}" berhasil diimpor (${document.sections.length} bagian).`,
+    };
+  }
+
+  if (ext === 'txt') {
+    const raw = await file.text();
+    const html = plainTextToHtml(raw);
+    const sections = splitHtmlIntoSections(html, baseTitle);
+    const document = buildDocumentFromParsedSections(baseTitle, sections, false);
+    return {
+      document,
+      summary: `Teks "${file.name}" berhasil diimpor (${document.sections.length} bagian).`,
+    };
+  }
+
+  throw new Error('Format berkas tidak didukung. Pilih file .docx, .md, .txt, atau .json.');
+}
+
+export function exportDocumentToJsonFile(doc: AwanDocument): string {
+  const payload = JSON.stringify(doc, null, 2);
+  const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+  const safeBase = (doc.metadata.projectTitle || 'AwanDocs-Proyek')
+    .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  const fileName = `${safeBase || 'AwanDocs'}.json`;
+  saveAs(blob, fileName);
+  return fileName;
+}

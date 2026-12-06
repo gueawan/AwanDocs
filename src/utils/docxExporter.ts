@@ -1,0 +1,2532 @@
+import {
+  AlignmentType,
+  BorderStyle,
+  ColumnBreak,
+  DeletedTextRun,
+  Document,
+  ExternalHyperlink,
+  Footer,
+  Header,
+  HeadingLevel,
+  HorizontalPositionRelativeFrom,
+  ImageRun,
+  InsertedTextRun,
+  INumberingOptions,
+  ISectionOptions,
+  ISectionPropertiesOptions,
+  IStylesOptions,
+  LevelFormat,
+  LineNumberRestartFormat,
+  LineRuleType,
+  NumberFormat,
+  Packer,
+  PageBorderDisplay,
+  PageBorderOffsetFrom,
+  PageBreak,
+  PageNumber,
+  PageOrientation as DocxPageOrientation,
+  Paragraph,
+  ParagraphChild,
+  SectionType,
+  ShadingType,
+  Table,
+  TableCell,
+  TableLayoutType,
+  TableRow,
+  TabStopPosition,
+  TabStopType,
+  TextRun,
+  TextWrappingType,
+  VerticalAlignTable,
+  VerticalPositionRelativeFrom,
+  WidthType,
+} from 'docx';
+import { saveAs } from 'file-saver';
+import { AwanDocument, DocSection, PageBorderStyle } from '../types/document';
+import {
+  computePageNumbers,
+  DOC_ACCENT_HEX,
+  documentToMarkdown,
+  extractCaptions,
+  formatBibliographyEntryText,
+  generateTocEntries,
+  getPaperDimensionsMm,
+  PAGE_COLOR_HEX,
+  sortBibliography,
+} from './documentLogic';
+
+const TWIPS_PER_MM = 56.6929133858;
+const TWIPS_PER_CM = 566.929133858;
+const TWIPS_PER_PT = 20;
+
+export interface RasterizedSvgEntry {
+  data: Uint8Array;
+  width: number;
+  height: number;
+}
+
+interface DocxRenderContext {
+  fontName: string;
+  defaultHalfPt: number;
+  lineTwips: number;
+  paraBeforeTwips: number;
+  paraAfterTwips: number;
+  paraIndentLeftTwips: number;
+  paraIndentRightTwips: number;
+  contentWidthTwips: number;
+  revisionAuthor: string;
+  revisionDate: string;
+  nextListInstance: () => number;
+  nextRevisionId: () => number;
+  svgPngMap: Map<string, RasterizedSvgEntry>;
+}
+
+function mmToTwips(mm: number): number {
+  return Math.round(mm * TWIPS_PER_MM);
+}
+
+function cmToTwips(cm: number): number {
+  return Math.round(cm * TWIPS_PER_CM);
+}
+
+function ptToTwips(pt: number): number {
+  return Math.round(pt * TWIPS_PER_PT);
+}
+
+function parseCssLengthToTwips(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().toLowerCase();
+  const m = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*(cm|mm|pt|in|px)?$/);
+  if (!m) return undefined;
+  const val = parseFloat(m[1]);
+  const unit = m[2] || 'px';
+  if (Number.isNaN(val)) return undefined;
+  switch (unit) {
+    case 'cm':
+      return cmToTwips(val);
+    case 'mm':
+      return mmToTwips(val);
+    case 'pt':
+      return ptToTwips(val);
+    case 'in':
+      return Math.round(val * 1440);
+    case 'px':
+      return Math.round(val * 15);
+    default:
+      return undefined;
+  }
+}
+
+function parseCssColorToHex(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const s = raw.trim();
+  const hex3 = s.match(/^#([0-9a-f]{3})$/i);
+  if (hex3) {
+    return hex3[1]
+      .split('')
+      .map((c) => c + c)
+      .join('')
+      .toUpperCase();
+  }
+  const hex6 = s.match(/^#([0-9a-f]{6})$/i);
+  if (hex6) return hex6[1].toUpperCase();
+  const rgb = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) {
+    const toHex = (n: string) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, '0');
+    return `${toHex(rgb[1])}${toHex(rgb[2])}${toHex(rgb[3])}`.toUpperCase();
+  }
+  return undefined;
+}
+
+function parseCssFontSizeToHalfPt(raw: string | undefined): number | undefined {
+  if (!raw) return undefined;
+  const m = raw.trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(pt|px)$/);
+  if (!m) return undefined;
+  const val = parseFloat(m[1]);
+  if (Number.isNaN(val) || val <= 0) return undefined;
+  const pt = m[2] === 'px' ? val * 0.75 : val;
+  return Math.round(pt * 2);
+}
+
+function parseCssFontFamily(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const primary = raw.split(',')[0]?.replace(/['"]/g, '').trim();
+  if (!primary || /^(serif|sans-serif|monospace|inherit|initial|unset)$/i.test(primary)) {
+    return undefined;
+  }
+  return primary;
+}
+
+function parseCssLineHeightToTwips(raw: string | undefined, fallbackTwips: number): number {
+  if (!raw) return fallbackTwips;
+  const trimmed = raw.trim().toLowerCase();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+    const mult = parseFloat(trimmed);
+    if (!Number.isNaN(mult) && mult >= 0.8 && mult <= 4) {
+      return Math.round(mult * 240);
+    }
+  }
+  return fallbackTwips;
+}
+
+function parseDataUrlImage(
+  src: string
+): { type: 'png' | 'jpg' | 'gif' | 'bmp'; data: Uint8Array } | null {
+  const match = src.match(/^data:image\/(png|jpeg|jpg|gif|bmp);base64,([A-Za-z0-9+/=\s]+)$/i);
+  if (!match) return null;
+  const rawExt = match[1].toLowerCase();
+  const type = rawExt === 'jpeg' ? 'jpg' : (rawExt as 'png' | 'jpg' | 'gif' | 'bmp');
+  const cleanB64 = match[2].replace(/\s+/g, '');
+
+  try {
+    if (typeof atob === 'function') {
+      const binary = atob(cleanB64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return { type, data: bytes };
+    }
+    if (typeof Buffer !== 'undefined') {
+      return { type, data: new Uint8Array(Buffer.from(cleanB64, 'base64')) };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function buildPageBorders(borderStyle: PageBorderStyle, accentHex: string) {
+  if (!borderStyle || borderStyle === 'none') return undefined;
+  const styleMap = {
+    single: BorderStyle.SINGLE,
+    double: BorderStyle.DOUBLE,
+    dashed: BorderStyle.DASHED,
+  } as const;
+  const bdr = {
+    style: styleMap[borderStyle],
+    size: borderStyle === 'double' ? 12 : 8,
+    space: 24,
+    color: accentHex,
+  };
+  return {
+    pageBorders: {
+      display: PageBorderDisplay.ALL_PAGES,
+      offsetFrom: PageBorderOffsetFrom.PAGE,
+    },
+    pageBorderTop: bdr,
+    pageBorderBottom: bdr,
+    pageBorderLeft: bdr,
+    pageBorderRight: bdr,
+  };
+}
+
+function buildPagePropsFromSetup(doc: AwanDocument) {
+  const orientation = doc.pageSetup.orientation || 'portrait';
+  const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
+  const { margins } = doc.pageSetup;
+  const accentHex = (DOC_ACCENT_HEX[doc.pageSetup.docAccentColor]?.primary || '#1F2937').replace('#', '');
+  const widthTwips =
+    doc.pageSetup.paperSize === 'Letter'
+      ? orientation === 'landscape'
+        ? 15840
+        : 12240
+      : mmToTwips(dim.widthMm);
+  const heightTwips =
+    doc.pageSetup.paperSize === 'Letter'
+      ? orientation === 'landscape'
+        ? 12240
+        : 15840
+      : mmToTwips(dim.heightMm);
+
+  return {
+    size: {
+      width: widthTwips,
+      height: heightTwips,
+      orientation:
+        orientation === 'landscape'
+          ? DocxPageOrientation.LANDSCAPE
+          : DocxPageOrientation.PORTRAIT,
+    },
+    margin: {
+      top: cmToTwips(margins.top),
+      left: cmToTwips(margins.left),
+      bottom: cmToTwips(margins.bottom),
+      right: cmToTwips(margins.right),
+      header: 720,
+      footer: 720,
+      gutter: 0,
+    },
+    borders: buildPageBorders(doc.pageSetup.pageBorder, accentHex),
+  };
+}
+
+function buildDocumentStyles(ctx: DocxRenderContext): IStylesOptions {
+  return {
+    default: {
+      document: {
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt,
+          color: '000000',
+        },
+        paragraph: {
+          spacing: {
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+            before: ctx.paraBeforeTwips,
+            after: ctx.paraAfterTwips,
+          },
+        },
+      },
+      heading1: {
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt + 4,
+          bold: true,
+          color: '000000',
+        },
+        paragraph: {
+          alignment: AlignmentType.CENTER,
+          spacing: {
+            before: 240,
+            after: 160,
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+          },
+          keepNext: true,
+          keepLines: true,
+        },
+      },
+      heading2: {
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt,
+          bold: true,
+          color: '000000',
+        },
+        paragraph: {
+          alignment: AlignmentType.LEFT,
+          spacing: {
+            before: 200,
+            after: 100,
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+          },
+          keepNext: true,
+          keepLines: true,
+        },
+      },
+      heading3: {
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt,
+          bold: true,
+          italics: true,
+          color: '000000',
+        },
+        paragraph: {
+          alignment: AlignmentType.LEFT,
+          spacing: {
+            before: 160,
+            after: 80,
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+          },
+          keepNext: true,
+          keepLines: true,
+        },
+      },
+      listParagraph: {
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt,
+          color: '000000',
+        },
+        paragraph: {
+          spacing: {
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+            after: 80,
+          },
+          indent: {
+            left: 720,
+            hanging: 360,
+          },
+        },
+      },
+    },
+    paragraphStyles: [
+      {
+        id: 'Normal',
+        name: 'Normal',
+        quickFormat: true,
+        run: {
+          font: ctx.fontName,
+          size: ctx.defaultHalfPt,
+          color: '000000',
+        },
+        paragraph: {
+          spacing: {
+            line: ctx.lineTwips,
+            lineRule: LineRuleType.AUTO,
+            before: ctx.paraBeforeTwips,
+            after: ctx.paraAfterTwips,
+          },
+        },
+      },
+      {
+        id: 'Caption',
+        name: 'Caption',
+        basedOn: 'Normal',
+        next: 'Normal',
+        quickFormat: true,
+        run: {
+          font: ctx.fontName,
+          size: Math.max(20, ctx.defaultHalfPt - 2),
+          bold: true,
+          color: '000000',
+        },
+        paragraph: {
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 140, after: 80, line: 276, lineRule: LineRuleType.AUTO },
+          keepNext: true,
+        },
+      },
+    ],
+  };
+}
+
+function buildNumberingConfig(fontName: string): INumberingOptions {
+  const makeLevels = (
+    formats: Array<{ format: (typeof LevelFormat)[keyof typeof LevelFormat]; text: string; font?: string }>
+  ) =>
+    formats.map((f, idx) => ({
+      level: idx,
+      format: f.format,
+      text: f.text,
+      alignment: AlignmentType.LEFT,
+      style: {
+        run: {
+          font: f.font || fontName,
+        },
+        paragraph: {
+          indent: {
+            left: 720 * (idx + 1),
+            hanging: 360,
+          },
+        },
+      },
+    }));
+
+  return {
+    config: [
+      {
+        reference: 'awandocs-bullet',
+        levels: makeLevels([
+          { format: LevelFormat.BULLET, text: '•', font: 'Arial' },
+          { format: LevelFormat.BULLET, text: '◦', font: 'Arial' },
+          { format: LevelFormat.BULLET, text: '▪', font: 'Arial' },
+        ]),
+      },
+      {
+        reference: 'awandocs-decimal',
+        levels: makeLevels([
+          { format: LevelFormat.DECIMAL, text: '%1.' },
+          { format: LevelFormat.LOWER_LETTER, text: '%2.' },
+          { format: LevelFormat.LOWER_ROMAN, text: '%3.' },
+        ]),
+      },
+      {
+        reference: 'awandocs-multilevel',
+        levels: makeLevels([
+          { format: LevelFormat.DECIMAL, text: '%1.' },
+          { format: LevelFormat.DECIMAL, text: '%1.%2.' },
+          { format: LevelFormat.DECIMAL, text: '%1.%2.%3.' },
+        ]),
+      },
+      {
+        reference: 'awandocs-alpha-lower',
+        levels: makeLevels([
+          { format: LevelFormat.LOWER_LETTER, text: '%1.' },
+          { format: LevelFormat.LOWER_ROMAN, text: '%2.' },
+          { format: LevelFormat.DECIMAL, text: '%3.' },
+        ]),
+      },
+      {
+        reference: 'awandocs-alpha-upper',
+        levels: makeLevels([
+          { format: LevelFormat.UPPER_LETTER, text: '%1.' },
+          { format: LevelFormat.DECIMAL, text: '%2.' },
+          { format: LevelFormat.LOWER_LETTER, text: '%3.' },
+        ]),
+      },
+      {
+        reference: 'awandocs-roman-lower',
+        levels: makeLevels([
+          { format: LevelFormat.LOWER_ROMAN, text: '%1.' },
+          { format: LevelFormat.LOWER_LETTER, text: '%2.' },
+          { format: LevelFormat.DECIMAL, text: '%3.' },
+        ]),
+      },
+      {
+        reference: 'awandocs-roman-upper',
+        levels: makeLevels([
+          { format: LevelFormat.UPPER_ROMAN, text: '%1.' },
+          { format: LevelFormat.UPPER_LETTER, text: '%2.' },
+          { format: LevelFormat.DECIMAL, text: '%3.' },
+        ]),
+      },
+    ],
+  };
+}
+
+interface RunStyleOptions {
+  font?: string;
+  bold?: boolean;
+  italics?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  superScript?: boolean;
+  subScript?: boolean;
+  size?: number;
+  color?: string;
+}
+
+function makeRun(
+  text: string,
+  fontName: string,
+  defaultHalfPt: number,
+  opts?: RunStyleOptions
+): TextRun {
+  return new TextRun({
+    text,
+    font: opts?.font || fontName,
+    size: opts?.size ?? defaultHalfPt,
+    bold: opts?.bold,
+    italics: opts?.italics,
+    underline: opts?.underline ? {} : undefined,
+    strike: opts?.strike,
+    superScript: opts?.superScript,
+    subScript: opts?.subScript,
+    color: opts?.color ?? '000000',
+  });
+}
+
+function parseSvgDimensions(svgText: string): { width: number; height: number } {
+  const vb = svgText.match(/viewBox=["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+  const wAttr = svgText.match(/\bwidth=["'](\d+(?:\.\d+)?)/i);
+  const hAttr = svgText.match(/\bheight=["'](\d+(?:\.\d+)?)/i);
+  const width = Math.max(24, Math.round(Number(wAttr?.[1] || vb?.[1] || 480)));
+  const height = Math.max(18, Math.round(Number(hAttr?.[1] || vb?.[2] || 220)));
+  return { width, height };
+}
+
+async function rasterizeSvgDataUrlToPng(svgDataUrl: string): Promise<RasterizedSvgEntry | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || typeof Image === 'undefined') {
+    return null;
+  }
+  let svgText = '';
+  try {
+    if (svgDataUrl.startsWith('data:image/svg+xml;utf8,')) {
+      svgText = decodeURIComponent(svgDataUrl.slice('data:image/svg+xml;utf8,'.length));
+    } else if (svgDataUrl.startsWith('data:image/svg+xml;base64,')) {
+      svgText = atob(svgDataUrl.slice('data:image/svg+xml;base64,'.length));
+    } else {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  const { width, height } = parseSvgDimensions(svgText);
+  // Render at 2x scale so SmartArt, Charts, Shapes, and Icons stay crisp at 300 DPI in MS Word.
+  const scale = 2;
+  const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('SVG load failed'));
+      el.src = objectUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return null;
+    ctx2d.scale(scale, scale);
+    ctx2d.drawImage(img, 0, 0, width, height);
+    const pngUrl = canvas.toDataURL('image/png');
+    const decoded = parseDataUrlImage(pngUrl);
+    if (!decoded) return null;
+    return { data: decoded.data, width, height };
+  } catch {
+    return null;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function cropImageDataUrlToPng(
+  srcDataUrl: string,
+  cropStr: string
+): Promise<RasterizedSvgEntry | null> {
+  if (typeof window === 'undefined' || typeof document === 'undefined' || typeof Image === 'undefined') {
+    return null;
+  }
+  const parts = cropStr.split(',').map((n) => Math.max(0, Math.min(80, Number(n) || 0)));
+  const [topPct, rightPct, bottomPct, leftPct] = [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts[3] || 0];
+  if (!topPct && !rightPct && !bottomPct && !leftPct) return null;
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Crop image load failed'));
+      el.src = srcDataUrl;
+    });
+    const natW = img.naturalWidth || img.width || 320;
+    const natH = img.naturalHeight || img.height || 200;
+    const sx = Math.round((leftPct / 100) * natW);
+    const sy = Math.round((topPct / 100) * natH);
+    const sw = Math.max(16, Math.round(((100 - leftPct - rightPct) / 100) * natW));
+    const sh = Math.max(16, Math.round(((100 - topPct - bottomPct) / 100) * natH));
+    const canvas = document.createElement('canvas');
+    canvas.width = sw;
+    canvas.height = sh;
+    const ctx2d = canvas.getContext('2d');
+    if (!ctx2d) return null;
+    ctx2d.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+    const pngUrl = canvas.toDataURL('image/png');
+    const decoded = parseDataUrlImage(pngUrl);
+    if (!decoded) return null;
+    return { data: decoded.data, width: sw, height: sh };
+  } catch {
+    return null;
+  }
+}
+
+async function collectRasterizedSvgs(doc: AwanDocument): Promise<Map<string, RasterizedSvgEntry>> {
+  const map = new Map<string, RasterizedSvgEntry>();
+  if (typeof DOMParser === 'undefined' || typeof document === 'undefined') return map;
+
+  const uniqueSources = new Set<string>();
+  const cropJobs: Array<{ key: string; src: string; crop: string }> = [];
+  const parser = new DOMParser();
+
+  for (const sec of doc.sections) {
+    if (!sec.contentHtml) continue;
+    const parsed = parser.parseFromString(`<div>${sec.contentHtml}</div>`, 'text/html');
+    parsed.querySelectorAll('img').forEach((img) => {
+      const src = img.getAttribute('src') || '';
+      if (src.startsWith('data:image/svg+xml')) uniqueSources.add(src);
+      const host = img.closest('figure') || img;
+      const crop = host.getAttribute('data-crop') || img.getAttribute('data-crop') || '';
+      if (crop && crop !== '0,0,0,0' && src.startsWith('data:image/')) {
+        cropJobs.push({ key: `${src}#crop=${crop}`, src, crop });
+      }
+    });
+    parsed.querySelectorAll('svg').forEach((svgEl) => {
+      const serialized = svgEl.outerHTML;
+      uniqueSources.add(`data:image/svg+xml;utf8,${encodeURIComponent(serialized)}`);
+    });
+  }
+
+  await Promise.all([
+    ...Array.from(uniqueSources).map(async (src) => {
+      const entry = await rasterizeSvgDataUrlToPng(src);
+      if (entry) map.set(src, entry);
+    }),
+    ...cropJobs.map(async (job) => {
+      const entry = await cropImageDataUrlToPng(job.src, job.crop);
+      if (entry) map.set(job.key, entry);
+    }),
+  ]);
+
+  return map;
+}
+
+function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): ImageRun | null {
+  const src = img.getAttribute('src') || '';
+  const host = (img.closest('figure') as HTMLElement | null) || img;
+  const cropAttr = host.getAttribute('data-crop') || img.getAttribute('data-crop') || '';
+  const croppedEntry = cropAttr && cropAttr !== '0,0,0,0' ? ctx.svgPngMap.get(`${src}#crop=${cropAttr}`) : undefined;
+  const rasterizedSvg = croppedEntry || ctx.svgPngMap.get(src);
+  const decoded = rasterizedSvg ? { type: 'png' as const, data: rasterizedSvg.data } : parseDataUrlImage(src);
+  if (!decoded) return null;
+
+  const widthCmAttr = Number(host.getAttribute('data-width-cm') || img.getAttribute('data-width-cm') || 0);
+  const heightCmAttr = Number(host.getAttribute('data-height-cm') || img.getAttribute('data-height-cm') || 0);
+  const rotationDeg = Number(host.getAttribute('data-rotation') || img.getAttribute('data-rotation') || 0);
+  const wrapMode = host.getAttribute('data-wrap') || img.getAttribute('data-wrap') || 'inline';
+  const xPx = Number(host.getAttribute('data-x') || img.getAttribute('data-x') || 0);
+  const yPx = Number(host.getAttribute('data-y') || img.getAttribute('data-y') || 0);
+  const altText = host.getAttribute('data-alt') || img.getAttribute('alt') || 'Gambar AwanDocs';
+
+  // 1 px = 15 twips at 96 DPI; 1 cm ≈ 37.795 px.
+  const maxPx = Math.max(120, Math.round(ctx.contentWidthTwips / 15));
+  const pxStyleW = (img.style?.width || '').match(/^(\d+(?:\.\d+)?)px$/);
+  const pctStyleW = (img.style?.width || '').match(/(\d+(?:\.\d+)?)%/);
+  const attrW = Number(img.getAttribute('width')) || 0;
+  const attrH = Number(img.getAttribute('height')) || 0;
+
+  let targetWidth: number;
+  if (widthCmAttr > 0) {
+    targetWidth = Math.min(maxPx, Math.max(24, Math.round(widthCmAttr * 37.795)));
+  } else if (pxStyleW) {
+    targetWidth = Math.min(maxPx, Math.max(16, Math.round(parseFloat(pxStyleW[1]))));
+  } else if (pctStyleW) {
+    const widthPct = Math.max(15, Math.min(100, parseFloat(pctStyleW[1])));
+    targetWidth = Math.round((maxPx * widthPct) / 100);
+  } else if (attrW > 0 && attrW <= maxPx) {
+    targetWidth = attrW;
+  } else if (rasterizedSvg) {
+    targetWidth = Math.min(maxPx, rasterizedSvg.width);
+  } else {
+    targetWidth = Math.round(maxPx * 0.75);
+  }
+
+  let targetHeight: number;
+  if (heightCmAttr > 0) {
+    targetHeight = Math.max(18, Math.round(heightCmAttr * 37.795));
+  } else if (attrW > 0 && attrH > 0) {
+    targetHeight = Math.round((targetWidth * attrH) / attrW);
+  } else if (rasterizedSvg && rasterizedSvg.width > 0) {
+    targetHeight = Math.round((targetWidth * rasterizedSvg.height) / rasterizedSvg.width);
+  } else {
+    targetHeight = Math.round(targetWidth * 0.62);
+  }
+
+  const isFloating =
+    wrapMode === 'in-front' ||
+    wrapMode === 'behind' ||
+    wrapMode === 'square' ||
+    wrapMode === 'tight' ||
+    wrapMode === 'top-bottom';
+  const emuPerPx = 9525;
+  const floating = isFloating
+    ? {
+        horizontalPosition: {
+          relative: HorizontalPositionRelativeFrom.MARGIN,
+          offset: Math.max(0, Math.round(xPx * emuPerPx)),
+        },
+        verticalPosition: {
+          relative: VerticalPositionRelativeFrom.PARAGRAPH,
+          offset: Math.max(0, Math.round(yPx * emuPerPx)),
+        },
+        behindDocument: wrapMode === 'behind',
+        wrap: {
+          type:
+            wrapMode === 'square'
+              ? TextWrappingType.SQUARE
+              : wrapMode === 'tight'
+                ? TextWrappingType.TIGHT
+                : wrapMode === 'top-bottom'
+                  ? TextWrappingType.TOP_AND_BOTTOM
+                  : TextWrappingType.NONE,
+        },
+      }
+    : undefined;
+
+  return new ImageRun({
+    type: decoded.type,
+    data: decoded.data,
+    altText: { title: altText, description: altText, name: altText },
+    transformation: {
+      width: Math.max(16, targetWidth),
+      height: Math.max(16, targetHeight),
+      rotation: rotationDeg ? rotationDeg : undefined,
+    },
+    floating,
+  });
+}
+
+function parseInlineRuns(
+  node: Node,
+  ctx: DocxRenderContext,
+  inherited: RunStyleOptions = {}
+): ParagraphChild[] {
+  if (node.nodeType === Node.TEXT_NODE) {
+    const val = node.textContent || '';
+    if (!val) return [];
+    // Normalize em-space placeholders imported from Word tabs back to real Word tabs.
+    if (val.includes('\u2003')) {
+      const parts = val.split('\u2003');
+      const out: ParagraphChild[] = [];
+      parts.forEach((part, idx) => {
+        if (idx > 0) out.push(makeRun('\t', ctx.fontName, ctx.defaultHalfPt, inherited));
+        if (part) out.push(makeRun(part, ctx.fontName, ctx.defaultHalfPt, inherited));
+      });
+      return out;
+    }
+    return [makeRun(val, ctx.fontName, ctx.defaultHalfPt, inherited)];
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return [];
+  const el = node as HTMLElement;
+  const tag = el.tagName.toLowerCase();
+
+  if (tag === 'br') {
+    return [new TextRun({ break: 1, font: inherited.font || ctx.fontName, size: inherited.size ?? ctx.defaultHalfPt, color: inherited.color ?? '000000' })];
+  }
+
+  if (tag === 'img') {
+    const imgRun = makeImageRunFromEl(el as HTMLImageElement, ctx);
+    return imgRun ? [imgRun] : [];
+  }
+
+  // Export Track Changes revisions natively using OOXML InsertedTextRun / DeletedTextRun.
+  if (tag === 'ins') {
+    const text = el.textContent || '';
+    if (!text) return [];
+    return [
+      new InsertedTextRun({
+        id: ctx.nextRevisionId(),
+        author: ctx.revisionAuthor,
+        date: ctx.revisionDate,
+        text,
+        font: inherited.font || ctx.fontName,
+        size: inherited.size ?? ctx.defaultHalfPt,
+        bold: inherited.bold,
+        italics: inherited.italics,
+        color: inherited.color ?? '000000',
+      }),
+    ];
+  }
+
+  if (tag === 'del') {
+    const text = el.textContent || '';
+    if (!text) return [];
+    return [
+      new DeletedTextRun({
+        id: ctx.nextRevisionId(),
+        author: ctx.revisionAuthor,
+        date: ctx.revisionDate,
+        text,
+        font: inherited.font || ctx.fontName,
+        size: inherited.size ?? ctx.defaultHalfPt,
+        bold: inherited.bold,
+        italics: inherited.italics,
+        color: inherited.color ?? '000000',
+      }),
+    ];
+  }
+
+  const inlineColor = parseCssColorToHex(el.style?.color);
+  const inlineSize = parseCssFontSizeToHalfPt(el.style?.fontSize);
+  const inlineFont = parseCssFontFamily(el.style?.fontFamily);
+  const nextStyle: RunStyleOptions = {
+    ...inherited,
+    font: inlineFont || inherited.font,
+    bold: inherited.bold || tag === 'b' || tag === 'strong' || el.style?.fontWeight === '700' || el.style?.fontWeight === 'bold',
+    italics: inherited.italics || tag === 'i' || tag === 'em' || el.style?.fontStyle === 'italic',
+    underline: inherited.underline || tag === 'u',
+    strike: inherited.strike || tag === 's' || tag === 'strike',
+    superScript: inherited.superScript || tag === 'sup',
+    subScript: inherited.subScript || tag === 'sub',
+    color: inlineColor || inherited.color,
+    size: inlineSize || inherited.size,
+  };
+
+  if (tag === 'a') {
+    const href = el.getAttribute('href') || '';
+    const linkChildren: ParagraphChild[] = [];
+    el.childNodes.forEach((child) => {
+      linkChildren.push(
+        ...parseInlineRuns(child, ctx, {
+          ...nextStyle,
+          underline: true,
+          color: inlineColor || '0B57D0',
+        })
+      );
+    });
+    if (/^https?:\/\//i.test(href) && linkChildren.length > 0) {
+      return [new ExternalHyperlink({ link: href, children: linkChildren })];
+    }
+    return linkChildren;
+  }
+
+  const runs: ParagraphChild[] = [];
+  el.childNodes.forEach((child) => {
+    runs.push(...parseInlineRuns(child, ctx, nextStyle));
+  });
+  return runs;
+}
+
+function getAlignmentFromElement(
+  el: HTMLElement,
+  fallback: (typeof AlignmentType)[keyof typeof AlignmentType] = AlignmentType.JUSTIFIED
+): (typeof AlignmentType)[keyof typeof AlignmentType] {
+  const align = (el.style?.textAlign || el.getAttribute('align') || '').toLowerCase();
+  if (align === 'center') return AlignmentType.CENTER;
+  if (align === 'right') return AlignmentType.RIGHT;
+  if (align === 'left') return AlignmentType.LEFT;
+  if (align === 'justify') return AlignmentType.JUSTIFIED;
+  return fallback;
+}
+
+function extractParagraphIndent(
+  el: HTMLElement,
+  ctx: DocxRenderContext,
+  isTableCaption: boolean
+): { left?: number; right?: number; firstLine?: number; hanging?: number } | undefined {
+  if (isTableCaption) return undefined;
+
+  const styleLeft = parseCssLengthToTwips(el.style?.marginLeft || el.style?.paddingLeft);
+  const styleRight = parseCssLengthToTwips(el.style?.marginRight);
+  const styleTextIndent = parseCssLengthToTwips(el.style?.textIndent);
+
+  const left = styleLeft !== undefined ? styleLeft : ctx.paraIndentLeftTwips > 0 ? ctx.paraIndentLeftTwips : undefined;
+  const right =
+    styleRight !== undefined ? styleRight : ctx.paraIndentRightTwips > 0 ? ctx.paraIndentRightTwips : undefined;
+
+  let firstLine: number | undefined;
+  let hanging: number | undefined;
+
+  if (styleTextIndent !== undefined) {
+    if (styleTextIndent < 0) {
+      hanging = Math.abs(styleTextIndent);
+    } else if (styleTextIndent > 0) {
+      firstLine = styleTextIndent;
+    }
+  } else if (!el.classList.contains('no-indent') && !el.classList.contains('no-spacing') && !el.classList.contains('drop-cap')) {
+    firstLine = mmToTwips(12.7);
+  }
+
+  const effectiveLeft = hanging && (!left || left < hanging) ? hanging : left;
+  if (!effectiveLeft && !right && !firstLine && !hanging) return undefined;
+
+  return {
+    left: effectiveLeft,
+    right,
+    firstLine,
+    hanging,
+  };
+}
+
+function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null {
+  const isBorderless = el.classList.contains('borderless');
+  const isHorizontalOnly = el.classList.contains('horizontal-only');
+
+  const noneBdr = { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  const thinBdr = { style: BorderStyle.SINGLE, size: 4, color: '000000' };
+  const thickBdr = { style: BorderStyle.SINGLE, size: 12, color: '000000' };
+  const midBdr = { style: BorderStyle.SINGLE, size: 6, color: '000000' };
+
+  const tableBorders = isBorderless
+    ? {
+        top: noneBdr,
+        bottom: noneBdr,
+        left: noneBdr,
+        right: noneBdr,
+        insideHorizontal: noneBdr,
+        insideVertical: noneBdr,
+      }
+    : isHorizontalOnly
+      ? {
+          top: thickBdr,
+          bottom: thickBdr,
+          left: noneBdr,
+          right: noneBdr,
+          insideHorizontal: thinBdr,
+          insideVertical: noneBdr,
+        }
+      : {
+          top: thinBdr,
+          bottom: thinBdr,
+          left: thinBdr,
+          right: thinBdr,
+          insideHorizontal: thinBdr,
+          insideVertical: thinBdr,
+        };
+
+  const trEls = Array.from(el.querySelectorAll('tr'));
+  if (trEls.length === 0) return null;
+
+  // Measure column count and optional percentage widths from the first full row to populate w:tblGrid.
+  let maxCols = 0;
+  const pctHints: Array<number | null> = [];
+  for (const tr of trEls) {
+    const cells = Array.from(tr.children).filter(
+      (c) => c.tagName.toLowerCase() === 'td' || c.tagName.toLowerCase() === 'th'
+    ) as HTMLElement[];
+    const totalSpan = cells.reduce((sum, c) => sum + Math.max(1, Number(c.getAttribute('colspan') || 1)), 0);
+    if (totalSpan > maxCols) maxCols = totalSpan;
+    if (pctHints.length === 0 && cells.length === totalSpan && cells.length > 0) {
+      cells.forEach((c) => {
+        const wMatch = (c.style?.width || '').match(/(\d+(?:\.\d+)?)%/);
+        pctHints.push(wMatch ? parseFloat(wMatch[1]) : null);
+      });
+    }
+  }
+  if (maxCols === 0) return null;
+
+  const usableTableWidth = Math.max(2400, ctx.contentWidthTwips);
+  const columnWidths: number[] = [];
+  if (pctHints.length === maxCols && pctHints.some((p) => p !== null)) {
+    const definedSum = pctHints.reduce<number>((s, p) => s + (p ?? 0), 0);
+    const missingCount = pctHints.filter((p) => p === null).length;
+    const fallbackPct = missingCount > 0 ? Math.max(5, (100 - definedSum) / missingCount) : 0;
+    const normalized = pctHints.map((p) => p ?? fallbackPct);
+    const normSum = normalized.reduce((a, b) => a + b, 0) || 100;
+    normalized.forEach((pct) => {
+      columnWidths.push(Math.max(400, Math.round((usableTableWidth * pct) / normSum)));
+    });
+  } else {
+    const equalW = Math.round(usableTableWidth / maxCols);
+    for (let i = 0; i < maxCols; i++) columnWidths.push(equalW);
+  }
+
+  const rows: TableRow[] = [];
+  trEls.forEach((tr, rowIdx) => {
+    const isInThead = tr.parentElement?.tagName.toLowerCase() === 'thead';
+    const rawCells = Array.from(tr.children).filter(
+      (c) => c.tagName.toLowerCase() === 'td' || c.tagName.toLowerCase() === 'th'
+    ) as HTMLElement[];
+    if (rawCells.length === 0) return;
+
+    const allTh = rawCells.every((c) => c.tagName.toLowerCase() === 'th');
+    const isHeaderRow = isInThead || (rowIdx === 0 && allTh);
+    const cells: TableCell[] = [];
+    let colCursor = 0;
+
+    rawCells.forEach((cell) => {
+      const isHeader = cell.tagName.toLowerCase() === 'th';
+      const colSpan = Math.max(1, Number(cell.getAttribute('colspan') || 1));
+      const rowSpan = Math.max(1, Number(cell.getAttribute('rowspan') || 1));
+      const spanWidthTwips = columnWidths
+        .slice(colCursor, colCursor + colSpan)
+        .reduce((a, b) => a + b, 0);
+      colCursor += colSpan;
+
+      const bgHex = parseCssColorToHex(cell.style?.backgroundColor);
+      const shadingFill = bgHex || (isHeader && !isBorderless ? 'EDF2FA' : undefined);
+
+      const cellParagraphs: Paragraph[] = [];
+      const blockChildren = Array.from(cell.children).filter((c) =>
+        ['p', 'div', 'ul', 'ol'].includes(c.tagName.toLowerCase())
+      ) as HTMLElement[];
+
+      if (blockChildren.length > 0) {
+        blockChildren.forEach((bc) => {
+          const runs = parseInlineRuns(bc, ctx, {
+            bold: isHeader,
+            size: Math.max(18, ctx.defaultHalfPt - 2),
+          });
+          cellParagraphs.push(
+            new Paragraph({
+              alignment: getAlignmentFromElement(bc, isHeader ? AlignmentType.CENTER : AlignmentType.LEFT),
+              spacing: { line: 276, lineRule: LineRuleType.AUTO, before: 20, after: 20 },
+              children: runs,
+            })
+          );
+        });
+      } else {
+        const runs = parseInlineRuns(cell, ctx, {
+          bold: isHeader,
+          size: Math.max(18, ctx.defaultHalfPt - 2),
+        });
+        cellParagraphs.push(
+          new Paragraph({
+            alignment: getAlignmentFromElement(cell, isHeader ? AlignmentType.CENTER : AlignmentType.LEFT),
+            spacing: { line: 276, lineRule: LineRuleType.AUTO, before: 20, after: 20 },
+            children: runs,
+          })
+        );
+      }
+
+      const cellBorders = isHorizontalOnly && isHeaderRow ? { bottom: midBdr } : undefined;
+
+      cells.push(
+        new TableCell({
+          columnSpan: colSpan > 1 ? colSpan : undefined,
+          rowSpan: rowSpan > 1 ? rowSpan : undefined,
+          width: spanWidthTwips > 0 ? { size: spanWidthTwips, type: WidthType.DXA } : undefined,
+          verticalAlign: VerticalAlignTable.CENTER,
+          shading: shadingFill ? { type: ShadingType.CLEAR, fill: shadingFill, color: 'auto' } : undefined,
+          borders: cellBorders,
+          children: cellParagraphs,
+        })
+      );
+    });
+
+    rows.push(
+      new TableRow({
+        tableHeader: isHeaderRow || undefined,
+        cantSplit: true,
+        children: cells,
+      })
+    );
+  });
+
+  if (rows.length === 0) return null;
+
+  return new Table({
+    width: { size: usableTableWidth, type: WidthType.DXA },
+    columnWidths,
+    layout: TableLayoutType.FIXED,
+    borders: tableBorders,
+    margins: isBorderless
+      ? { top: 40, bottom: 40, left: 60, right: 60, marginUnitType: WidthType.DXA }
+      : { top: 80, bottom: 80, left: 120, right: 120, marginUnitType: WidthType.DXA },
+    rows,
+  });
+}
+
+function getListReference(el: HTMLElement): string {
+  const tag = el.tagName.toLowerCase();
+  if (tag === 'ul') return 'awandocs-bullet';
+  if (el.classList.contains('multilevel-list')) return 'awandocs-multilevel';
+  const typeAttr = (el.getAttribute('type') || '').trim();
+  if (typeAttr === 'a') return 'awandocs-alpha-lower';
+  if (typeAttr === 'A') return 'awandocs-alpha-upper';
+  if (typeAttr === 'i') return 'awandocs-roman-lower';
+  if (typeAttr === 'I') return 'awandocs-roman-upper';
+  return 'awandocs-decimal';
+}
+
+function htmlToDocxBlocks(
+  html: string,
+  ctx: DocxRenderContext,
+  italicDefault = false
+): Array<Paragraph | Table> {
+  if (!html || !html.trim()) return [];
+  if (typeof DOMParser === 'undefined') return [];
+
+  const parser = new DOMParser();
+  const parsed = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+  const root = parsed.body.firstElementChild;
+  if (!root) return [];
+
+  const blocks: Array<Paragraph | Table> = [];
+
+  const appendListItems = (
+    listEl: HTMLElement,
+    reference: string,
+    instance: number,
+    level: number
+  ) => {
+    const isExamOptions = listEl.classList.contains('exam-options');
+    const liNodes = Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === 'li') as HTMLElement[];
+
+    for (const li of liNodes) {
+      const nestedLists = Array.from(li.children).filter((c) =>
+        ['ul', 'ol'].includes(c.tagName.toLowerCase())
+      ) as HTMLElement[];
+
+      const inlineClone = li.cloneNode(true) as HTMLElement;
+      inlineClone.querySelectorAll('ul, ol').forEach((n) => n.remove());
+
+      const runs = parseInlineRuns(inlineClone, ctx, { italics: italicDefault });
+      if (runs.length > 0) {
+        if (isExamOptions) {
+          blocks.push(
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { line: ctx.lineTwips, lineRule: LineRuleType.AUTO, after: 40 },
+              indent: { left: mmToTwips(5) },
+              children: runs,
+            })
+          );
+        } else {
+          blocks.push(
+            new Paragraph({
+              alignment: getAlignmentFromElement(li, AlignmentType.JUSTIFIED),
+              spacing: { line: ctx.lineTwips, lineRule: LineRuleType.AUTO, after: 80 },
+              numbering: {
+                reference,
+                level: Math.min(2, level),
+                instance,
+              },
+              children: runs,
+            })
+          );
+        }
+      }
+
+      for (const nested of nestedLists) {
+        appendListItems(nested, getListReference(nested), instance, level + 1);
+      }
+    }
+  };
+
+  const processNode = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const trimmed = (node.textContent || '').trim();
+      if (trimmed) {
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: {
+              line: ctx.lineTwips,
+              lineRule: LineRuleType.AUTO,
+              before: ctx.paraBeforeTwips,
+              after: ctx.paraAfterTwips,
+            },
+            indent: { firstLine: mmToTwips(12.7) },
+            children: [makeRun(trimmed, ctx.fontName, ctx.defaultHalfPt, { italics: italicDefault })],
+          })
+        );
+      }
+      return;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const el = node as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+
+    if (tag === 'hr' && el.classList.contains('page-break-marker')) {
+      blocks.push(new Paragraph({ children: [new PageBreak()] }));
+      return;
+    }
+
+    if (tag === 'hr' && el.classList.contains('column-break-marker')) {
+      blocks.push(new Paragraph({ children: [new ColumnBreak()] }));
+      return;
+    }
+
+    if (tag === 'hr' && el.classList.contains('section-break-marker')) {
+      const brType = (el.getAttribute('data-section-break') || 'nextPage').toLowerCase();
+      if (brType === 'nextpage') {
+        blocks.push(new Paragraph({ children: [new PageBreak()] }));
+      }
+      return;
+    }
+
+    if (tag === 'div' && el.classList.contains('academic-video-card')) {
+      const videoUrl = el.getAttribute('data-video-url') || el.querySelector('a')?.getAttribute('href') || '';
+      const paras = Array.from(el.querySelectorAll('p'));
+      const titleText = paras[0]?.textContent?.trim() || 'Materi Video Online';
+      const descText = paras[1]?.textContent?.trim() || '';
+
+      const children: ParagraphChild[] = [
+        makeRun(`[Video Online] ${titleText}`, ctx.fontName, ctx.defaultHalfPt, { bold: true, color: '0F172A' }),
+      ];
+      if (descText) {
+        children.push(new TextRun({ break: 1, font: ctx.fontName, size: Math.max(18, ctx.defaultHalfPt - 2) }));
+        children.push(makeRun(descText, ctx.fontName, Math.max(18, ctx.defaultHalfPt - 2), { color: '475569' }));
+      }
+      if (/^https?:\/\//i.test(videoUrl)) {
+        children.push(new TextRun({ break: 1, font: ctx.fontName, size: Math.max(18, ctx.defaultHalfPt - 2) }));
+        children.push(
+          new ExternalHyperlink({
+            link: videoUrl,
+            children: [
+              makeRun(videoUrl, ctx.fontName, Math.max(18, ctx.defaultHalfPt - 2), {
+                underline: true,
+                color: '0B57D0',
+              }),
+            ],
+          })
+        );
+      }
+
+      blocks.push(
+        new Paragraph({
+          alignment: AlignmentType.LEFT,
+          spacing: { before: 140, after: 140, line: 276, lineRule: LineRuleType.AUTO },
+          shading: { type: ShadingType.CLEAR, fill: 'F8FAFC', color: 'auto' },
+          border: {
+            top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
+            bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
+            left: { style: BorderStyle.SINGLE, size: 18, color: '0B57D0' },
+            right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
+          },
+          indent: { left: mmToTwips(4), right: mmToTwips(4) },
+          children,
+        })
+      );
+      return;
+    }
+
+    if (tag === 'div' && el.classList.contains('academic-signature-block')) {
+      const styleStr = el.getAttribute('style') || '';
+      const align = styleStr.includes('margin-left:auto')
+        ? AlignmentType.RIGHT
+        : styleStr.includes('margin:0 auto')
+          ? AlignmentType.CENTER
+          : AlignmentType.LEFT;
+      const sigParas = Array.from(el.querySelectorAll('p'));
+      sigParas.forEach((p, idx) => {
+        const isRoleLine = idx === 1 || (sigParas.length === 2 && idx === 0);
+        const hasUnderlineRule = (p.getAttribute('style') || '').includes('border-bottom');
+        const runs = parseInlineRuns(p, ctx, {
+          bold: hasUnderlineRule,
+          underline: hasUnderlineRule,
+        });
+        if (runs.length === 0) return;
+        blocks.push(
+          new Paragraph({
+            alignment: align,
+            spacing: {
+              before: idx === 0 ? 200 : 0,
+              after: isRoleLine ? 840 : 40,
+              line: 276,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: runs,
+          })
+        );
+      });
+      return;
+    }
+
+    if (tag === 'div' && el.classList.contains('academic-wordart')) {
+      const text = el.textContent?.trim() || '';
+      if (text) {
+        const innerP = el.querySelector('p') as HTMLElement | null;
+        const colorHex = parseCssColorToHex(innerP?.style?.color) || '0B57D0';
+        const bgHex = parseCssColorToHex(innerP?.style?.backgroundColor);
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 200, after: 200, line: 300, lineRule: LineRuleType.AUTO },
+            shading: bgHex ? { type: ShadingType.CLEAR, fill: bgHex, color: 'auto' } : undefined,
+            children: [
+              makeRun(text, ctx.fontName, 44, {
+                bold: true,
+                italics: innerP?.style?.fontStyle === 'italic',
+                color: colorHex,
+              }),
+            ],
+          })
+        );
+      }
+      return;
+    }
+
+    if (el.classList.contains('academic-equation')) {
+      const formula = el.querySelector('.eq-formula')?.textContent?.trim() || '';
+      const eqNum = el.querySelector('.eq-number')?.textContent?.trim() || '';
+      blocks.push(
+        new Paragraph({
+          spacing: { before: 140, after: 140, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+          tabStops: [
+            { type: TabStopType.CENTER, position: Math.round(ctx.contentWidthTwips / 2) },
+            { type: TabStopType.RIGHT, position: ctx.contentWidthTwips },
+          ],
+          children: [
+            makeRun(`\t${formula}`, ctx.fontName, ctx.defaultHalfPt, { italics: true }),
+            makeRun(`\t${eqNum}`, ctx.fontName, ctx.defaultHalfPt),
+          ],
+        })
+      );
+      return;
+    }
+
+    if (tag === 'aside' && el.classList.contains('academic-textbox')) {
+      const runs = parseInlineRuns(el, ctx);
+      if (runs.length > 0) {
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: { before: 140, after: 140, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            shading: { type: ShadingType.CLEAR, fill: 'F3F6FA', color: 'auto' },
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 6, color: '0B57D0' },
+              bottom: { style: BorderStyle.SINGLE, size: 6, color: '0B57D0' },
+              left: { style: BorderStyle.SINGLE, size: 18, color: '0B57D0' },
+              right: { style: BorderStyle.SINGLE, size: 6, color: '0B57D0' },
+            },
+            indent: { left: mmToTwips(4), right: mmToTwips(4) },
+            children: runs,
+          })
+        );
+      }
+      return;
+    }
+
+    if (tag === 'blockquote') {
+      const runs = parseInlineRuns(el, ctx, { italics: true });
+      if (runs.length > 0) {
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: { before: 120, after: 120, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            indent: { left: mmToTwips(12.7), right: mmToTwips(10) },
+            children: runs,
+          })
+        );
+      }
+      return;
+    }
+
+    if (tag === 'h1' || tag === 'h2' || tag === 'h3') {
+      const headingMap = {
+        h1: HeadingLevel.HEADING_1,
+        h2: HeadingLevel.HEADING_2,
+        h3: HeadingLevel.HEADING_3,
+      } as const;
+      const hMarginTop = parseCssLengthToTwips(el.style?.marginTop);
+      const hMarginBottom = parseCssLengthToTwips(el.style?.marginBottom);
+      const hLineTwips = parseCssLineHeightToTwips(el.style?.lineHeight, ctx.lineTwips);
+      const hColor = parseCssColorToHex(el.style?.color) || '000000';
+      const hSize = parseCssFontSizeToHalfPt(el.style?.fontSize) || (tag === 'h1' ? ctx.defaultHalfPt + 4 : ctx.defaultHalfPt);
+      const hFont = parseCssFontFamily(el.style?.fontFamily);
+      blocks.push(
+        new Paragraph({
+          heading: headingMap[tag],
+          alignment: getAlignmentFromElement(el, tag === 'h1' ? AlignmentType.CENTER : AlignmentType.LEFT),
+          keepNext: true,
+          keepLines: true,
+          spacing: {
+            before: hMarginTop ?? (tag === 'h1' ? 240 : 200),
+            after: hMarginBottom ?? (tag === 'h1' ? 160 : 100),
+            line: hLineTwips,
+            lineRule: LineRuleType.AUTO,
+          },
+          indent: { left: 0, right: 0, firstLine: 0 },
+          children: parseInlineRuns(el, ctx, {
+            font: hFont,
+            bold: true,
+            size: hSize,
+            color: hColor,
+          }),
+        })
+      );
+      return;
+    }
+
+    if (tag === 'div' && el.classList.contains('exam-kop')) {
+      const kopParas = Array.from(el.querySelectorAll('p'));
+      kopParas.forEach((p, idx) => {
+        const isLast = idx === kopParas.length - 1;
+        const runs = parseInlineRuns(p, ctx);
+        if (runs.length === 0) return;
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { line: 276, lineRule: LineRuleType.AUTO, before: 0, after: isLast ? 120 : 20 },
+            border: isLast
+              ? { bottom: { style: BorderStyle.DOUBLE, size: 12, space: 4, color: '000000' } }
+              : undefined,
+            children: runs,
+          })
+        );
+      });
+      return;
+    }
+
+    if (tag === 'pre' && el.classList.contains('academic-codeblock')) {
+      const codeLines = (el.textContent || '').replace(/\r\n/g, '\n').split('\n');
+      const codeRuns: ParagraphChild[] = [];
+      codeLines.forEach((line, idx) => {
+        if (idx > 0) codeRuns.push(new TextRun({ break: 1, font: 'Consolas', size: 19 }));
+        codeRuns.push(new TextRun({ text: line, font: 'Consolas', size: 19, color: '0F172A' }));
+      });
+      if (codeRuns.length > 0) {
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.LEFT,
+            spacing: { before: 120, after: 120, line: 260, lineRule: LineRuleType.AUTO },
+            shading: { type: ShadingType.CLEAR, fill: 'F1F5F9', color: 'auto' },
+            border: {
+              top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+              bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+              left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+              right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
+            },
+            indent: { left: mmToTwips(3), right: mmToTwips(3) },
+            children: codeRuns,
+          })
+        );
+      }
+      return;
+    }
+
+    if (el.classList.contains('academic-footnote') || el.classList.contains('academic-endnote')) {
+      const isEndnote = el.classList.contains('academic-endnote');
+      const runs = parseInlineRuns(el, ctx, { size: 19, color: '334155' });
+      if (runs.length > 0) {
+        blocks.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            spacing: { before: 140, after: 100, line: 260, lineRule: LineRuleType.AUTO },
+            shading: isEndnote ? { type: ShadingType.CLEAR, fill: 'F8FAFC', color: 'auto' } : undefined,
+            border: {
+              top: { style: BorderStyle.SINGLE, size: isEndnote ? 10 : 6, color: '64748B', space: 4 },
+            },
+            children: runs,
+          })
+        );
+      }
+      return;
+    }
+
+    if (tag === 'p' || tag === 'div') {
+      const isTableCaption = el.classList.contains('table-caption');
+      if (tag === 'div' && el.querySelector('p, div, table, ul, ol, figure, h1, h2, h3, blockquote, hr, pre')) {
+        el.childNodes.forEach(processNode);
+        return;
+      }
+      const indentObj = extractParagraphIndent(el, ctx, isTableCaption);
+      const cloneForRuns = indentObj?.firstLine
+        ? (() => {
+            const c = el.cloneNode(true) as HTMLElement;
+            // Prevent double indentation by stripping leading tab/em-space characters on paragraphs that already carry firstLine indent.
+            const stripLead = (n: Node): boolean => {
+              if (n.nodeType === Node.TEXT_NODE) {
+                const raw = n.textContent || '';
+                const cleaned = raw.replace(/^[\t\u2003]+/, '');
+                n.textContent = cleaned;
+                return cleaned.length > 0;
+              }
+              if (n.nodeType === Node.ELEMENT_NODE) {
+                for (let i = 0; i < n.childNodes.length; i++) {
+                  if (stripLead(n.childNodes[i])) return true;
+                }
+              }
+              return false;
+            };
+            stripLead(c);
+            return c;
+          })()
+        : el;
+
+      const runs = parseInlineRuns(cloneForRuns, ctx, {
+        bold: isTableCaption,
+        italics: italicDefault,
+        size: isTableCaption ? Math.max(20, ctx.defaultHalfPt - 2) : ctx.defaultHalfPt,
+      });
+      if (runs.length === 0) return;
+
+      const isNoSpacing = el.classList.contains('no-spacing');
+      const marginTopTwips = parseCssLengthToTwips(el.style?.marginTop);
+      const marginBottomTwips = parseCssLengthToTwips(el.style?.marginBottom);
+      const lineTwipsVal = parseCssLineHeightToTwips(
+        el.style?.lineHeight,
+        isNoSpacing ? 276 : ctx.lineTwips
+      );
+
+      blocks.push(
+        new Paragraph({
+          style: isTableCaption ? 'Caption' : undefined,
+          alignment: isTableCaption ? AlignmentType.CENTER : getAlignmentFromElement(el),
+          keepNext: isTableCaption || undefined,
+          spacing: {
+            line: lineTwipsVal,
+            lineRule: LineRuleType.AUTO,
+            before: isTableCaption ? 160 : isNoSpacing ? 0 : (marginTopTwips ?? ctx.paraBeforeTwips),
+            after: isTableCaption ? 80 : isNoSpacing ? 0 : (marginBottomTwips ?? ctx.paraAfterTwips),
+          },
+          indent: indentObj ?? { left: 0, right: 0, firstLine: 0 },
+          children: runs,
+        })
+      );
+      return;
+    }
+
+    if (tag === 'ul' || tag === 'ol') {
+      const ref = getListReference(el);
+      const instance = ctx.nextListInstance();
+      appendListItems(el, ref, instance, 0);
+      return;
+    }
+
+    if (tag === 'table') {
+      const tbl = buildTableBlock(el, ctx);
+      if (tbl) {
+        blocks.push(tbl);
+        blocks.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
+      }
+      return;
+    }
+
+    if (tag === 'figure') {
+      const imgEl = el.querySelector('img');
+      const inlineSvg = !imgEl ? el.querySelector('svg') : null;
+      const figcaption = el.querySelector('figcaption');
+      const captionText = figcaption?.textContent?.trim() || '';
+      const figAlign = getAlignmentFromElement(el, AlignmentType.CENTER);
+
+      let imgRun: ImageRun | null = imgEl ? makeImageRunFromEl(imgEl, ctx) : null;
+      if (!imgRun && inlineSvg) {
+        const svgKey = `data:image/svg+xml;utf8,${encodeURIComponent(inlineSvg.outerHTML)}`;
+        const entry = ctx.svgPngMap.get(svgKey);
+        if (entry) {
+          const maxPx = Math.max(120, Math.round(ctx.contentWidthTwips / 15));
+          const targetWidth = Math.min(maxPx, entry.width);
+          const targetHeight = Math.max(18, Math.round((targetWidth * entry.height) / entry.width));
+          imgRun = new ImageRun({
+            type: 'png',
+            data: entry.data,
+            transformation: { width: targetWidth, height: targetHeight },
+          });
+        }
+      }
+
+      if (imgRun) {
+        blocks.push(
+          new Paragraph({
+            alignment: figAlign,
+            keepNext: Boolean(captionText) || undefined,
+            spacing: { before: 120, after: captionText ? 60 : 120, line: 240, lineRule: LineRuleType.AUTO },
+            children: [imgRun],
+          })
+        );
+      } else if (captionText) {
+        blocks.push(
+          new Paragraph({
+            alignment: figAlign,
+            keepNext: true,
+            spacing: { before: 160, after: 80, line: 276, lineRule: LineRuleType.AUTO },
+            children: [makeRun(`[ ${captionText} ]`, ctx.fontName, ctx.defaultHalfPt, { italics: true, size: 22, color: '000000' })],
+          })
+        );
+      }
+
+      // Render optional name lines inside eSignature figure blocks.
+      el.querySelectorAll('p').forEach((pEl) => {
+        const runs = parseInlineRuns(pEl, ctx);
+        if (runs.length > 0) {
+          blocks.push(
+            new Paragraph({
+              alignment: figAlign,
+              spacing: { before: 20, after: 80, line: 276, lineRule: LineRuleType.AUTO },
+              children: runs,
+            })
+          );
+        }
+      });
+
+      if (captionText) {
+        blocks.push(
+          new Paragraph({
+            style: 'Caption',
+            alignment: figAlign,
+            spacing: { before: 60, after: 160, line: 276, lineRule: LineRuleType.AUTO },
+            children: [makeRun(captionText, ctx.fontName, ctx.defaultHalfPt, { size: 22, color: '000000' })],
+          })
+        );
+      }
+    }
+  };
+
+  root.childNodes.forEach(processNode);
+  return blocks;
+}
+
+function buildTocLine(
+  label: string,
+  pageLabel: string,
+  indentLevel: 0 | 1,
+  ctx: DocxRenderContext,
+  bold = false
+): Paragraph {
+  return new Paragraph({
+    alignment: AlignmentType.LEFT,
+    spacing: { before: 0, after: 60, line: 320, lineRule: LineRuleType.AUTO },
+    indent: indentLevel === 1 ? { left: mmToTwips(8) } : { left: 0 },
+    tabStops: [
+      {
+        type: TabStopType.RIGHT,
+        position: Math.min(ctx.contentWidthTwips, TabStopPosition.MAX),
+        leader: 'dot',
+      },
+    ],
+    children: [
+      makeRun(label, ctx.fontName, ctx.defaultHalfPt, { bold, color: '000000' }),
+      new TextRun({ text: `\t${pageLabel}`, font: ctx.fontName, size: ctx.defaultHalfPt, bold, color: '000000' }),
+    ],
+  });
+}
+
+function buildCoverBlocks(doc: AwanDocument, ctx: DocxRenderContext): Array<Paragraph | Table> {
+  const coverSec = doc.sections.find((s) => s.kind === 'cover');
+  if (coverSec && coverSec.manualOverride && coverSec.contentHtml.trim()) {
+    const manualBlocks = htmlToDocxBlocks(coverSec.contentHtml, ctx);
+    if (manualBlocks.length > 0) return manualBlocks;
+  }
+
+  const m = doc.metadata;
+  const logoRun = m.logoDataUrl ? parseDataUrlImage(m.logoDataUrl) : null;
+  const blocks: Paragraph[] = [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 320, line: 360, lineRule: LineRuleType.AUTO },
+      children: [makeRun(m.documentTitle.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 240, after: 120 },
+      children: [makeRun(m.documentType.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 480, line: 320, lineRule: LineRuleType.AUTO },
+      children: [makeRun(m.purposeStatement, ctx.fontName, ctx.defaultHalfPt, { size: 22 })],
+    }),
+  ];
+
+  if (logoRun) {
+    blocks.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 120, after: 240 },
+        children: [
+          new ImageRun({
+            type: logoRun.type,
+            data: logoRun.data,
+            transformation: { width: 120, height: 120 },
+          }),
+        ],
+      })
+    );
+  }
+
+  blocks.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 480, after: 120 },
+      children: [makeRun('Disusun Oleh:', ctx.fontName, ctx.defaultHalfPt)],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 60 },
+      children: [makeRun(m.authorName, ctx.fontName, ctx.defaultHalfPt, { bold: true })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 840 },
+      children: [makeRun(`NIM. ${m.nim}`, ctx.fontName, ctx.defaultHalfPt)],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 480, after: 40 },
+      children: [makeRun(m.studyProgram.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 40 },
+      children: [makeRun(m.faculty.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 60 },
+      children: [makeRun(m.university.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
+    }),
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 40 },
+      children: [makeRun(`${m.city}, ${m.year}`, ctx.fontName, ctx.defaultHalfPt, { bold: true })],
+    })
+  );
+
+  return blocks;
+}
+
+function buildSectionBlocks(
+  sec: DocSection,
+  doc: AwanDocument,
+  pageMap: ReturnType<typeof computePageNumbers>,
+  ctx: DocxRenderContext
+): Array<Paragraph | Table> {
+  const m = doc.metadata;
+
+  if (sec.kind === 'persetujuan') {
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 360, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun('LEMBAR PERSETUJUAN', ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 240, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        children: [makeRun(m.documentTitle.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 360, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun(
+            `Disusun oleh ${m.authorName} (NIM. ${m.nim}) telah disetujui untuk diajukan pada Sidang ${m.documentType} ${m.studyProgram}.`,
+            ctx.fontName,
+            ctx.defaultHalfPt
+          ),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 360 },
+        children: [makeRun(`${m.city}, ${m.approvalDate}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 240, after: 120 },
+        children: [
+          makeRun(`Pembimbing I: ${m.advisor1Name} (NIP. ${m.advisor1Nip})`, ctx.fontName, ctx.defaultHalfPt),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 360 },
+        children: [
+          makeRun(`Pembimbing II: ${m.advisor2Name} (NIP. ${m.advisor2Nip})`, ctx.fontName, ctx.defaultHalfPt),
+        ],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 240, after: 40 },
+        children: [makeRun(`Ketua ${m.studyProgram}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [makeRun(m.headOfProgramName, ctx.fontName, ctx.defaultHalfPt, { bold: true, underline: true })],
+      }),
+    ];
+  }
+
+  if (sec.kind === 'pengesahan') {
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 360, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun('LEMBAR PENGESAHAN', ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun(
+            `${m.documentType} berjudul "${m.documentTitle}" yang disusun oleh ${m.authorName} (NIM. ${m.nim}) telah dipertahankan di hadapan Dewan Penguji ${m.faculty} ${m.university} pada tanggal ${m.approvalDate} dan dinyatakan diterima.`,
+            ctx.fontName,
+            ctx.defaultHalfPt
+          ),
+        ],
+      }),
+      new Paragraph({
+        spacing: { after: 120 },
+        children: [makeRun(`1. Penguji I   : ${m.examiner1Name}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        spacing: { after: 120 },
+        children: [makeRun(`2. Penguji II  : ${m.examiner2Name}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        spacing: { after: 360 },
+        children: [makeRun(`3. Pembimbing  : ${m.advisor1Name}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 240, after: 640 },
+        children: [makeRun(`Dekan ${m.faculty}`, ctx.fontName, ctx.defaultHalfPt)],
+      }),
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [makeRun(m.deanName, ctx.fontName, ctx.defaultHalfPt, { bold: true, underline: true })],
+      }),
+    ];
+  }
+
+  if (sec.kind === 'abstrak' || sec.kind === 'abstract') {
+    const isEn = sec.kind === 'abstract';
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [
+          makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, {
+            bold: true,
+            italics: isEn,
+            size: 28,
+            color: '000000',
+          }),
+        ],
+      }),
+      ...htmlToDocxBlocks(sec.contentHtml, ctx, isEn),
+      new Paragraph({
+        spacing: { before: 200, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun(isEn ? 'Keywords: ' : 'Kata Kunci: ', ctx.fontName, ctx.defaultHalfPt, {
+            bold: true,
+            italics: isEn,
+          }),
+          makeRun(isEn ? m.abstractKeywordsEn : m.abstractKeywordsId, ctx.fontName, ctx.defaultHalfPt, {
+            italics: isEn,
+          }),
+        ],
+      }),
+    ];
+  }
+
+  if (sec.kind === 'kata_pengantar') {
+    const hasOwnSign =
+      Boolean(sec.manualOverride) ||
+      !(m.city || m.approvalDate || m.authorName) ||
+      /\b(penyusun|penulis,)/i.test(sec.contentHtml || '');
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun('KATA PENGANTAR', ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      ...htmlToDocxBlocks(sec.contentHtml, ctx),
+      ...(hasOwnSign
+        ? []
+        : [
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              spacing: { before: 360, after: 480 },
+              children: [makeRun(`${m.city}, ${m.approvalDate}`, ctx.fontName, ctx.defaultHalfPt)],
+            }),
+            new Paragraph({
+              alignment: AlignmentType.RIGHT,
+              children: [makeRun('Penulis,', ctx.fontName, ctx.defaultHalfPt, { bold: true })],
+            }),
+          ]),
+    ];
+  }
+
+  if (sec.kind === 'daftar_isi') {
+    const entries = generateTocEntries(doc.sections, pageMap);
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun('DAFTAR ISI', ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      ...entries.map((entry) => buildTocLine(entry.title, entry.pageLabel, entry.level, ctx, entry.level === 0)),
+    ];
+  }
+
+  if (sec.kind === 'daftar_gambar' || sec.kind === 'daftar_tabel') {
+    const { figures, tables } = extractCaptions(doc.sections, pageMap);
+    const items = sec.kind === 'daftar_gambar' ? figures : tables;
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      ...(items.length > 0
+        ? items.map((it) => buildTocLine(it.label, it.pageLabel, 0, ctx, false))
+        : [
+            new Paragraph({
+              alignment: AlignmentType.CENTER,
+              children: [
+                makeRun(
+                  sec.kind === 'daftar_gambar'
+                    ? '(Belum ada gambar dengan keterangan)'
+                    : '(Belum ada tabel dengan judul tabel)',
+                  ctx.fontName,
+                  ctx.defaultHalfPt,
+                  { italics: true }
+                ),
+              ],
+            }),
+          ]),
+    ];
+  }
+
+  if (sec.kind === 'daftar_pustaka') {
+    if (sec.manualOverride && sec.contentHtml.trim()) {
+      return [
+        new Paragraph({
+          heading: HeadingLevel.HEADING_1,
+          alignment: AlignmentType.CENTER,
+          keepNext: true,
+          spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+          indent: { left: 0, right: 0, firstLine: 0 },
+          children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+        }),
+        ...htmlToDocxBlocks(sec.contentHtml, ctx),
+      ];
+    }
+
+    const sorted = sortBibliography(doc.bibliography);
+    return [
+      new Paragraph({
+        heading: HeadingLevel.HEADING_1,
+        alignment: AlignmentType.CENTER,
+        keepNext: true,
+        spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+        indent: { left: 0, right: 0, firstLine: 0 },
+        children: [makeRun('DAFTAR PUSTAKA', ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+      }),
+      ...sorted.map((item, idx) =>
+        doc.citationStyle === 'IEEE'
+          ? new Paragraph({
+              alignment: AlignmentType.JUSTIFIED,
+              spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+              indent: {
+                left: mmToTwips(10),
+                hanging: mmToTwips(10),
+              },
+              children: [
+                makeRun(`[${idx + 1}] ${item.author}, "${item.title}," `, ctx.fontName, ctx.defaultHalfPt),
+                makeRun(`${item.publisher}, `, ctx.fontName, ctx.defaultHalfPt, { italics: true }),
+                makeRun(`${item.year}.`, ctx.fontName, ctx.defaultHalfPt),
+              ],
+            })
+          : doc.citationStyle === 'APA'
+            ? new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+                indent: {
+                  left: mmToTwips(12.7),
+                  hanging: mmToTwips(12.7),
+                },
+                children: [
+                  makeRun(`${item.author} (${item.year}). `, ctx.fontName, ctx.defaultHalfPt),
+                  makeRun(`${item.title}. `, ctx.fontName, ctx.defaultHalfPt, { italics: true }),
+                  makeRun(`${item.publisher}.`, ctx.fontName, ctx.defaultHalfPt),
+                ],
+              })
+            : new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+                indent: {
+                  left: mmToTwips(12.7),
+                  hanging: mmToTwips(12.7),
+                },
+                children: [
+                  makeRun(formatBibliographyEntryText(item, doc.citationStyle, idx), ctx.fontName, ctx.defaultHalfPt),
+                ],
+              })
+      ),
+    ];
+  }
+
+  if (sec.kind === 'bab') {
+    if (/exam-header-block/i.test(sec.contentHtml)) {
+      return htmlToDocxBlocks(sec.contentHtml, ctx);
+    }
+    const match = sec.title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)\s+(.*)$/i);
+    const lines: Paragraph[] = match
+      ? [
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            keepLines: true,
+            spacing: { before: 0, after: 80, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            indent: { left: 0, right: 0, firstLine: 0 },
+            children: [makeRun(match[1].toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            keepLines: true,
+            spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            indent: { left: 0, right: 0, firstLine: 0 },
+            children: [makeRun(match[2].toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+          }),
+        ]
+      : [
+          new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            keepLines: true,
+            spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            indent: { left: 0, right: 0, firstLine: 0 },
+            children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+          }),
+        ];
+    return [...lines, ...htmlToDocxBlocks(sec.contentHtml, ctx)];
+  }
+
+  return [
+    new Paragraph({
+      heading: HeadingLevel.HEADING_2,
+      alignment: AlignmentType.LEFT,
+      keepNext: true,
+      keepLines: true,
+      spacing: { before: 200, after: 100, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+      indent: { left: 0, right: 0, firstLine: 0 },
+      children: [makeRun(sec.title, ctx.fontName, ctx.defaultHalfPt, { bold: true, color: '000000' })],
+    }),
+    ...htmlToDocxBlocks(sec.contentHtml, ctx),
+  ];
+}
+
+function makeEmptyHeader(): Header {
+  return new Header({ children: [new Paragraph({ children: [] })] });
+}
+
+function makeEmptyFooter(): Footer {
+  return new Footer({ children: [new Paragraph({ children: [] })] });
+}
+
+function makeDocHeader(headerText: string, fontName: string): Header | undefined {
+  if (!headerText.trim()) return undefined;
+  return new Header({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        children: [makeRun(headerText.trim(), fontName, 20, { italics: true, color: '555555' })],
+      }),
+    ],
+  });
+}
+
+function makeCenteredPageFooter(footerText: string, fontName: string): Footer {
+  const children: Paragraph[] = [];
+  if (footerText.trim()) {
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 40 },
+        children: [makeRun(footerText.trim(), fontName, 18, { italics: true, color: '555555' })],
+      })
+    );
+  }
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          children: [PageNumber.CURRENT],
+          font: fontName,
+          size: 22,
+          color: '000000',
+        }),
+      ],
+    })
+  );
+  return new Footer({ children });
+}
+
+export function buildWordDocument(
+  doc: AwanDocument,
+  svgPngMap: Map<string, RasterizedSvgEntry> = new Map()
+): Document {
+  const scheme = doc.pageSetup.pageNumberingScheme || 'academic';
+  const pageMap = computePageNumbers(doc.sections, scheme);
+  const pageProps = buildPagePropsFromSetup(doc);
+  const fontName = doc.pageSetup.defaultFontFamily || 'Times New Roman';
+  const defaultHalfPt = Math.round((doc.pageSetup.defaultFontSizePt || 12) * 2);
+  const lineTwips = Math.round((doc.pageSetup.defaultLineSpacing || 1.5) * 240);
+  const paraBeforeTwips = ptToTwips(doc.pageSetup.paragraphSpacingBeforePt || 0);
+  const paraAfterTwips = ptToTwips(doc.pageSetup.paragraphSpacingAfterPt ?? 6);
+  const paraIndentLeftTwips = cmToTwips(doc.pageSetup.paragraphIndentLeftCm || 0);
+  const paraIndentRightTwips = cmToTwips(doc.pageSetup.paragraphIndentRightCm || 0);
+
+  const usableFullWidth = Math.max(
+    3600,
+    (pageProps.size.width || 11906) - (pageProps.margin.left || 1440) - (pageProps.margin.right || 1440)
+  );
+  const usableTwoColWidth = Math.max(2400, Math.round((usableFullWidth - 450) / 2));
+
+  let listInstanceCounter = 1;
+  let revisionIdCounter = 1;
+  const revisionAuthor = doc.metadata.authorName || 'AwanDocs';
+  const revisionDate = new Date().toISOString();
+
+  const makeCtx = (twoCol: boolean): DocxRenderContext => ({
+    fontName,
+    defaultHalfPt,
+    lineTwips,
+    paraBeforeTwips,
+    paraAfterTwips,
+    paraIndentLeftTwips,
+    paraIndentRightTwips,
+    contentWidthTwips: twoCol ? usableTwoColWidth : usableFullWidth,
+    revisionAuthor,
+    revisionDate,
+    nextListInstance: () => listInstanceCounter++,
+    nextRevisionId: () => revisionIdCounter++,
+    svgPngMap,
+  });
+
+  const fullCtx = makeCtx(false);
+  const twoColCtx = makeCtx(true);
+
+  const hasCover = doc.sections.some((s) => s.kind === 'cover');
+  const frontSections = doc.sections.filter((s) => s.region === 'front');
+  const bodySections = doc.sections.filter((s) => s.region === 'body');
+  const isThreeColumns = doc.pageSetup.columns === 3;
+  const isTwoColumns = !isThreeColumns && (doc.pageSetup.columns === 2 || doc.templateKind === 'soal_ujian');
+
+  const pageNumPos = doc.pageSetup.pageNumberPosition || 'bottom-center';
+  const docHeader =
+    pageNumPos === 'top-right' || pageNumPos === 'top-center'
+      ? new Header({
+          children: [
+            new Paragraph({
+              alignment: pageNumPos === 'top-center' ? AlignmentType.CENTER : AlignmentType.RIGHT,
+              children: [
+                ...(doc.headerText.trim()
+                  ? [makeRun(`${doc.headerText.trim()}   `, fontName, 20, { italics: true, color: '555555' })]
+                  : []),
+                new TextRun({ children: [PageNumber.CURRENT], font: fontName, size: 22, color: '000000' }),
+              ],
+            }),
+          ],
+        })
+      : makeDocHeader(doc.headerText, fontName);
+
+  const pageFooter =
+    pageNumPos === 'top-right' || pageNumPos === 'top-center'
+      ? doc.footerText.trim()
+        ? new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [makeRun(doc.footerText.trim(), fontName, 18, { italics: true, color: '555555' })],
+              }),
+            ],
+          })
+        : makeEmptyFooter()
+      : new Footer({
+          children: [
+            ...(doc.footerText.trim()
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 40 },
+                    children: [makeRun(doc.footerText.trim(), fontName, 18, { italics: true, color: '555555' })],
+                  }),
+                ]
+              : []),
+            new Paragraph({
+              alignment: pageNumPos === 'bottom-right' ? AlignmentType.RIGHT : AlignmentType.CENTER,
+              children: [
+                new TextRun({
+                  children: [PageNumber.CURRENT],
+                  font: fontName,
+                  size: 22,
+                  color: '000000',
+                }),
+              ],
+            }),
+          ],
+        });
+
+  const lineNumbersProp = doc.pageSetup.showLineNumbers
+    ? { countBy: 1, restart: LineNumberRestartFormat.NEW_PAGE }
+    : undefined;
+
+  const oneColProps = { count: 1, space: 720, equalWidth: true };
+  const twoColProps = { count: 2, space: 450, separate: true, equalWidth: true };
+  const threeColProps = { count: 3, space: 360, separate: true, equalWidth: true };
+  const activeMultiColProps = isThreeColumns ? threeColProps : isTwoColumns ? twoColProps : oneColProps;
+
+  const wordSections: ISectionOptions[] = [];
+
+  if (hasCover) {
+    wordSections.push({
+      properties: {
+        titlePage: true,
+        column: oneColProps,
+        lineNumbers: lineNumbersProp,
+        page: {
+          ...pageProps,
+          pageNumbers: {
+            start: 1,
+            formatType: scheme === 'arabic' ? NumberFormat.DECIMAL : NumberFormat.LOWER_ROMAN,
+          },
+        },
+      },
+      headers: {
+        first: makeEmptyHeader(),
+        default: makeEmptyHeader(),
+      },
+      footers: {
+        first: makeEmptyFooter(),
+        default: makeEmptyFooter(),
+      },
+      children: buildCoverBlocks(doc, fullCtx),
+    });
+  }
+
+  if (frontSections.length > 0) {
+    const frontChildren: Array<Paragraph | Table> = [];
+    frontSections.forEach((sec, idx) => {
+      if (idx > 0) {
+        frontChildren.push(new Paragraph({ children: [new PageBreak()] }));
+      }
+      frontChildren.push(...buildSectionBlocks(sec, doc, pageMap, fullCtx));
+    });
+
+    wordSections.push({
+      properties: {
+        type: hasCover ? SectionType.NEXT_PAGE : undefined,
+        titlePage: Boolean(docHeader) || undefined,
+        column: oneColProps,
+        lineNumbers: lineNumbersProp,
+        page: {
+          ...pageProps,
+          pageNumbers: {
+            start: hasCover ? 2 : 1,
+            formatType: scheme === 'arabic' ? NumberFormat.DECIMAL : NumberFormat.LOWER_ROMAN,
+          },
+        },
+      },
+      headers: docHeader ? { first: makeEmptyHeader(), default: docHeader } : undefined,
+      footers: docHeader
+        ? { first: pageFooter, default: pageFooter }
+        : { default: pageFooter },
+      children: frontChildren,
+    });
+  }
+
+  if (bodySections.length > 0) {
+    const firstBody = bodySections[0];
+    const hasExamHeader = isTwoColumns && firstBody && /exam-header-block/i.test(firstBody.contentHtml);
+    const bodyPageNumFmt = scheme === 'roman' ? NumberFormat.LOWER_ROMAN : NumberFormat.DECIMAL;
+    const bodyPageStart =
+      scheme === 'academic' ? 1 : !hasCover && frontSections.length === 0 ? 1 : undefined;
+    const useDifferentFirstPage = scheme === 'academic' || Boolean(docHeader);
+
+    if (hasExamHeader) {
+      const examSubSections = bodySections.filter((s) => s.parentId === firstBody.id);
+      const trailingSections = bodySections.filter(
+        (s) => s.id !== firstBody.id && s.parentId !== firstBody.id
+      );
+
+      // Section 3a: 1-column full-width Kop & Petunjuk Ujian.
+      wordSections.push({
+        properties: {
+          type: wordSections.length > 0 ? SectionType.NEXT_PAGE : undefined,
+          titlePage: Boolean(docHeader) || undefined,
+          column: oneColProps,
+          lineNumbers: lineNumbersProp,
+          page: {
+            ...pageProps,
+            pageNumbers: {
+              start: bodyPageStart ?? 1,
+              formatType: bodyPageNumFmt,
+            },
+          },
+        },
+        headers: docHeader ? { first: makeEmptyHeader(), default: docHeader } : undefined,
+        footers: docHeader
+          ? { first: pageFooter, default: pageFooter }
+          : { default: pageFooter },
+        children: buildSectionBlocks(firstBody, doc, pageMap, fullCtx),
+      });
+
+      // Section 3b: Continuous 2-column body with center separator rule.
+      if (examSubSections.length > 0) {
+        const questionChildren: Array<Paragraph | Table> = [];
+        examSubSections.forEach((sec) => {
+          questionChildren.push(...buildSectionBlocks(sec, doc, pageMap, twoColCtx));
+        });
+        wordSections.push({
+          properties: {
+            type: SectionType.CONTINUOUS,
+            column: twoColProps,
+            lineNumbers: lineNumbersProp,
+            page: pageProps,
+          },
+          headers: docHeader ? { default: docHeader } : undefined,
+          footers: {
+            default: pageFooter,
+          },
+          children: questionChildren,
+        });
+      }
+
+      // Section 3c: Trailing 1-column sections (e.g. Kunci Jawaban / Rubrik) on a fresh page.
+      if (trailingSections.length > 0) {
+        const trailingChildren: Array<Paragraph | Table> = [];
+        trailingSections.forEach((sec, idx) => {
+          if (idx > 0) {
+            trailingChildren.push(new Paragraph({ children: [new PageBreak()] }));
+          }
+          trailingChildren.push(...buildSectionBlocks(sec, doc, pageMap, fullCtx));
+        });
+        wordSections.push({
+          properties: {
+            type: SectionType.NEXT_PAGE,
+            column: oneColProps,
+            lineNumbers: lineNumbersProp,
+            page: pageProps,
+          },
+          headers: docHeader ? { default: docHeader } : undefined,
+          footers: {
+            default: pageFooter,
+          },
+          children: trailingChildren,
+        });
+      }
+    } else if (isTwoColumns && bodySections.some((s) => /column-span-all/i.test(s.contentHtml))) {
+      // Split mixed 2-column and 1-column (`column-span-all`) body sections using continuous breaks.
+      bodySections.forEach((sec, idx) => {
+        const isSpanAll = /column-span-all/i.test(sec.contentHtml);
+        const secProps: ISectionPropertiesOptions = {
+          type: idx === 0 ? (wordSections.length > 0 ? SectionType.NEXT_PAGE : undefined) : SectionType.CONTINUOUS,
+          titlePage: idx === 0 && useDifferentFirstPage ? true : undefined,
+          column: isSpanAll ? oneColProps : twoColProps,
+          lineNumbers: lineNumbersProp,
+          page:
+            idx === 0
+              ? {
+                  ...pageProps,
+                  pageNumbers: {
+                    start: bodyPageStart,
+                    formatType: bodyPageNumFmt,
+                  },
+                }
+              : pageProps,
+        };
+        wordSections.push({
+          properties: secProps,
+          headers: docHeader
+            ? idx === 0 && useDifferentFirstPage
+              ? { first: makeEmptyHeader(), default: docHeader }
+              : { default: docHeader }
+            : undefined,
+          footers:
+            idx === 0 && useDifferentFirstPage
+              ? { first: pageFooter, default: pageFooter }
+              : { default: pageFooter },
+          children: buildSectionBlocks(sec, doc, pageMap, isSpanAll ? fullCtx : twoColCtx),
+        });
+      });
+    } else {
+      const activeCtx = isTwoColumns ? twoColCtx : fullCtx;
+      const sectionBreakRe = /<hr[^>]*class=["'][^"']*section-break-marker[^"']*["'][^>]*>/gi;
+      const bodyChunks: Array<{
+        breakType?: (typeof SectionType)[keyof typeof SectionType];
+        children: Array<Paragraph | Table>;
+      }> = [{ children: [] }];
+
+      bodySections.forEach((sec, idx) => {
+        if (idx > 0 && (sec.kind === 'bab' || sec.kind === 'daftar_pustaka')) {
+          bodyChunks[bodyChunks.length - 1].children.push(new Paragraph({ children: [new PageBreak()] }));
+        }
+
+        if (sectionBreakRe.test(sec.contentHtml || '')) {
+          sectionBreakRe.lastIndex = 0;
+          const html = sec.contentHtml || '';
+          const parts: Array<{ html: string; nextBreak?: 'continuous' | 'nextPage' }> = [];
+          let lastIndex = 0;
+          let match: RegExpExecArray | null;
+          while ((match = sectionBreakRe.exec(html)) !== null) {
+            const tagHtml = match[0];
+            const isCont = /data-section-break=["']continuous["']/i.test(tagHtml);
+            parts.push({
+              html: html.slice(lastIndex, match.index),
+              nextBreak: isCont ? 'continuous' : 'nextPage',
+            });
+            lastIndex = match.index + tagHtml.length;
+          }
+          parts.push({ html: html.slice(lastIndex) });
+
+          parts.forEach((part, pIdx) => {
+            if (pIdx === 0) {
+              bodyChunks[bodyChunks.length - 1].children.push(
+                ...buildSectionBlocks({ ...sec, contentHtml: part.html }, doc, pageMap, activeCtx)
+              );
+            } else {
+              bodyChunks[bodyChunks.length - 1].children.push(...htmlToDocxBlocks(part.html, activeCtx));
+            }
+            if (part.nextBreak) {
+              bodyChunks.push({
+                breakType:
+                  part.nextBreak === 'continuous' ? SectionType.CONTINUOUS : SectionType.NEXT_PAGE,
+                children: [],
+              });
+            }
+          });
+        } else {
+          bodyChunks[bodyChunks.length - 1].children.push(...buildSectionBlocks(sec, doc, pageMap, activeCtx));
+        }
+      });
+
+      bodyChunks.forEach((chunk, chunkIdx) => {
+        const isFirstBodyChunk = chunkIdx === 0;
+        const firstChunkTitlePg = isFirstBodyChunk && useDifferentFirstPage;
+        wordSections.push({
+          properties: {
+            type: isFirstBodyChunk
+              ? wordSections.length > 0
+                ? SectionType.NEXT_PAGE
+                : undefined
+              : chunk.breakType,
+            titlePage: firstChunkTitlePg || undefined,
+            column: activeMultiColProps,
+            lineNumbers: lineNumbersProp,
+            page: isFirstBodyChunk
+              ? {
+                  ...pageProps,
+                  pageNumbers: {
+                    start: bodyPageStart,
+                    formatType: bodyPageNumFmt,
+                  },
+                }
+              : pageProps,
+          },
+          headers: docHeader
+            ? firstChunkTitlePg
+              ? { first: makeEmptyHeader(), default: docHeader }
+              : { default: docHeader }
+            : undefined,
+          footers: firstChunkTitlePg
+            ? { first: pageFooter, default: pageFooter }
+            : { default: pageFooter },
+          children: chunk.children.length > 0 ? chunk.children : [new Paragraph({ children: [] })],
+        });
+      });
+    }
+  }
+
+  const pageColorHex =
+    doc.pageSetup.pageColor && doc.pageSetup.pageColor !== 'white'
+      ? (PAGE_COLOR_HEX[doc.pageSetup.pageColor]?.bg || '#FFFFFF').replace('#', '')
+      : undefined;
+
+  const hasInlineRevisions = doc.sections.some((s) => /<(?:ins|del)\b/i.test(s.contentHtml || ''));
+
+  return new Document({
+    creator: doc.metadata.authorName || 'AwanDocs',
+    title: doc.metadata.projectTitle || doc.metadata.documentTitle,
+    description: 'Dibuat dengan AwanDocs',
+    styles: buildDocumentStyles(fullCtx),
+    numbering: buildNumberingConfig(fontName),
+    background: pageColorHex ? { color: pageColorHex } : undefined,
+    features: {
+      updateFields: true,
+      trackRevisions: Boolean(doc.trackChangesEnabled || hasInlineRevisions),
+    },
+    sections: wordSections,
+  });
+}
+
+export async function exportDocumentToDocx(doc: AwanDocument): Promise<string> {
+  const svgPngMap = await collectRasterizedSvgs(doc);
+  const wordDoc = buildWordDocument(doc, svgPngMap);
+  const blob = await Packer.toBlob(wordDoc);
+  const safeBase = (doc.metadata.projectTitle || 'AwanDocs-Dokumen')
+    .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  const fileName = `${safeBase || 'AwanDocs'}.docx`;
+  saveAs(blob, fileName);
+  return fileName;
+}
+
+export function exportDocumentToMarkdownFile(doc: AwanDocument): string {
+  const mdContent = documentToMarkdown(doc);
+  const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+  const safeBase = (doc.metadata.projectTitle || 'AwanDocs-Dokumen')
+    .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  const fileName = `${safeBase || 'AwanDocs'}.md`;
+  saveAs(blob, fileName);
+  return fileName;
+}

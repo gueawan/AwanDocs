@@ -1,0 +1,22 @@
+# Dependencies & build output
+node_modules/
+build/
+dist/
+coverage/
+
+# Environment files
+.env
+.env.local
+.env.*
+!.env.example
+
+# Personal documents & sample Word exports
+*.docx
+
+# Editor, OS, and AI Studio artifacts
+.aistudio/
+anti-slop/
+.DS_Store
+*.log
+bun.lock
+metadata.json

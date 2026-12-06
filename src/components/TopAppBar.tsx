@@ -1,0 +1,617 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  FileCode2,
+  FileText,
+  Moon,
+  Palette,
+  PanelLeft,
+  Printer,
+  Redo2,
+  Save,
+  Search,
+  Sun,
+  Undo2,
+  X,
+} from 'lucide-react';
+import { ThemeMode, ThemePalette } from '../types/document';
+import { THEME_PALETTES } from '../utils/documentLogic';
+
+export interface QuickCommandItem {
+  id: string;
+  label: string;
+  category: string;
+  keywords: string;
+  action: () => void;
+}
+
+interface TopAppBarProps {
+  projectTitle: string;
+  onProjectTitleChange: (title: string) => void;
+  drawerOpen: boolean;
+  onToggleDrawer: () => void;
+  disabledUndoRedo?: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  saveStatusText: string;
+  isSaving: boolean;
+  isExporting: boolean;
+  themeMode: ThemeMode;
+  onChangeThemeMode: (mode: ThemeMode) => void;
+  themePalette: ThemePalette;
+  onChangeThemePalette: (palette: ThemePalette) => void;
+  onExportDocx: () => void;
+  onPrintPdf: () => void;
+  onExportMarkdown: () => void;
+  onCopyPlainText: () => void;
+  quickCommands: QuickCommandItem[];
+  onQuickFindText: (query: string) => void;
+  quickSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+}
+
+export const TopAppBar: React.FC<TopAppBarProps> = ({
+  projectTitle,
+  onProjectTitleChange,
+  drawerOpen,
+  onToggleDrawer,
+  disabledUndoRedo = false,
+  canUndo = true,
+  canRedo = true,
+  onUndo,
+  onRedo,
+  saveStatusText,
+  isSaving,
+  isExporting,
+  themeMode,
+  onChangeThemeMode,
+  themePalette,
+  onChangeThemePalette,
+  onExportDocx,
+  onPrintPdf,
+  onExportMarkdown,
+  onCopyPlainText,
+  quickCommands,
+  onQuickFindText,
+  quickSearchInputRef,
+}) => {
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+  const quickBoxRef = useRef<HTMLDivElement | null>(null);
+  const mobileSearchRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (themeMenuRef.current && !themeMenuRef.current.contains(target)) {
+        setThemeMenuOpen(false);
+      }
+      if (exportMenuRef.current && !exportMenuRef.current.contains(target)) {
+        setExportMenuOpen(false);
+      }
+      if (quickBoxRef.current && !quickBoxRef.current.contains(target)) {
+        setQuickOpen(false);
+      }
+      if (mobileSearchRef.current && !mobileSearchRef.current.contains(target)) {
+        setMobileSearchOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setThemeMenuOpen(false);
+        setExportMenuOpen(false);
+        setQuickOpen(false);
+        setMobileSearchOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, []);
+
+  const filteredCommands = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    if (!q) return quickCommands.slice(0, 7);
+    return quickCommands
+      .filter(
+        (cmd) =>
+          cmd.label.toLowerCase().includes(q) ||
+          cmd.category.toLowerCase().includes(q) ||
+          cmd.keywords.toLowerCase().includes(q)
+      )
+      .slice(0, 8);
+  }, [quickCommands, quickQuery]);
+
+  const activePaletteInfo =
+    THEME_PALETTES.find((p) => p.id === themePalette) || THEME_PALETTES[0];
+
+  return (
+    <header className="no-print relative h-14 shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 min-w-0">
+      {/* Left Zone: Drawer Toggle, Brand, QAT (Undo, Redo, Quick Save .DOCX), Editable Title & Save Status */}
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1 overflow-hidden">
+        <button
+          type="button"
+          onClick={onToggleDrawer}
+          aria-label="Toggle Struktur Dokumen"
+          aria-expanded={drawerOpen}
+          className="m3-tactile h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] hover:text-[var(--m3-primary)] cursor-pointer"
+        >
+          <PanelLeft className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <img
+            src="/logo.svg"
+            alt="Logo AwanDocs"
+            width={32}
+            height={32}
+            className="h-8 w-8 rounded-xl shrink-0 select-none"
+          />
+          <span className="hidden xl:inline-flex items-center text-sm font-bold tracking-tight text-[var(--m3-on-surface)] whitespace-nowrap leading-none">
+            AwanDocs
+          </span>
+        </div>
+
+        <div className="h-5 w-px bg-[var(--m3-outline-variant)] hidden md:block shrink-0" />
+
+        {/* Quick Access Toolbar: Undo, Redo, Quick Save .DOCX */}
+        <div
+          role="group"
+          aria-label="Quick Access Toolbar"
+          className="flex items-center gap-0.5 shrink-0"
+        >
+          <button
+            type="button"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo (Ctrl+Z)"
+            disabled={disabledUndoRedo || !canUndo}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onUndo}
+            className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+          >
+            <Undo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            title="Redo (Ctrl+Y)"
+            aria-label="Redo (Ctrl+Y)"
+            disabled={disabledUndoRedo || !canRedo}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onRedo}
+            className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+          >
+            <Redo2 className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            title="Simpan / Unduh Cepat (.DOCX)"
+            aria-label="Simpan dan Unduh Cepat DOCX"
+            disabled={isExporting}
+            onClick={onExportDocx}
+            className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] disabled:opacity-40 cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="h-5 w-px bg-[var(--m3-outline-variant)] hidden md:block shrink-0" />
+
+        <div className="flex items-center sm:flex-col sm:items-stretch min-w-0 sm:min-w-[110px] flex-1 max-w-xs overflow-hidden gap-1 sm:gap-0">
+          <span
+            title={saveStatusText}
+            aria-label={saveStatusText}
+            className={`sm:hidden w-2 h-2 rounded-full shrink-0 ${
+              isSaving ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'
+            }`}
+          />
+          <input
+            type="text"
+            aria-label="Judul Proyek Dokumen"
+            value={projectTitle}
+            onChange={(e) => onProjectTitleChange(e.target.value)}
+            placeholder="Judul proyek dokumen..."
+            className="w-full min-w-0 text-[12.5px] sm:text-[13px] font-semibold text-[var(--m3-on-surface)] bg-transparent border border-transparent hover:border-[var(--m3-outline-variant)] focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface-container-low)] focus-visible:outline-2 focus-visible:outline-[var(--m3-primary)] rounded-lg px-1.5 sm:px-2 py-0.5 truncate transition-colors"
+          />
+          <div className="hidden sm:flex items-center gap-1.5 px-2 text-[10.5px] text-[var(--m3-on-surface-variant)]">
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                isSaving ? 'bg-amber-500' : 'bg-emerald-600 dark:bg-emerald-400'
+              }`}
+            />
+            <span className="truncate">{saveStatusText}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Center / Right Zone: Quick Command & Text Search (Alt+Q), Theme M3, Unified Export */}
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        {/* Compact Mobile / Small-Tablet Search Icon + Floating Search Bar */}
+        <div ref={mobileSearchRef} className="md:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileSearchOpen((o) => !o);
+              setThemeMenuOpen(false);
+              setExportMenuOpen(false);
+            }}
+            aria-expanded={mobileSearchOpen}
+            aria-label="Cari Alat atau Teks"
+            className="m3-tactile h-9 w-9 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] flex items-center justify-center text-[var(--m3-on-surface)] cursor-pointer"
+          >
+            <Search className="w-4 h-4" />
+          </button>
+
+          {mobileSearchOpen && (
+            <div
+              role="dialog"
+              aria-label="Pencarian Cepat Alat dan Teks"
+              className="m3-popover-animate fixed left-3 right-3 top-14 z-50 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 space-y-2 max-h-[calc(100dvh-5rem)] overflow-y-auto"
+            >
+              <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)]">
+                <Search className="w-4 h-4 text-[var(--m3-on-surface-variant)] shrink-0" />
+                <input
+                  type="text"
+                  autoFocus
+                  aria-label="Cari alat atau teks di dokumen"
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (filteredCommands.length > 0 && quickQuery.trim()) {
+                        filteredCommands[0].action();
+                        setQuickQuery('');
+                        setMobileSearchOpen(false);
+                      } else if (quickQuery.trim()) {
+                        onQuickFindText(quickQuery.trim());
+                        setMobileSearchOpen(false);
+                      }
+                    }
+                  }}
+                  placeholder="Cari alat atau teks..."
+                  className="flex-1 min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] focus-visible:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setMobileSearchOpen(false)}
+                  aria-label="Tutup Pencarian"
+                  className="h-7 w-7 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-0.5">
+                {filteredCommands.slice(0, 6).map((cmd) => (
+                  <button
+                    key={cmd.id}
+                    type="button"
+                    onClick={() => {
+                      cmd.action();
+                      setQuickQuery('');
+                      setMobileSearchOpen(false);
+                    }}
+                    className="m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs hover:bg-[var(--m3-secondary-container)] text-[var(--m3-on-surface)] cursor-pointer"
+                  >
+                    <span className="font-semibold truncate">{cmd.label}</span>
+                    <span className="text-[10px] text-[var(--m3-on-surface-variant)] shrink-0">
+                      {cmd.category}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {quickQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onQuickFindText(quickQuery.trim());
+                    setMobileSearchOpen(false);
+                  }}
+                  className="m3-tactile w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-xs font-semibold text-[var(--m3-primary)] bg-[var(--m3-surface-container-low)] cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Cari teks &ldquo;{quickQuery.trim()}&rdquo;</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop & Tablet Quick Search Tools & Text (Alt+Q) */}
+        <div ref={quickBoxRef} className="relative hidden md:block w-48 lg:w-64">
+          <div className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:bg-[var(--m3-surface)] transition-colors">
+            <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
+            <input
+              ref={quickSearchInputRef}
+              type="text"
+              aria-label="Pencarian Cepat Alat dan Teks (Alt+Q)"
+              value={quickQuery}
+              onFocus={() => setQuickOpen(true)}
+              onChange={(e) => {
+                setQuickQuery(e.target.value);
+                setQuickOpen(true);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (filteredCommands.length > 0 && quickQuery.trim()) {
+                    filteredCommands[0].action();
+                    setQuickQuery('');
+                    setQuickOpen(false);
+                  } else if (quickQuery.trim()) {
+                    onQuickFindText(quickQuery.trim());
+                    setQuickOpen(false);
+                  }
+                }
+              }}
+              placeholder="Cari alat atau teks (Alt+Q)..."
+              className="w-full min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus-visible:outline-none"
+            />
+          </div>
+
+          {quickOpen && (
+            <div
+              role="listbox"
+              aria-label="Hasil Pencarian Cepat Alat"
+              className="m3-popover-enter origin-top-right absolute right-0 top-full mt-1.5 w-72 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-1.5 z-50"
+            >
+              <div className="px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
+                Perintah Cepat
+              </div>
+              {filteredCommands.length > 0 ? (
+                <div className="space-y-0.5">
+                  {filteredCommands.map((cmd) => (
+                    <button
+                      key={cmd.id}
+                      type="button"
+                      role="option"
+                      onClick={() => {
+                        cmd.action();
+                        setQuickQuery('');
+                        setQuickOpen(false);
+                      }}
+                      className="m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left text-xs hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] cursor-pointer"
+                    >
+                      <span className="font-semibold truncate">{cmd.label}</span>
+                      <span className="text-[10px] text-[var(--m3-on-surface-variant)] shrink-0">
+                        {cmd.category}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="px-2.5 py-2 text-xs text-[var(--m3-on-surface-variant)]">
+                  Tidak ada perintah yang cocok.
+                </div>
+              )}
+
+              {quickQuery.trim() && (
+                <>
+                  <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onQuickFindText(quickQuery.trim());
+                      setQuickOpen(false);
+                    }}
+                    className="m3-tactile w-full flex items-center gap-2 px-2.5 py-2 rounded-xl text-left text-xs font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+                  >
+                    <Search className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">Cari teks &ldquo;{quickQuery.trim()}&rdquo; di dokumen</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Theme Palette & Light/Dark Dropdown */}
+        <div ref={themeMenuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => {
+              setThemeMenuOpen((prev) => !prev);
+              setExportMenuOpen(false);
+              setQuickOpen(false);
+            }}
+            aria-expanded={themeMenuOpen}
+            aria-label="Tema dan Palet Warna"
+            className="m3-tactile h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <span
+              className="w-3.5 h-3.5 sm:w-3 sm:h-3 rounded-full border border-black/15 shrink-0"
+              style={{ backgroundColor: activePaletteInfo.swatch }}
+            />
+            <Palette className="w-3.5 h-3.5 text-[var(--m3-primary)] hidden sm:block" />
+            <span className="hidden sm:inline">Tema</span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-70 hidden sm:block" />
+          </button>
+
+          {themeMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Pilihan Palet Warna Material 3"
+              className="m3-popover-animate origin-top-right absolute right-0 mt-1.5 w-60 max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-3 z-50"
+            >
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-2">
+                Palet Warna Material 3
+              </div>
+              <div className="space-y-1">
+                {THEME_PALETTES.map((palette) => {
+                  const selected = palette.id === themePalette;
+                  return (
+                    <button
+                      key={palette.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      onClick={() => onChangeThemePalette(palette.id)}
+                      className={`m3-tactile w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
+                          : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span
+                          className="w-4 h-4 rounded-full border border-black/15 shrink-0"
+                          style={{ backgroundColor: palette.swatch }}
+                        />
+                        <span>{palette.name}</span>
+                      </span>
+                      {selected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 pt-2.5 border-t border-[var(--m3-outline-variant)]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
+                  Mode Tampilan
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeThemeMode('light')}
+                    className={`m3-tactile h-9 sm:h-8 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border ${
+                      themeMode === 'light'
+                        ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]'
+                        : 'bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface-variant)] border-[var(--m3-outline-variant)]'
+                    }`}
+                  >
+                    <Sun className="w-3.5 h-3.5" />
+                    Terang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeThemeMode('dark')}
+                    className={`m3-tactile h-9 sm:h-8 rounded-full text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer border ${
+                      themeMode === 'dark'
+                        ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]'
+                        : 'bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface-variant)] border-[var(--m3-outline-variant)]'
+                    }`}
+                  >
+                    <Moon className="w-3.5 h-3.5" />
+                    Gelap
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Single Unified Export Dropdown */}
+        <div ref={exportMenuRef} className="relative flex items-center">
+          <button
+            type="button"
+            onClick={() => {
+              setExportMenuOpen((prev) => !prev);
+              setThemeMenuOpen(false);
+              setQuickOpen(false);
+            }}
+            disabled={isExporting}
+            aria-expanded={exportMenuOpen}
+            aria-haspopup="menu"
+            aria-label="Ekspor Dokumen"
+            className="m3-tactile h-8 w-8 sm:h-9 sm:w-auto sm:px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] disabled:opacity-60 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{isExporting ? 'Mengekspor...' : 'Ekspor'}</span>
+            <ChevronDown className="w-3.5 h-3.5 opacity-85 hidden sm:block" />
+          </button>
+
+          {exportMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Opsi Ekspor Dokumen"
+              className="m3-popover-animate origin-top-right absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-1.5 z-50"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                disabled={isExporting}
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  onExportDocx();
+                }}
+                className="m3-tactile w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
+                <div>
+                  <div>Unduh Word (.DOCX)</div>
+                  <div className="text-[10.5px] font-normal text-[var(--m3-on-surface-variant)]">
+                    Format Microsoft Word siap cetak
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  onPrintPdf();
+                }}
+                className="m3-tactile w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+              >
+                <Printer className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
+                <div>
+                  <div>Cetak / Simpan PDF</div>
+                  <div className="text-[10.5px] font-normal text-[var(--m3-on-surface-variant)]">
+                    Dialog cetak browser berhalaman
+                  </div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  onExportMarkdown();
+                }}
+                className="m3-tactile w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+              >
+                <FileCode2 className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
+                <div>
+                  <div>Unduh Markdown (.MD)</div>
+                  <div className="text-[10.5px] font-normal text-[var(--m3-on-surface-variant)]">
+                    Struktur naskah portabel (.md)
+                  </div>
+                </div>
+              </button>
+
+              <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setExportMenuOpen(false);
+                  onCopyPlainText();
+                }}
+                className="m3-tactile w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+              >
+                <Copy className="w-4 h-4 text-[var(--m3-on-surface-variant)] shrink-0" />
+                <span>Salin Teks</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};
