@@ -7,7 +7,12 @@ import {
   applyBibliographyHangingIndentHtml,
   computeTableGridPercentages,
   deduplicateImportedFrontMatter,
+  emuToCm,
+  emuToPx,
+  importDocxArrayBuffer,
   isTocEntryLine,
+  serializeTabStopsAttr,
+  splitHtmlIntoSections,
   stripLeadingIndentArtifactsFromHtml,
 } from './documentImporter';
 import {
@@ -16,7 +21,12 @@ import {
   generateTocEntries,
   stripLeadingParagraphWhitespaceAndTabs,
 } from './documentLogic';
-import { buildDocxUint8Array, computeDocxColumnWidthsDxa } from './docxExporter';
+import {
+  buildDocxUint8Array,
+  computeDocxColumnWidthsDxa,
+  parseTabStopsAttr,
+  readImageBinaryDimensions,
+} from './docxExporter';
 import { normalizePdfLineBreaks, plainTextToSanitizedHtml } from './pasteSanitizer';
 
 function extractParagraphXmlBlocks(documentXml: string): string[] {
@@ -451,4 +461,973 @@ test('Daftar Pustaka hanging indent (720/720 twips) and Unicode diacritics/super
     /w:left="720"[^>]*w:hanging="720"|w:hanging="720"[^>]*w:left="720"/.test(bibPara),
     `Daftar Pustaka entry must have exact 720/720 twips hanging indent, got: ${bibPara.slice(0, 260)}`
   );
+});
+
+/* Lightweight HTML DOMParser shim for Node.js unit testing of real htmlToDocxBlocks & splitHtmlIntoSections */
+interface MiniNode {
+  nodeType: number;
+  textContent: string;
+  parentElement: MiniElement | null;
+  childNodes: MiniNode[];
+  cloneNode(deep?: boolean): MiniNode;
+}
+
+class MiniTextNode implements MiniNode {
+  nodeType = 3;
+  parentElement: MiniElement | null = null;
+  childNodes: MiniNode[] = [];
+  constructor(public textContent: string) {}
+  cloneNode(): MiniTextNode {
+    return new MiniTextNode(this.textContent);
+  }
+}
+
+class MiniElement implements MiniNode {
+  nodeType = 1;
+  tagName: string;
+  localName: string;
+  parentElement: MiniElement | null = null;
+  childNodes: MiniNode[] = [];
+  attrs = new Map<string, string>();
+  rawAttrs = new Map<string, { name: string; localName: string; value: string }>();
+  style: Record<string, string> = {};
+  naturalWidth = 0;
+  naturalHeight = 0;
+
+  constructor(tag: string) {
+    this.tagName = tag.toUpperCase();
+    const colon = tag.indexOf(':');
+    this.localName = colon >= 0 ? tag.slice(colon + 1) : tag.toLowerCase();
+  }
+
+  get attributes(): Array<{ name: string; localName: string; value: string }> {
+    return Array.from(this.rawAttrs.values());
+  }
+
+  get children(): MiniElement[] {
+    return this.childNodes.filter((n): n is MiniElement => n.nodeType === 1);
+  }
+
+  get firstElementChild(): MiniElement | null {
+    return this.children[0] || null;
+  }
+
+  get textContent(): string {
+    return this.childNodes.map((n) => n.textContent).join('');
+  }
+
+  set textContent(val: string) {
+    this.childNodes = val ? [new MiniTextNode(val)] : [];
+  }
+
+  get innerHTML(): string {
+    return this.childNodes
+      .map((n) => (n.nodeType === 3 ? n.textContent : (n as MiniElement).outerHTML))
+      .join('');
+  }
+
+  set innerHTML(val: string) {
+    const parsed = parseMiniHtmlFragment(val);
+    this.childNodes = parsed;
+    for (const c of this.childNodes) c.parentElement = this;
+  }
+
+  get outerHTML(): string {
+    const tag = this.localName;
+    const styleEntries = Object.entries(this.style).filter(([, v]) => Boolean(v));
+    if (styleEntries.length > 0 && !this.attrs.has('style')) {
+      const css = styleEntries
+        .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)}:${v}`)
+        .join(';');
+      this.attrs.set('style', css);
+    }
+    const attrStr = Array.from(this.attrs.entries())
+      .map(([k, v]) => ` ${k}="${v.replace(/"/g, '&quot;')}"`)
+      .join('');
+    if (tag === 'br' || tag === 'hr' || tag === 'img' || tag === 'col') {
+      return `<${tag}${attrStr}/>`;
+    }
+    return `<${tag}${attrStr}>${this.innerHTML}</${tag}>`;
+  }
+
+  get classList() {
+    const tokens = () => (this.attrs.get('class') || '').split(/\s+/).filter(Boolean);
+    return {
+      contains: (cls: string) => tokens().includes(cls),
+      add: (...clsList: string[]) => {
+        const set = new Set(tokens());
+        clsList.forEach((c) => set.add(c));
+        this.attrs.set('class', Array.from(set).join(' '));
+      },
+    };
+  }
+
+  getAttribute(name: string): string | null {
+    return this.attrs.has(name.toLowerCase()) ? this.attrs.get(name.toLowerCase())! : null;
+  }
+
+  setAttribute(name: string, value: string): void {
+    const key = name.toLowerCase();
+    const colon = name.indexOf(':');
+    const local = colon >= 0 ? name.slice(colon + 1) : name;
+    this.attrs.set(key, value);
+    this.rawAttrs.set(name, { name, localName: local, value });
+    if (key === 'style') {
+      this.style = {};
+      for (const decl of value.split(';')) {
+        const idx = decl.indexOf(':');
+        if (idx <= 0) continue;
+        const prop = decl.slice(0, idx).trim().toLowerCase().replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+        const val = decl.slice(idx + 1).trim();
+        if (prop && val) this.style[prop] = val;
+      }
+    }
+  }
+
+  appendChild(node: MiniNode): MiniNode {
+    node.parentElement = this;
+    this.childNodes.push(node);
+    return node;
+  }
+
+  remove(): void {
+    if (!this.parentElement) return;
+    this.parentElement.childNodes = this.parentElement.childNodes.filter((n) => n !== this);
+    this.parentElement = null;
+  }
+
+  closest(selector: string): MiniElement | null {
+    const target = selector.trim().toLowerCase();
+    let cur: MiniElement | null = this;
+    while (cur) {
+      if (cur.localName === target) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  matchesSingle(sel: string): boolean {
+    const s = sel.trim();
+    if (!s) return false;
+    if (s.includes('>')) {
+      const [pSel, cSel] = s.split('>').map((x) => x.trim());
+      return Boolean(this.matchesSingle(cSel) && this.parentElement?.matchesSingle(pSel));
+    }
+    if (s.startsWith('.')) return this.classList.contains(s.slice(1));
+    return this.localName === s.toLowerCase();
+  }
+
+  querySelectorAll(selector: string): MiniElement[] {
+    const selectors = selector.split(',').map((s) => s.trim()).filter(Boolean);
+    const out: MiniElement[] = [];
+    const walk = (el: MiniElement) => {
+      for (const child of el.children) {
+        if (selectors.some((s) => child.matchesSingle(s))) out.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return out;
+  }
+
+  querySelector(selector: string): MiniElement | null {
+    return this.querySelectorAll(selector)[0] || null;
+  }
+
+  cloneNode(deep = false): MiniElement {
+    const copy = new MiniElement(this.localName);
+    for (const [k, v] of this.attrs.entries()) copy.setAttribute(k, v);
+    if (deep) {
+      for (const ch of this.childNodes) copy.appendChild(ch.cloneNode(true));
+    }
+    return copy;
+  }
+}
+
+function decodeBasicEntities(raw: string): string {
+  return raw
+    .replace(/&nbsp;/g, '\u00a0')
+    .replace(/&emsp;/g, '\u2003')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+}
+
+function parseMiniHtmlFragment(html: string, isXml = false): MiniNode[] {
+  const cleaned = html.replace(/<\?[\s\S]*?\?>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  const root = new MiniElement('root');
+  const stack: MiniElement[] = [root];
+  const voidTags = new Set(['br', 'hr', 'img', 'col', 'input', 'meta', 'link']);
+  const tokenRe = /<(\/?)([a-zA-Z0-9:_-]+)([^>]*?)(\/?)>|([^<]+)/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenRe.exec(cleaned)) !== null) {
+    if (match[5] !== undefined) {
+      stack[stack.length - 1].appendChild(new MiniTextNode(decodeBasicEntities(match[5])));
+      continue;
+    }
+    const isClose = match[1] === '/';
+    const rawTag = match[2];
+    const colon = rawTag.indexOf(':');
+    const localTag = colon >= 0 ? rawTag.slice(colon + 1) : rawTag.toLowerCase();
+    const rawAttrs = match[3] || '';
+    const isSelfClose = match[4] === '/' || (!isXml && voidTags.has(localTag));
+
+    if (isClose) {
+      for (let i = stack.length - 1; i >= 1; i--) {
+        if (stack[i].localName === localTag) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+
+    const el = new MiniElement(rawTag);
+    const attrRe = /([a-zA-Z0-9:_-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+    let aMatch: RegExpExecArray | null;
+    while ((aMatch = attrRe.exec(rawAttrs)) !== null) {
+      const aName = aMatch[1];
+      const aVal = decodeBasicEntities(aMatch[2] ?? aMatch[3] ?? aMatch[4] ?? '');
+      el.setAttribute(aName, aVal);
+    }
+    stack[stack.length - 1].appendChild(el);
+    if (!isSelfClose) stack.push(el);
+  }
+  return root.childNodes;
+}
+
+class MiniDOMParser {
+  parseFromString(input: string, mimeType = 'text/html'): { body: MiniElement; documentElement: MiniElement | null } {
+    const isXml = /xml/i.test(mimeType);
+    const nodes = parseMiniHtmlFragment(input, isXml);
+    const body = new MiniElement('body');
+    for (const n of nodes) body.appendChild(n);
+    return { body, documentElement: body.firstElementChild };
+  }
+}
+
+async function withDomShim<T>(fn: () => Promise<T> | T): Promise<T> {
+  const g = globalThis as Record<string, unknown>;
+  const prevDOMParser = g.DOMParser;
+  const prevNode = g.Node;
+  g.DOMParser = MiniDOMParser;
+  g.Node = { ELEMENT_NODE: 1, TEXT_NODE: 3 };
+  try {
+    return await fn();
+  } finally {
+    if (prevDOMParser === undefined) delete g.DOMParser;
+    else g.DOMParser = prevDOMParser;
+    if (prevNode === undefined) delete g.Node;
+    else g.Node = prevNode;
+  }
+}
+
+function makeSyntheticPngBytes(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(24);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(8, 13, false); // IHDR length
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12); // "IHDR"
+  view.setUint32(16, width, false);
+  view.setUint32(20, height, false);
+  return bytes;
+}
+
+function makeSyntheticJpegBytes(width: number, height: number): Uint8Array {
+  // Minimal SOI + SOF0 segment with exact height & width
+  const bytes = new Uint8Array(15);
+  bytes[0] = 0xff;
+  bytes[1] = 0xd8; // SOI
+  bytes[2] = 0xff;
+  bytes[3] = 0xc0; // SOF0
+  const view = new DataView(bytes.buffer);
+  view.setUint16(4, 11, false); // segment length
+  bytes[6] = 8; // precision
+  view.setUint16(7, height, false);
+  view.setUint16(9, width, false);
+  return bytes;
+}
+
+test('Square and portrait images preserve exact natural aspect ratios (no 0.62 distortion)', async () => {
+  // 1. EMU conversion accuracy (1 inch = 914400 EMU = 2.54 cm = 96 px)
+  assert.equal(emuToCm(914400), 2.54);
+  assert.equal(emuToPx(914400), 96);
+
+  // 2. Binary header dimension decoding for PNG (1:1 & 1:2) and JPEG (2:3)
+  const squarePng = makeSyntheticPngBytes(200, 200);
+  const portraitPng = makeSyntheticPngBytes(150, 300);
+  const portraitJpg = makeSyntheticJpegBytes(400, 600);
+  assert.deepEqual(readImageBinaryDimensions(squarePng, 'png'), { width: 200, height: 200 });
+  assert.deepEqual(readImageBinaryDimensions(portraitPng, 'png'), { width: 150, height: 300 });
+  assert.deepEqual(readImageBinaryDimensions(portraitJpg, 'jpg'), { width: 400, height: 600 });
+
+  // 3. Real DOCX export computes wp:extent cx/cy from true aspect ratio instead of 0.62
+  const squareUrl = `data:image/png;base64,${Buffer.from(squarePng).toString('base64')}`;
+  const portraitUrl = `data:image/png;base64,${Buffer.from(portraitPng).toString('base64')}`;
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    sections: [
+      {
+        id: 'bab-img',
+        title: 'Uji Gambar',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        contentHtml:
+          `<p class="no-indent"><img src="${squareUrl}" style="width:4cm" alt="Logo Persegi"/></p>` +
+          `<p class="no-indent"><img src="${portraitUrl}" style="width:3cm" alt="Foto Potret"/></p>`,
+      },
+    ],
+  };
+
+  const docXml = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return (await zip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  const extents = Array.from(docXml.matchAll(/<wp:extent\s+cx="(\d+)"\s+cy="(\d+)"/g)).map((m) => ({
+    cx: Number(m[1]),
+    cy: Number(m[2]),
+  }));
+  assert.equal(extents.length, 2, 'Exported DOCX must contain two wp:extent image entries');
+
+  // Square logo (200x200): ratio must be 1.00 (never 0.62)
+  const sqRatio = extents[0].cy / extents[0].cx;
+  assert.ok(Math.abs(sqRatio - 1) < 0.02, `Square image ratio must stay ~1.0, got ${sqRatio.toFixed(3)}`);
+
+  // Portrait image (150x300): ratio must be 2.00 (never 0.62)
+  const portRatio = extents[1].cy / extents[1].cx;
+  assert.ok(Math.abs(portRatio - 2) < 0.02, `Portrait image ratio must stay ~2.0, got ${portRatio.toFixed(3)}`);
+});
+
+test('Empty spacer paragraphs (<p><br/></p> / <w:p/>) survive both import section splitting and DOCX export', async () => {
+  const html =
+    '<p class="no-indent">Hormat kami,</p>' +
+    '<p class="no-indent empty-spacer"><br/></p>' +
+    '<p class="no-indent empty-spacer"><br/></p>' +
+    '<p class="no-indent"><strong>Aulia Rahman</strong></p>';
+
+  const docXml = await withDomShim(async () => {
+    const sections = splitHtmlIntoSections(html, 'Surat Resmi', true);
+    assert.equal(sections.length, 1);
+    const spacerCount = (sections[0].contentHtml.match(/empty-spacer/g) || []).length;
+    assert.equal(spacerCount, 2, 'Importer splitHtmlIntoSections must keep both empty spacer paragraphs');
+
+    const base = createDocumentFromTemplate('kosong');
+    const doc: AwanDocument = { ...base, sections };
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return (await zip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  const paragraphs = extractParagraphXmlBlocks(docXml);
+  const startIdx = paragraphs.findIndex((p) => getParagraphPlainText(p).includes('Hormat kami,'));
+  const endIdx = paragraphs.findIndex((p) => getParagraphPlainText(p).includes('Aulia Rahman'));
+  assert.ok(startIdx >= 0 && endIdx > startIdx, 'Start and signature paragraphs must exist in exported XML');
+  const betweenEmpty = paragraphs
+    .slice(startIdx + 1, endIdx)
+    .filter((p) => getParagraphPlainText(p).trim() === '');
+  assert.equal(betweenEmpty.length, 2, 'Exported DOCX must preserve both empty spacer <w:p/> paragraphs');
+});
+
+test('Coordinate tab stops, highlight, paragraph shading/border, exact line-height, and <font> tag export cleanly to OOXML', async () => {
+  // 1. Roundtrip serialization of tab stops
+  const serialized = serializeTabStopsAttr([
+    { posTwips: 2835, val: 'left', leader: 'none' },
+    { posTwips: 7937, val: 'right', leader: 'dot' },
+  ]);
+  const parsedTabs = parseTabStopsAttr(serialized);
+  assert.equal(parsedTabs.length, 2);
+  assert.equal(parsedTabs[0].type, 'left');
+  assert.equal(parsedTabs[1].type, 'right');
+  assert.equal(parsedTabs[1].leader, 'dot');
+
+  // 2. Full export of tab stops + highlight + shading + border + exact pt line-height + allCaps + <font>
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    sections: [
+      {
+        id: 'bab-props',
+        title: 'Properti Paragraf',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        contentHtml:
+          `<p class="no-indent tab-preserved" data-tab-stops="${serialized}" ` +
+          `style="background-color:#FEF9C3;border-bottom:1.5pt solid #0B57D0;line-height:18pt">` +
+          `Item\t<mark>Penting</mark>\t<font face="Georgia" size="4" color="#B91C1C">Merah</font> ` +
+          `<span style="text-transform:uppercase">kapital</span></p>`,
+      },
+    ],
+  };
+
+  const docXml = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return (await zip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  const targetP = extractParagraphXmlBlocks(docXml).find((p) => getParagraphPlainText(p).includes('Penting'));
+  assert.ok(targetP, 'Target styled paragraph must exist in word/document.xml');
+  assert.ok(/<w:tab\b[^>]*w:val="right"[^>]*w:leader="dot"/.test(targetP), 'Coordinate right dot-leader tab stop must export');
+  assert.ok(/<w:shd\b[^>]*w:fill="FEF9C3"/.test(targetP), 'Paragraph shading #FEF9C3 must export');
+  assert.ok(/<w:pBdr>[\s\S]*?<w:bottom\b[^>]*w:color="0B57D0"/.test(targetP), 'Paragraph bottom border must export');
+  assert.ok(/w:line="360"[^>]*w:lineRule="exact"|w:lineRule="exact"[^>]*w:line="360"/.test(targetP), 'Exact 18pt line-height must export as 360 twips exact');
+  assert.ok(/<w:shd\b[^>]*w:fill="FFFF00"/.test(targetP), '<mark> highlight must export yellow run shading');
+  assert.ok(targetP.includes('Georgia'), '<font face="Georgia"> must export font family');
+  assert.ok(/w:sz\s+w:val="28"/.test(targetP), '<font size="4"> must export as 14pt (28 half-pt)');
+  assert.ok(/w:color\s+w:val="B91C1C"/.test(targetP), '<font color="#B91C1C"> must export text color');
+  assert.ok(/<w:caps\b/.test(targetP), 'text-transform:uppercase must export <w:caps/>');
+});
+
+test('Table properties (vertical-align top, custom width, cell border, full font size, no forced cantSplit on long rows, no extra blank paragraph)', async () => {
+  const longText = 'Penjelasan sangat panjang untuk baris tabel multi-baris. '.repeat(8); // > 400 chars
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    pageSetup: {
+      ...base.pageSetup,
+      defaultFontSizePt: 12,
+    },
+    sections: [
+      {
+        id: 'bab-tbl',
+        title: 'Tabel Standar',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        contentHtml:
+          `<table class="academic-table" style="width:80%;margin-left:auto;margin-right:auto">` +
+          `<colgroup><col style="width:30%"/><col style="width:70%"/></colgroup>` +
+          `<thead><tr><th>Kolom A</th><th>Kolom B</th></tr></thead>` +
+          `<tbody>` +
+          `<tr><td style="border-bottom:2pt double #111111">Sel Pendek</td><td>Ringkas</td></tr>` +
+          `<tr><td>Uraian Panjang</td><td>${longText}</td></tr>` +
+          `</tbody></table>` +
+          `<p class="no-indent">Langsung setelah tabel.</p>`,
+      },
+    ],
+  };
+
+  const docXml = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return (await zip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  const tblMatch = docXml.match(/<w:tbl>[\s\S]*?<\/w:tbl>/);
+  assert.ok(tblMatch, 'Exported DOCX must contain a <w:tbl>');
+  const tblXml = tblMatch[0];
+
+  // Center alignment and 80% custom width (less than full 11906 - 2268 - 1701 = 7937 twips)
+  assert.ok(/<w:jc\s+w:val="center"\s*\/>/.test(tblXml), 'Table must preserve centered alignment');
+  const tblWMatch = tblXml.match(/<w:tblW\b[^>]*w:w="(\d+)"/);
+  assert.ok(tblWMatch && Number(tblWMatch[1]) < 7800, `80% table width must be smaller than full page width, got ${tblWMatch?.[1]}`);
+
+  // Default vertical-align must be top (matching browser CSS)
+  assert.ok(/<w:vAlign\s+w:val="top"\s*\/>/.test(tblXml), 'Table cells must default to vertical-align: top');
+
+  // Cell font size must stay full 12pt (24 half-pt), not shrunk to 11pt (22)
+  assert.ok(/w:sz\s+w:val="24"/.test(tblXml), 'Table cell text must keep full 12pt (24 half-pt)');
+  assert.equal(/w:sz\s+w:val="22"/.test(tblXml), false, 'Table cell text must not shrink by 1pt to 22 half-pt');
+
+  // Custom double bottom border on cell
+  assert.ok(/<w:tcBorders>[\s\S]*?<w:bottom\b[^>]*w:val="double"/.test(tblXml), 'Per-cell double bottom border must export');
+
+  // Long multi-line row (> 280 chars) must NOT force <w:cantSplit/>
+  const trBlocks = tblXml.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || [];
+  assert.equal(trBlocks.length, 3);
+  assert.equal(/<w:cantSplit\b/.test(trBlocks[2]), false, 'Long multi-line table row must not force <w:cantSplit/>');
+
+  // No synthetic empty paragraph injected immediately after </w:tbl>
+  const afterTable = docXml.slice(docXml.indexOf('</w:tbl>') + '</w:tbl>'.length);
+  const firstParaAfterTable = extractParagraphXmlBlocks(afterTable)[0] || '';
+  assert.equal(
+    getParagraphPlainText(firstParaAfterTable).trim(),
+    'Langsung setelah tabel.',
+    'Must not append an extra synthetic empty paragraph after a table'
+  );
+});
+
+test('Imported Word heading (12pt left-aligned mixed-case) is preserved and NOT forced to 14pt CENTER UPPERCASE', async () => {
+  const importedHtml =
+    '<h1 style="text-align:left;font-size:12pt;color:#1E3A8A">Ringkasan Eksekutif Proyek</h1>' +
+    '<p class="no-indent">Isi laporan eksekutif standar perusahaan.</p>';
+
+  const { sections, docXml } = await withDomShim(async () => {
+    const secs = splitHtmlIntoSections(importedHtml, 'Laporan', true);
+    const base = createDocumentFromTemplate('kosong');
+    const doc: AwanDocument = {
+      ...base,
+      importedFromWord: true,
+      sections: secs,
+    };
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = (await zip.file('word/document.xml')?.async('string')) || '';
+    return { sections: secs, docXml: xml };
+  });
+
+  assert.equal(sections[0].title, 'Ringkasan Eksekutif Proyek', 'Imported heading must keep mixed casing');
+  assert.equal(sections[0].preserveOriginalStyle, true, 'Imported heading must mark preserveOriginalStyle=true');
+  assert.ok(sections[0].headingStyleCss?.includes('text-align:left'));
+  assert.ok(sections[0].headingStyleCss?.includes('font-size:12pt'));
+
+  const headingP = extractParagraphXmlBlocks(docXml).find((p) =>
+    getParagraphPlainText(p).includes('Ringkasan Eksekutif Proyek')
+  );
+  assert.ok(headingP, 'Exported DOCX must contain mixed-case heading text');
+  assert.equal(docXml.includes('RINGKASAN EKSEKUTIF PROYEK'), false, 'Heading must NOT be forced to UPPERCASE');
+  assert.ok(/<w:jc\s+w:val="left"\s*\/>/.test(headingP), 'Heading must remain left-aligned (not CENTER)');
+  assert.ok(/<w:sz\s+w:val="24"\s*\/>/.test(headingP), 'Heading must remain 12pt / 24 half-pt (not 14pt / 28)');
+  assert.ok(/<w:color\s+w:val="1E3A8A"\s*\/>/.test(headingP), 'Heading must keep original color #1E3A8A');
+});
+
+async function buildMinimalDocxArrayBuffer(files: Record<string, string>): Promise<ArrayBuffer> {
+  const zip = new JSZip();
+  for (const [path, content] of Object.entries(files)) {
+    zip.file(path, content);
+  }
+  return zip.generateAsync({ type: 'arraybuffer' });
+}
+
+test('Regression 1: Footnotes export natively to word/footnotes.xml (never injected mid-paragraph and no raw [1] brackets)', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+            <w:r><w:t>BAB I</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:r><w:t>Pendapat utama ini merujuk pada sumber primer</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="1"/></w:r>
+            <w:r><w:t> serta kajian lanjutan</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="2"/></w:r>
+            <w:r><w:t>.</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Paragraf kedua harus langsung menyambung tanpa disisipi isi catatan kaki.</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/footnotes.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
+        <w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>
+        <w:footnote w:id="1"><w:p><w:r><w:t>Ahmad, Metodologi Penelitian Modern, Jakarta: Pustaka Ilmu, 2023, hlm. 45.</w:t></w:r></w:p></w:footnote>
+        <w:footnote w:id="2"><w:p><w:r><w:t>Siti Rahma, Analisis Data Kualitatif, Bandung: Media Edu, 2024, hlm. 112.</w:t></w:r></w:p></w:footnote>
+      </w:footnotes>`,
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      </w:styles>`,
+  });
+
+  const { importedDoc, exportedDocXml, exportedFootnotesXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiFootnote.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      exportedDocXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      exportedFootnotesXml: (await outZip.file('word/footnotes.xml')?.async('string')) || '',
+    };
+  });
+
+  // 1. Importer keeps footnotes in structured doc.footnotes map, NOT inside body HTML, and without [1] brackets
+  assert.ok(importedDoc.footnotes?.['1']?.includes('Metodologi Penelitian Modern'));
+  assert.ok(importedDoc.footnotes?.['2']?.includes('Analisis Data Kualitatif'));
+  const combinedBodyHtml = importedDoc.sections.map((s) => s.contentHtml).join('');
+  assert.ok(combinedBodyHtml.includes('data-footnote-id="1"'), 'Body HTML must embed structured data-footnote-id="1"');
+  assert.ok(combinedBodyHtml.includes('data-footnote-id="2"'), 'Body HTML must embed structured data-footnote-id="2"');
+  assert.equal(combinedBodyHtml.includes('[1]'), false, 'Body HTML must NOT contain raw [1] bracket text');
+  assert.equal(combinedBodyHtml.includes('[2]'), false, 'Body HTML must NOT contain raw [2] bracket text');
+  assert.equal(combinedBodyHtml.includes('Metodologi Penelitian Modern'), false, 'Footnote body must NOT be injected into main paragraphs');
+  assert.equal(combinedBodyHtml.includes('academic-footnote'), false, 'No mid-body academic-footnote div should be emitted');
+
+  // 2. Exporter creates native word/footnotes.xml + <w:footnoteReference> in word/document.xml
+  assert.ok(exportedFootnotesXml.includes('Metodologi Penelitian Modern'), 'Native word/footnotes.xml must contain footnote 1');
+  assert.ok(exportedFootnotesXml.includes('Analisis Data Kualitatif'), 'Native word/footnotes.xml must contain footnote 2');
+  assert.ok(/<w:footnoteReference\s+w:id="1"\s*\/>/.test(exportedDocXml), 'word/document.xml must emit native footnoteReference id=1');
+  assert.ok(/<w:footnoteReference\s+w:id="2"\s*\/>/.test(exportedDocXml), 'word/document.xml must emit native footnoteReference id=2');
+  assert.equal(exportedDocXml.includes('Metodologi Penelitian Modern'), false, 'Footnote text must NOT leak into word/document.xml body');
+  assert.equal(exportedDocXml.includes('[1]'), false, 'Exported word/document.xml must NOT contain raw [1]');
+});
+
+test('Regression 2: Footer and page-number text ("i") never leak into document body paragraphs', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                  xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+                  xmlns:v="urn:schemas-microsoft-com:vml"
+                  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:body>
+          <w:p><w:r><w:t>MAKALAH</w:t></w:r></w:p>
+          <w:p><w:r><w:t>UNIVERSITAS CONTOH NUSANTARA</w:t></w:r></w:p>
+          <w:sdt>
+            <w:sdtPr><w:docPartObj><w:docPartGallery w:val="Page Numbers (Bottom of Page)"/></w:docPartObj></w:sdtPr>
+            <w:sdtContent><w:p><w:r><w:t>i</w:t></w:r></w:p></w:sdtContent>
+          </w:sdt>
+          <w:p>
+            <w:r>
+              <mc:AlternateContent>
+                <mc:Choice><w:drawing><wps:txbx><w:txbxContent><w:p><w:r><w:t>i</w:t></w:r></w:p></w:txbxContent></wps:txbx></w:drawing></mc:Choice>
+                <mc:Fallback><w:pict><v:textbox><w:txbxContent><w:p><w:r><w:t>i</w:t></w:r></w:p></w:txbxContent></v:textbox></w:pict></mc:Fallback>
+              </mc:AlternateContent>
+            </w:r>
+          </w:p>
+          <w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>i</w:t></w:r></w:fldSimple></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr><w:r><w:t>i</w:t></w:r></w:p>
+          <w:p><w:r><w:t>KATA PENGANTAR</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Puji syukur ke hadirat Tuhan Yang Maha Esa atas terselesaikannya makalah ini.</w:t></w:r></w:p>
+          <w:sectPr>
+            <w:footerReference w:type="default" r:id="rIdF1"/>
+            <w:pgSz w:w="11906" w:h="16838"/>
+            <w:pgNumType w:fmt="lowerRoman"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/_rels/document.xml.rels': `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdF1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+      </Relationships>`,
+    'word/footer1.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:p><w:r><w:t>i</w:t></w:r></w:p>
+      </w:ftr>`,
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/></w:style>
+      </w:styles>`,
+  });
+
+  const { importedDoc, exportedDocXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiNoLeak.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      exportedDocXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const bodyParagraphs = extractParagraphXmlBlocks(exportedDocXml);
+  const leakedRomanParas = bodyParagraphs.filter((p) => getParagraphPlainText(p).trim().toLowerCase() === 'i');
+  assert.equal(leakedRomanParas.length, 0, 'No standalone Roman page number "i" may leak into document body');
+  assert.equal(importedDoc.footerText, '', 'Standalone Roman numeral in footer.xml must not pollute footerText');
+});
+
+test('Regression 3: Numbered lists (1., 2., 3.) keep full numbering sequence without losing 2. and 3. across roundtrip', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Rumusan Masalah</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="5"/></w:numPr></w:pPr><w:r><w:t>Pertanyaan kesatu tentang sistem.</w:t></w:r></w:p>
+          <w:p/>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="5"/></w:numPr></w:pPr><w:r><w:t>Pertanyaan kedua tentang evaluasi.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="5"/></w:numPr></w:pPr><w:r><w:t>Pertanyaan ketiga tentang rekomendasi.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Daftar manual berikut:</w:t></w:r></w:p>
+          <w:p><w:r><w:t>1. Langkah manual pertama.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>2. Langkah manual kedua.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>3. Langkah manual ketiga.</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="1">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="5"><w:abstractNumId w:val="1"/></w:num>
+      </w:numbering>`,
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      </w:styles>`,
+  });
+
+  const { importedDoc, exportedDocXml, exportedNumXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiList.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      exportedDocXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      exportedNumXml: (await outZip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  // 1. Importer preserves start="2" when an OOXML numbered list resumes after a spacer, and groups manual 1., 2., 3.
+  const bodyHtml = importedDoc.sections.map((s) => s.contentHtml).join('');
+  assert.ok(bodyHtml.includes('start="2"'), 'Resumed OOXML numbered list after spacer must preserve start="2"');
+  assert.ok(bodyHtml.includes('<li>Pertanyaan kedua tentang evaluasi.</li>'));
+  assert.ok(bodyHtml.includes('<li>Pertanyaan ketiga tentang rekomendasi.</li>'));
+  assert.ok(bodyHtml.includes('<li>Langkah manual kedua.</li>'));
+  assert.ok(bodyHtml.includes('<li>Langkah manual ketiga.</li>'));
+
+  // 2. Exporter emits valid <w:numPr> on ALL items (1., 2., 3.) and start="2" in word/numbering.xml
+  const paragraphs = extractParagraphXmlBlocks(exportedDocXml);
+  const checkHasNumPr = (needle: string) => {
+    const p = paragraphs.find((blk) => getParagraphPlainText(blk).includes(needle));
+    assert.ok(p, `Paragraph "${needle}" must exist in exported DOCX`);
+    assert.ok(/<w:numPr>[\s\S]*?<w:numId\s+w:val="\d+"/.test(p), `Paragraph "${needle}" must retain <w:numPr> numbering`);
+    return p;
+  };
+  checkHasNumPr('Pertanyaan kesatu');
+  const p2 = checkHasNumPr('Pertanyaan kedua');
+  const p3 = checkHasNumPr('Pertanyaan ketiga');
+  const p2NumId = p2.match(/<w:numId\s+w:val="(\d+)"/)?.[1];
+  const p3NumId = p3.match(/<w:numId\s+w:val="(\d+)"/)?.[1];
+  assert.equal(p2NumId, p3NumId, 'Items 2. and 3. must share the same numId');
+  assert.ok(/w:start\s+w:val="2"/.test(exportedNumXml), 'word/numbering.xml must declare start="2" for resumed list');
+
+  const m1 = checkHasNumPr('Langkah manual pertama');
+  const m2 = checkHasNumPr('Langkah manual kedua');
+  const m3 = checkHasNumPr('Langkah manual ketiga');
+  const m1Id = m1.match(/<w:numId\s+w:val="(\d+)"/)?.[1];
+  assert.equal(m2.match(/<w:numId\s+w:val="(\d+)"/)?.[1], m1Id, 'Manual item 2 must share numId with item 1');
+  assert.equal(m3.match(/<w:numId\s+w:val="(\d+)"/)?.[1], m1Id, 'Manual item 3 must share numId with item 1');
+});
+
+test('Regression 4: Line breaks (<w:br/> / 2-line headings) inside headings are preserved 2-way', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr><w:pStyle w:val="Heading1"/><w:jc w:val="center"/></w:pPr>
+            <w:r><w:t>BAB I</w:t><w:br/><w:t>PENDAHULUAN</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Isi pendahuluan.</w:t></w:r></w:p>
+          <w:p>
+            <w:pPr><w:pStyle w:val="Heading1"/><w:jc w:val="center"/></w:pPr>
+            <w:r><w:t>BAB II</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:pStyle w:val="Heading1"/><w:jc w:val="center"/></w:pPr>
+            <w:r><w:t>TINJAUAN PUSTAKA</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Isi tinjauan pustaka.</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      </w:styles>`,
+  });
+
+  const { importedDoc, exportedDocXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiHeadingBreak.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      exportedDocXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.equal(importedDoc.sections[0].title, 'BAB I\nPENDAHULUAN', 'Inline <w:br/> inside heading must preserve newline');
+  assert.equal(importedDoc.sections[1].title, 'BAB II\nTINJAUAN PUSTAKA', '2-line merged Bab heading must preserve newline');
+
+  const paragraphs = extractParagraphXmlBlocks(exportedDocXml);
+  const bab1P = paragraphs.find((p) => getParagraphPlainText(p).includes('BAB I') && getParagraphPlainText(p).includes('PENDAHULUAN'));
+  const bab2Line1 = paragraphs.find((p) => getParagraphPlainText(p).trim() === 'BAB II');
+  const bab2Line2 = paragraphs.find((p) => getParagraphPlainText(p).trim() === 'TINJAUAN PUSTAKA');
+  assert.ok(bab1P && /<w:br\s*\/>/.test(bab1P), 'Exported BAB I heading must contain <w:br/> line break between lines');
+  assert.ok(bab2Line1 && bab2Line2, '2-paragraph imported BAB II + TINJAUAN PUSTAKA must stay 2 distinct paragraphs (never glued)');
+  assert.equal(exportedDocXml.includes('BAB IPENDAHULUAN'), false, 'Must never glue BAB I and PENDAHULUAN');
+  assert.equal(exportedDocXml.includes('BAB IITINJAUAN PUSTAKA'), false, 'Must never glue BAB II and TINJAUAN PUSTAKA');
+});
+
+test('XML Audit: BAB II\\nMETODE KAJIAN exports <w:br/> (never glued BAB IIMETODE KAJIAN) and TOC keeps space', async () => {
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    importedFromWord: true,
+    sections: [
+      {
+        id: 'toc-audit',
+        title: 'DAFTAR ISI',
+        kind: 'daftar_isi',
+        region: 'front',
+        contentHtml: '',
+      },
+      {
+        id: 'bab-2-preserved',
+        title: 'BAB II\nMETODE KAJIAN',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        headingStyleCss: 'text-align:center;font-size:12pt;color:#000000',
+        contentHtml: '<p class="no-indent">Uraian metode kajian.</p>',
+      },
+      {
+        id: 'bab-3-verbatim',
+        title: 'BAB III\nPEMBAHASAN',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        headingInContent: true,
+        contentHtml:
+          '<h1 style="text-align:center;font-size:12pt;color:#000000">BAB III<br/>PEMBAHASAN</h1>' +
+          '<p class="no-indent">Uraian pembahasan.</p>',
+      },
+      {
+        id: 'bab-4-verbatim',
+        title: 'BAB IV\nKESIMPULAN',
+        kind: 'bab',
+        region: 'body',
+        preserveOriginalStyle: true,
+        headingInContent: true,
+        contentHtml:
+          '<h1 style="text-align:center;font-size:12pt;color:#000000">BAB IV<br/>KESIMPULAN</h1>' +
+          '<p class="no-indent">Uraian kesimpulan.</p>',
+      },
+    ],
+  };
+
+  const docXml = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return (await zip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  // Never glued anywhere in XML
+  assert.equal(docXml.includes('BAB IIMETODE KAJIAN'), false);
+  assert.equal(docXml.includes('BAB IIIPEMBAHASAN'), false);
+  assert.equal(docXml.includes('BAB IVKESIMPULAN'), false);
+
+  // Every heading paragraph must have an explicit <w:br/> between BAB label and title
+  const paragraphs = extractParagraphXmlBlocks(docXml);
+  const checkBrBetween = (line1: string, line2: string) => {
+    const p = paragraphs.find(
+      (blk) =>
+        !blk.includes('w:leader="dot"') &&
+        blk.includes(line1) &&
+        blk.includes(line2)
+    );
+    assert.ok(p, `Heading paragraph for "${line1} / ${line2}" must exist`);
+    assert.ok(
+      new RegExp(`${line1}[\\s\\S]*?<w:br\\s*/>[\\s\\S]*?${line2}`).test(p),
+      `Heading "${line1}" and "${line2}" must be separated by <w:br/> in word/document.xml`
+    );
+  };
+  checkBrBetween('BAB II', 'METODE KAJIAN');
+  checkBrBetween('BAB III', 'PEMBAHASAN');
+  checkBrBetween('BAB IV', 'KESIMPULAN');
+
+  // TOC lines must have at least one separating space ("BAB II METODE KAJIAN")
+  const tocLines = paragraphs.filter((p) => p.includes('w:leader="dot"')).map(getParagraphPlainText);
+  assert.ok(tocLines.some((t) => t.includes('BAB II METODE KAJIAN')), 'TOC must keep separating space in BAB II METODE KAJIAN');
+  assert.ok(tocLines.some((t) => t.includes('BAB III PEMBAHASAN')), 'TOC must keep separating space in BAB III PEMBAHASAN');
+  assert.ok(tocLines.some((t) => t.includes('BAB IV KESIMPULAN')), 'TOC must keep separating space in BAB IV KESIMPULAN');
+});
+
+test('XML Audit: 3-item <ol> has matching w:numPr & word/numbering.xml definition, and isolated manual 2./3. prefixes are never stripped', async () => {
+  // 1. Direct export of a 3-item <ol> verifies exact numId <-> abstractNumId <-> decimal definition in word/numbering.xml
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    importedFromWord: true,
+    sections: [
+      {
+        id: 'bab-ol-audit',
+        title: 'Daftar Bernomor',
+        kind: 'bab',
+        region: 'body',
+        headingInContent: true,
+        contentHtml:
+          '<h1 style="text-align:left;font-size:12pt;color:#000000">Daftar Bernomor</h1>' +
+          '<ol><li>Butir kesatu daftar.</li><li>Butir kedua daftar.</li><li>Butir ketiga daftar.</li></ol>',
+      },
+    ],
+  };
+
+  const { docXml, numXml } = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return {
+      docXml: (await zip.file('word/document.xml')?.async('string')) || '',
+      numXml: (await zip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const item1 = paras.find((p) => getParagraphPlainText(p).includes('Butir kesatu daftar.')) || '';
+  const item2 = paras.find((p) => getParagraphPlainText(p).includes('Butir kedua daftar.')) || '';
+  const item3 = paras.find((p) => getParagraphPlainText(p).includes('Butir ketiga daftar.')) || '';
+  const id1 = item1.match(/<w:numPr>[\s\S]*?<w:numId\s+w:val="(\d+)"/)?.[1];
+  const id2 = item2.match(/<w:numPr>[\s\S]*?<w:numId\s+w:val="(\d+)"/)?.[1];
+  const id3 = item3.match(/<w:numPr>[\s\S]*?<w:numId\s+w:val="(\d+)"/)?.[1];
+  assert.ok(id1 && id2 && id3, 'All 3 <ol> items must have valid <w:numPr><w:numId>');
+  assert.equal(id2, id1, 'Item 2 must share exact numId with Item 1');
+  assert.equal(id3, id1, 'Item 3 must share exact numId with Item 1');
+
+  // Verify word/numbering.xml actually defines that exact numId -> abstractNumId -> decimal %1.
+  const numEntryRe = new RegExp(`<w:num\\s+w:numId="${id1}"[^>]*>[\\s\\S]*?<w:abstractNumId\\s+w:val="(\\d+)"`);
+  const absId = numXml.match(numEntryRe)?.[1];
+  assert.ok(absId, `word/numbering.xml must define <w:num w:numId="${id1}"> pointing to an abstractNumId`);
+  const absEntryRe = new RegExp(`<w:abstractNum\\s+w:abstractNumId="${absId}"[\\s\\S]*?</w:abstractNum>`);
+  const absBlock = numXml.match(absEntryRe)?.[0] || '';
+  assert.ok(/<w:numFmt\s+w:val="decimal"\s*\/>/.test(absBlock), 'Referenced abstractNum must use decimal format');
+  assert.ok(/<w:lvlText\s+w:val="%1\."\s*\/>/.test(absBlock), 'Referenced abstractNum must use "%1." level text');
+
+  // 2. Roundtrip import of numStyleLink OOXML list + isolated manual "2." / "3." paragraphs (not inside <ol>)
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:r><w:t>Paragraf pengantar.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>2. Poin kedua terpisah tanpa 1.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>3. Poin ketiga terpisah tanpa 1.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="9"/></w:numPr></w:pPr><w:r><w:t>Linked item satu</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="9"/></w:numPr></w:pPr><w:r><w:t>Linked item dua</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="9"/></w:numPr></w:pPr><w:r><w:t>Linked item tiga</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="10">
+          <w:styleLink w:val="CustomNumStyle"/>
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        </w:abstractNum>
+        <w:abstractNum w:abstractNumId="11">
+          <w:numStyleLink w:val="CustomNumStyle"/>
+        </w:abstractNum>
+        <w:num w:numId="9"><w:abstractNumId w:val="11"/></w:num>
+      </w:numbering>`,
+  });
+
+  const { importedHtml, roundtripXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiNumStyleLink.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedHtml: imported.document.sections.map((s) => s.contentHtml).join(''),
+      roundtripXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  // Isolated manual "2." and "3." must NEVER have their prefix stripped
+  assert.ok(importedHtml.includes('2. Poin kedua terpisah tanpa 1.'), 'Isolated manual "2." must keep its prefix');
+  assert.ok(importedHtml.includes('3. Poin ketiga terpisah tanpa 1.'), 'Isolated manual "3." must keep its prefix');
+  assert.ok(roundtripXml.includes('2. Poin kedua terpisah tanpa 1.'), 'Exported XML must preserve isolated manual "2."');
+  assert.ok(roundtripXml.includes('3. Poin ketiga terpisah tanpa 1.'), 'Exported XML must preserve isolated manual "3."');
+
+  // numStyleLink-resolved OOXML list items 1, 2, 3 must all keep <w:numPr>
+  const rtParas = extractParagraphXmlBlocks(roundtripXml);
+  for (const label of ['Linked item satu', 'Linked item dua', 'Linked item tiga']) {
+    const p = rtParas.find((blk) => getParagraphPlainText(blk).includes(label)) || '';
+    assert.ok(/<w:numPr>[\s\S]*?<w:numId\s+w:val="\d+"/.test(p), `numStyleLink item "${label}" must keep <w:numPr>`);
+  }
 });

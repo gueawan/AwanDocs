@@ -676,6 +676,13 @@ html.dark .a4-sheet {
   text-indent: 0;
 }
 
+.a4-content p.empty-spacer {
+  min-height: 1em;
+  margin-top: 0;
+  margin-bottom: 0;
+  text-indent: 0;
+}
+
 .a4-content aside.academic-textbox {
   margin: 10pt 0;
   padding: 9pt 12pt;
@@ -1082,6 +1089,32 @@ html.dark.dark-paper-enabled .a4-sheet .a4-content {
   list-style-type: decimal;
   padding-left: 1.5cm;
   margin-bottom: 8pt;
+}
+
+.a4-content ol[type='a'] {
+  list-style-type: lower-alpha;
+}
+
+.a4-content ol[type='A'] {
+  list-style-type: upper-alpha;
+}
+
+.a4-content ol[type='i'] {
+  list-style-type: lower-roman;
+}
+
+.a4-content ol[type='I'] {
+  list-style-type: upper-roman;
+}
+
+.a4-content ol[data-list-level='1'],
+.a4-content ul[data-list-level='1'] {
+  padding-left: 2.25cm;
+}
+
+.a4-content ol[data-list-level='2'],
+.a4-content ul[data-list-level='2'] {
+  padding-left: 3cm;
 }
 
 .a4-content li {

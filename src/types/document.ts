@@ -158,6 +158,12 @@ export interface DocSection {
   parentId?: string;
   contentHtml: string;
   manualOverride?: boolean;
+  /** True when imported from an external Word file whose original heading typography/alignment must not be overridden by academic template defaults. */
+  preserveOriginalStyle?: boolean;
+  /** True when this imported section keeps its original heading HTML verbatim inside `contentHtml` (no synthetic academic heading rebuilt on render/export). */
+  headingInContent?: boolean;
+  /** Original inline CSS captured from the Word heading paragraph (e.g. font-size, text-align, color, margin). */
+  headingStyleCss?: string;
   guideTip?: string;
   removable?: boolean;
 }
@@ -242,6 +248,10 @@ export interface AwanDocument {
   glossaryEntries?: GlossaryEntry[];
   authorityCitations?: AuthorityCitation[];
   mailMergeRecipients: MailMergeRecipient[];
+  /** Native OOXML footnotes map (`id` -> plain/rich note text), rendered at the bottom of the page and exported to `word/footnotes.xml`. */
+  footnotes?: Record<string, string>;
+  /** Marks documents imported from external .docx so academic template defaults do not overwrite original heading styles. */
+  importedFromWord?: boolean;
 }
 
 export interface PageNumberInfo {

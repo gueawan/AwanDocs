@@ -1242,9 +1242,24 @@ export function buildDaftarPustakaHtml(
 }
 
 function splitBabTitle(title: string): [string, string] | null {
-  const match = title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)\s+(.*)$/i);
+  const match = title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)[\s\r\n]+([\s\S]+)$/i);
   if (!match) return null;
-  return [match[1].toUpperCase(), match[2].toUpperCase()];
+  return [match[1].toUpperCase(), match[2].trim().toUpperCase()];
+}
+
+function parseHeadingStyleCss(css: string | undefined): React.CSSProperties | undefined {
+  if (!css || !css.trim()) return undefined;
+  const out: Record<string, string> = {};
+  for (const part of css.split(';')) {
+    const colon = part.indexOf(':');
+    if (colon <= 0) continue;
+    const rawProp = part.slice(0, colon).trim().toLowerCase();
+    const val = part.slice(colon + 1).trim();
+    if (!rawProp || !val) continue;
+    const camel = rawProp.replace(/-([a-z])/g, (_, ch: string) => ch.toUpperCase());
+    out[camel] = val;
+  }
+  return Object.keys(out).length > 0 ? (out as React.CSSProperties) : undefined;
 }
 
 /* Seamless on-paper contentEditable heading with Two-Way Sync & Natural Keyboard Flow */
@@ -1253,6 +1268,7 @@ interface EditablePaperHeadingProps {
   value: string;
   editable: boolean;
   className?: string;
+  style?: React.CSSProperties;
   ariaLabel: string;
   splitBab?: boolean;
   onChange: (nextText: string) => void;
@@ -1264,6 +1280,7 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
   value,
   editable,
   className = '',
+  style,
   ariaLabel,
   splitBab = false,
   onChange,
@@ -1289,11 +1306,23 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
     lastCommittedRef.current = value;
   }, [value, splitBab]);
 
-  const readNormalized = (node: HTMLElement) =>
-    (node.innerText || '')
-      .replace(/\r?\n+/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+  const readNormalized = (node: HTMLElement) => {
+    const rawHtml = (node.innerHTML || '')
+      .replace(/<br\b[^>]*>/gi, '\n')
+      .replace(/<\/(?:div|p|h[1-6])>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"');
+    return rawHtml
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n');
+  };
 
   const handleInput = () => {
     const node = elRef.current;
@@ -1384,7 +1413,7 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
     if (splitBab) {
       const sp = splitBabTitle(value);
       return (
-        <div className={className}>
+        <div className={className} style={style}>
           {sp ? (
             <>
               <div>{sp[0]}</div>
@@ -1397,7 +1426,7 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
       );
     }
     const Tag = as;
-    return <Tag className={className}>{value}</Tag>;
+    return <Tag className={`whitespace-pre-line ${className}`} style={style}>{value}</Tag>;
   }
 
   const Tag = as;
@@ -1410,6 +1439,7 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
       suppressContentEditableWarning
       role="textbox"
       aria-label={ariaLabel}
+      style={style}
       onInput={handleInput}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
@@ -2057,22 +2087,24 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* ABSTRAK & ABSTRACT */}
       {(section.kind === 'abstrak' || section.kind === 'abstract') && (
         <div>
-          <EditablePaperHeading
-            as="h1"
-            value={section.title}
-            editable={isManualEditable}
-            ariaLabel={`Edit judul ${section.title}`}
-            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
-            className={`text-[14pt] font-bold uppercase text-center mb-6 ${
-              section.kind === 'abstract' ? 'italic' : ''
-            }`}
-          />
+          {!section.headingInContent && (
+            <EditablePaperHeading
+              as="h1"
+              value={section.title}
+              editable={isManualEditable}
+              ariaLabel={`Edit judul ${section.title}`}
+              onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+              className={`text-[14pt] font-bold uppercase text-center mb-6 ${
+                section.kind === 'abstract' ? 'italic' : ''
+              }`}
+            />
+          )}
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
             syncToken={syncToken}
             editable={isManualEditable}
-            italic={section.kind === 'abstract'}
+            italic={!section.headingInContent && section.kind === 'abstract'}
             trackChangesEnabled={trackChangesEnabled}
             editorRef={manualEditorRef}
             onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
@@ -2086,36 +2118,40 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             onEditDrawingCanvas={onEditDrawingCanvas}
             {...commonSurfaceProps}
           />
-          <p className={`mt-5 text-justify ${section.kind === 'abstract' ? 'italic' : ''}`}>
-            <strong>{section.kind === 'abstract' ? 'Keywords:' : 'Kata Kunci:'}</strong>{' '}
-            <EditableInlineSpan
-              value={section.kind === 'abstract' ? m.abstractKeywordsEn : m.abstractKeywordsId}
-              editable={isManualEditable}
-              placeholder="kata kunci..."
-              ariaLabel={section.kind === 'abstract' ? 'Edit Keywords Abstract' : 'Edit Kata Kunci Abstrak'}
-              onChange={(next) =>
-                onUpdateMetadata?.(
-                  section.kind === 'abstract'
-                    ? { abstractKeywordsEn: next }
-                    : { abstractKeywordsId: next }
-                )
-              }
-            />
-          </p>
+          {!section.headingInContent && (
+            <p className={`mt-5 text-justify ${section.kind === 'abstract' ? 'italic' : ''}`}>
+              <strong>{section.kind === 'abstract' ? 'Keywords:' : 'Kata Kunci:'}</strong>{' '}
+              <EditableInlineSpan
+                value={section.kind === 'abstract' ? m.abstractKeywordsEn : m.abstractKeywordsId}
+                editable={isManualEditable}
+                placeholder="kata kunci..."
+                ariaLabel={section.kind === 'abstract' ? 'Edit Keywords Abstract' : 'Edit Kata Kunci Abstrak'}
+                onChange={(next) =>
+                  onUpdateMetadata?.(
+                    section.kind === 'abstract'
+                      ? { abstractKeywordsEn: next }
+                      : { abstractKeywordsId: next }
+                  )
+                }
+              />
+            </p>
+          )}
         </div>
       )}
 
       {/* KATA PENGANTAR */}
       {section.kind === 'kata_pengantar' && (
         <div>
-          <EditablePaperHeading
-            as="h1"
-            value={section.title || 'KATA PENGANTAR'}
-            editable={isManualEditable}
-            ariaLabel="Edit judul Kata Pengantar"
-            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
-            className="text-[14pt] font-bold uppercase text-center mb-6"
-          />
+          {!section.headingInContent && (
+            <EditablePaperHeading
+              as="h1"
+              value={section.title || 'KATA PENGANTAR'}
+              editable={isManualEditable}
+              ariaLabel="Edit judul Kata Pengantar"
+              onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+              className="text-[14pt] font-bold uppercase text-center mb-6"
+            />
+          )}
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
@@ -2287,15 +2323,20 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* BAB */}
       {section.kind === 'bab' && (
         <div>
-          {!/exam-header-block/i.test(section.contentHtml) && (
+          {!section.headingInContent && !/exam-header-block/i.test(section.contentHtml) && (
             <EditablePaperHeading
               as="div"
               value={section.title}
               editable={isManualEditable}
-              splitBab
+              splitBab={!section.preserveOriginalStyle}
+              style={section.preserveOriginalStyle ? parseHeadingStyleCss(section.headingStyleCss) : undefined}
               ariaLabel={`Edit judul Bab ${section.title}`}
               onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
-              className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug"
+              className={
+                section.preserveOriginalStyle
+                  ? 'bab-heading-full font-bold mb-4 leading-snug'
+                  : 'bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug'
+              }
             />
           )}
 
@@ -2329,25 +2370,32 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             <div className="space-y-4">
               {childSubbabs.map((sub) => (
                 <div key={sub.id} className="group relative">
-                  <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                    <EditablePaperHeading
-                      as="h2"
-                      value={sub.title}
-                      editable={isManualEditable}
-                      ariaLabel={`Edit judul Sub-bab ${sub.title}`}
-                      onChange={(nextTitle) => onRenameSection?.(sub.id, nextTitle)}
-                      className="text-[12pt] font-bold text-left flex-1"
-                    />
-                    {!isStaticView && (
-                      <button
-                        type="button"
-                        onClick={() => onNavigateSection?.(sub.id)}
-                        className="no-print text-[11px] font-sans font-semibold text-[var(--m3-primary)] opacity-75 group-hover:opacity-100 hover:underline cursor-pointer shrink-0"
-                      >
-                        Fokus Sub-bab
-                      </button>
-                    )}
-                  </div>
+                  {!sub.headingInContent && (
+                    <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                      <EditablePaperHeading
+                        as="h2"
+                        value={sub.title}
+                        editable={isManualEditable}
+                        style={sub.preserveOriginalStyle ? parseHeadingStyleCss(sub.headingStyleCss) : undefined}
+                        ariaLabel={`Edit judul Sub-bab ${sub.title}`}
+                        onChange={(nextTitle) => onRenameSection?.(sub.id, nextTitle)}
+                        className={
+                          sub.preserveOriginalStyle
+                            ? 'font-bold flex-1'
+                            : 'text-[12pt] font-bold text-left flex-1'
+                        }
+                      />
+                      {!isStaticView && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigateSection?.(sub.id)}
+                          className="no-print text-[11px] font-sans font-semibold text-[var(--m3-primary)] opacity-75 group-hover:opacity-100 hover:underline cursor-pointer shrink-0"
+                        >
+                          Fokus Sub-bab
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <EditableRichSurface
                     sectionId={sub.id}
                     html={renderHtml(sub.contentHtml)}
@@ -2378,26 +2426,34 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* SUB-BAB */}
       {section.kind === 'subbab' && (
         <div>
-          {isFirstSubbabOfBab && parentBab && !/exam-header-block/i.test(parentBab.contentHtml) && (
+          {isFirstSubbabOfBab && parentBab && !parentBab.headingInContent && !/exam-header-block/i.test(parentBab.contentHtml) && (
             <EditablePaperHeading
               as="div"
               value={parentBab.title}
               editable={isManualEditable}
-              splitBab
+              splitBab={!parentBab.preserveOriginalStyle}
+              style={parentBab.preserveOriginalStyle ? parseHeadingStyleCss(parentBab.headingStyleCss) : undefined}
               ariaLabel={`Edit judul Bab induk ${parentBab.title}`}
               onChange={(nextTitle) => onRenameSection?.(parentBab.id, nextTitle)}
-              className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug"
+              className={
+                parentBab.preserveOriginalStyle
+                  ? 'bab-heading-full font-bold mb-4 leading-snug'
+                  : 'bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug'
+              }
             />
           )}
 
-          <EditablePaperHeading
-            as="h2"
-            value={section.title}
-            editable={isManualEditable}
-            ariaLabel={`Edit judul Sub-bab ${section.title}`}
-            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
-            className="text-[12pt] font-bold mb-2"
-          />
+          {!section.headingInContent && (
+            <EditablePaperHeading
+              as="h2"
+              value={section.title}
+              editable={isManualEditable}
+              style={section.preserveOriginalStyle ? parseHeadingStyleCss(section.headingStyleCss) : undefined}
+              ariaLabel={`Edit judul Sub-bab ${section.title}`}
+              onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+              className={section.preserveOriginalStyle ? 'font-bold mb-2' : 'text-[12pt] font-bold mb-2'}
+            />
+          )}
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
@@ -2447,6 +2503,44 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             {...commonSurfaceProps}
         />
       )}
+
+      {/* Native Footnotes Area (always rendered cleanly at the bottom of the page/section, never mid-paragraph) */}
+      {(() => {
+        if (!doc.footnotes) return null;
+        const combinedHtml = [
+          section.contentHtml || '',
+          ...childSubbabs.map((s) => s.contentHtml || ''),
+        ].join(' ');
+        const ids: string[] = [];
+        const seen = new Set<string>();
+        const re = /data-footnote-id=["'](\d+)["']/gi;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(combinedHtml)) !== null) {
+          const id = m[1];
+          if (!seen.has(id) && doc.footnotes[id]) {
+            seen.add(id);
+            ids.push(id);
+          }
+        }
+        if (ids.length === 0) return null;
+        return (
+          <section
+            aria-label="Catatan Kaki"
+            data-testid="paper-footnotes-area"
+            className="a4-footnotes-area mt-8 pt-2 text-[9.5pt] leading-snug text-black"
+          >
+            <div className="w-1/3 border-t border-black/70 mb-1.5" aria-hidden="true" />
+            <div className="space-y-1">
+              {ids.map((id) => (
+                <p key={id} className="m-0 text-justify indent-0">
+                  <sup className="mr-1 font-normal">{id}</sup>
+                  {doc.footnotes![id]}
+                </p>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       </div>
 

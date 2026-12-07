@@ -6,8 +6,10 @@ import {
   Document,
   ExternalHyperlink,
   Footer,
+  FootnoteReferenceRun,
   Header,
   HeadingLevel,
+  HeightRule,
   HorizontalPositionRelativeFrom,
   ImageRun,
   InsertedTextRun,
@@ -86,6 +88,8 @@ interface DocxRenderContext {
   revisionDate: string;
   nextListInstance: () => number;
   nextRevisionId: () => number;
+  registerCustomListStart: (baseRef: string, startNum: number) => string;
+  footnotesMap: Record<string, string>;
   svgPngMap: Map<string, RasterizedSvgEntry>;
 }
 
@@ -165,16 +169,228 @@ function parseCssFontFamily(raw: string | undefined): string | undefined {
   return primary;
 }
 
-function parseCssLineHeightToTwips(raw: string | undefined, fallbackTwips: number): number {
-  if (!raw) return fallbackTwips;
+function parseCssLineHeightSpec(
+  raw: string | undefined,
+  fallbackTwips: number
+): { line: number; lineRule: (typeof LineRuleType)[keyof typeof LineRuleType] } {
+  if (!raw) return { line: fallbackTwips, lineRule: LineRuleType.AUTO };
   const trimmed = raw.trim().toLowerCase();
   if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
     const mult = parseFloat(trimmed);
     if (!Number.isNaN(mult) && mult >= 0.8 && mult <= 4) {
-      return Math.round(mult * 240);
+      return { line: Math.round(mult * 240), lineRule: LineRuleType.AUTO };
     }
   }
-  return fallbackTwips;
+  const exactMatch = trimmed.match(/^(\d+(?:\.\d+)?)\s*(pt|px|cm|mm)$/);
+  if (exactMatch) {
+    const twips = parseCssLengthToTwips(trimmed);
+    if (twips && twips >= 120 && twips <= 2400) {
+      return { line: twips, lineRule: LineRuleType.EXACT };
+    }
+  }
+  return { line: fallbackTwips, lineRule: LineRuleType.AUTO };
+}
+
+function parseCssLineHeightToTwips(raw: string | undefined, fallbackTwips: number): number {
+  return parseCssLineHeightSpec(raw, fallbackTwips).line;
+}
+
+export interface ParsedDocxTabStop {
+  type: (typeof TabStopType)[keyof typeof TabStopType];
+  position: number;
+  leader?: 'dot' | 'hyphen' | 'underscore' | 'none';
+}
+
+export function parseTabStopsAttr(raw: string | null | undefined): ParsedDocxTabStop[] {
+  if (!raw || !raw.trim()) return [];
+  const out: ParsedDocxTabStop[] = [];
+  for (const token of raw.split(',')) {
+    const [posStr, valStr, leaderStr] = token.trim().split(':');
+    const posCm = parseFloat(posStr || '');
+    if (!Number.isFinite(posCm) || posCm <= 0) continue;
+    const val = (valStr || 'left').toLowerCase();
+    const type =
+      val === 'right'
+        ? TabStopType.RIGHT
+        : val === 'center'
+          ? TabStopType.CENTER
+          : val === 'decimal'
+            ? TabStopType.DECIMAL
+            : TabStopType.LEFT;
+    const ldr = (leaderStr || 'none').toLowerCase();
+    const leader: ParsedDocxTabStop['leader'] =
+      ldr === 'dot' || ldr === 'hyphen' || ldr === 'underscore' ? ldr : undefined;
+    out.push({
+      type,
+      position: cmToTwips(posCm),
+      ...(leader ? { leader } : {}),
+    });
+  }
+  return out;
+}
+
+interface DocxBorderDef {
+  style: (typeof BorderStyle)[keyof typeof BorderStyle];
+  size: number;
+  color: string;
+}
+
+function parseCssBorderSide(raw: string | undefined): DocxBorderDef | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'none' || lower === '0' || lower === '0px' || /\bnone\b/.test(lower)) {
+    return { style: BorderStyle.NONE, size: 0, color: 'auto' };
+  }
+  const style = /\bdouble\b/.test(lower)
+    ? BorderStyle.DOUBLE
+    : /\bdashed\b/.test(lower)
+      ? BorderStyle.DASHED
+      : /\bdotted\b/.test(lower)
+        ? BorderStyle.DOTTED
+        : BorderStyle.SINGLE;
+
+  const widthMatch = lower.match(/(\d+(?:\.\d+)?)\s*(pt|px)/);
+  let sizeEighths = 4;
+  if (widthMatch) {
+    const n = parseFloat(widthMatch[1]);
+    const pt = widthMatch[2] === 'px' ? n * 0.75 : n;
+    sizeEighths = Math.max(2, Math.min(96, Math.round(pt * 8)));
+    if (style === BorderStyle.DOUBLE && sizeEighths > 8) {
+      sizeEighths = Math.max(4, Math.round(sizeEighths / 2));
+    }
+  }
+
+  const hexMatch = trimmed.match(/#[0-9a-f]{3,6}|rgba?\([^)]+\)/i);
+  const color = parseCssColorToHex(hexMatch?.[0]) || '000000';
+  return { style, size: sizeEighths, color };
+}
+
+function parseElementBorders(el: HTMLElement): {
+  top?: DocxBorderDef;
+  bottom?: DocxBorderDef;
+  left?: DocxBorderDef;
+  right?: DocxBorderDef;
+} | undefined {
+  const s = el.style;
+  if (!s) return undefined;
+  const allBdr = parseCssBorderSide(s.border);
+  const top = parseCssBorderSide(s.borderTop) ?? allBdr;
+  const bottom = parseCssBorderSide(s.borderBottom) ?? allBdr;
+  const left = parseCssBorderSide(s.borderLeft) ?? allBdr;
+  const right = parseCssBorderSide(s.borderRight) ?? allBdr;
+  if (!top && !bottom && !left && !right) return undefined;
+  return { top, bottom, left, right };
+}
+
+function parseStyleStringMap(css: string | undefined): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (!css) return map;
+  for (const part of css.split(';')) {
+    const colonIdx = part.indexOf(':');
+    if (colonIdx <= 0) continue;
+    const key = part.slice(0, colonIdx).trim().toLowerCase();
+    const val = part.slice(colonIdx + 1).trim();
+    if (key && val) map[key] = val;
+  }
+  return map;
+}
+
+export function readImageBinaryDimensions(
+  data: Uint8Array,
+  type?: string
+): { width: number; height: number } | null {
+  if (!data || data.length < 10) return null;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+
+  // PNG: 8-byte signature + IHDR chunk at bytes 16..23 (big-endian uint32 width & height)
+  if (
+    data.length >= 24 &&
+    data[0] === 0x89 &&
+    data[1] === 0x50 &&
+    data[2] === 0x4e &&
+    data[3] === 0x47
+  ) {
+    const width = view.getUint32(16, false);
+    const height = view.getUint32(20, false);
+    if (width > 0 && height > 0) return { width, height };
+  }
+
+  // GIF: "GIF87a" / "GIF89a" + little-endian uint16 width & height at bytes 6..9
+  if (data.length >= 10 && data[0] === 0x47 && data[1] === 0x49 && data[2] === 0x46) {
+    const width = view.getUint16(6, true);
+    const height = view.getUint16(8, true);
+    if (width > 0 && height > 0) return { width, height };
+  }
+
+  // BMP: "BM" + signed int32 width & height in DIB header at bytes 18..25
+  if (data.length >= 26 && data[0] === 0x42 && data[1] === 0x4d) {
+    const width = Math.abs(view.getInt32(18, true));
+    const height = Math.abs(view.getInt32(22, true));
+    if (width > 0 && height > 0) return { width, height };
+  }
+
+  // WebP: "RIFF"...."WEBP"
+  if (
+    data.length >= 30 &&
+    data[0] === 0x52 &&
+    data[1] === 0x49 &&
+    data[2] === 0x46 &&
+    data[3] === 0x46 &&
+    data[8] === 0x57 &&
+    data[9] === 0x45 &&
+    data[10] === 0x42 &&
+    data[11] === 0x50
+  ) {
+    const chunk = String.fromCharCode(data[12], data[13], data[14], data[15]);
+    if (chunk === 'VP8X' && data.length >= 30) {
+      const width = 1 + (data[24] | (data[25] << 8) | (data[26] << 16));
+      const height = 1 + (data[27] | (data[28] << 8) | (data[29] << 16));
+      if (width > 0 && height > 0) return { width, height };
+    } else if (chunk === 'VP8 ' && data.length >= 30) {
+      const width = view.getUint16(26, true) & 0x3fff;
+      const height = view.getUint16(28, true) & 0x3fff;
+      if (width > 0 && height > 0) return { width, height };
+    } else if (chunk === 'VP8L' && data.length >= 25) {
+      const bits = view.getUint32(21, true);
+      const width = (bits & 0x3fff) + 1;
+      const height = ((bits >> 14) & 0x3fff) + 1;
+      if (width > 0 && height > 0) return { width, height };
+    }
+  }
+
+  // JPEG: 0xFFD8 SOI followed by markers until SOF0..SOF3 / SOF5..SOF7 / SOF9..SOF11 / SOF13..SOF15
+  if ((data[0] === 0xff && data[1] === 0xd8) || type === 'jpg') {
+    let offset = 2;
+    while (offset + 4 < data.length) {
+      if (data[offset] !== 0xff) {
+        offset++;
+        continue;
+      }
+      while (offset < data.length && data[offset] === 0xff) offset++;
+      if (offset >= data.length) break;
+      const marker = data[offset++];
+      if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS
+      if (marker >= 0xd0 && marker <= 0xd8) continue;
+      if (offset + 2 > data.length) break;
+      const segLen = view.getUint16(offset, false);
+      const isSof =
+        (marker >= 0xc0 && marker <= 0xc3) ||
+        (marker >= 0xc5 && marker <= 0xc7) ||
+        (marker >= 0xc9 && marker <= 0xcb) ||
+        (marker >= 0xcd && marker <= 0xcf);
+      if (isSof && offset + 7 <= data.length) {
+        const height = view.getUint16(offset + 3, false);
+        const width = view.getUint16(offset + 5, false);
+        if (width > 0 && height > 0) return { width, height };
+      }
+      if (segLen < 2) break;
+      offset += segLen;
+    }
+  }
+
+  return null;
 }
 
 function parseDataUrlImage(
@@ -417,12 +633,21 @@ function buildDocumentStyles(ctx: DocxRenderContext): IStylesOptions {
   };
 }
 
-function buildNumberingConfig(fontName: string): INumberingOptions {
+function buildNumberingConfig(
+  fontName: string,
+  customStarts: Array<{ reference: string; baseRef: string; startNum: number }> = []
+): INumberingOptions {
   const makeLevels = (
-    formats: Array<{ format: (typeof LevelFormat)[keyof typeof LevelFormat]; text: string; font?: string }>
+    formats: Array<{
+      format: (typeof LevelFormat)[keyof typeof LevelFormat];
+      text: string;
+      font?: string;
+      start?: number;
+    }>
   ) =>
     formats.map((f, idx) => ({
       level: idx,
+      start: f.start ?? 1,
       format: f.format,
       text: f.text,
       alignment: AlignmentType.LEFT,
@@ -439,66 +664,66 @@ function buildNumberingConfig(fontName: string): INumberingOptions {
       },
     }));
 
-  return {
-    config: [
-      {
-        reference: 'awandocs-bullet',
-        levels: makeLevels([
-          { format: LevelFormat.BULLET, text: '•', font: 'Arial' },
-          { format: LevelFormat.BULLET, text: '◦', font: 'Arial' },
-          { format: LevelFormat.BULLET, text: '▪', font: 'Arial' },
-        ]),
-      },
-      {
-        reference: 'awandocs-decimal',
-        levels: makeLevels([
-          { format: LevelFormat.DECIMAL, text: '%1.' },
-          { format: LevelFormat.LOWER_LETTER, text: '%2.' },
-          { format: LevelFormat.LOWER_ROMAN, text: '%3.' },
-        ]),
-      },
-      {
-        reference: 'awandocs-multilevel',
-        levels: makeLevels([
-          { format: LevelFormat.DECIMAL, text: '%1.' },
-          { format: LevelFormat.DECIMAL, text: '%1.%2.' },
-          { format: LevelFormat.DECIMAL, text: '%1.%2.%3.' },
-        ]),
-      },
-      {
-        reference: 'awandocs-alpha-lower',
-        levels: makeLevels([
-          { format: LevelFormat.LOWER_LETTER, text: '%1.' },
-          { format: LevelFormat.LOWER_ROMAN, text: '%2.' },
-          { format: LevelFormat.DECIMAL, text: '%3.' },
-        ]),
-      },
-      {
-        reference: 'awandocs-alpha-upper',
-        levels: makeLevels([
-          { format: LevelFormat.UPPER_LETTER, text: '%1.' },
-          { format: LevelFormat.DECIMAL, text: '%2.' },
-          { format: LevelFormat.LOWER_LETTER, text: '%3.' },
-        ]),
-      },
-      {
-        reference: 'awandocs-roman-lower',
-        levels: makeLevels([
-          { format: LevelFormat.LOWER_ROMAN, text: '%1.' },
-          { format: LevelFormat.LOWER_LETTER, text: '%2.' },
-          { format: LevelFormat.DECIMAL, text: '%3.' },
-        ]),
-      },
-      {
-        reference: 'awandocs-roman-upper',
-        levels: makeLevels([
-          { format: LevelFormat.UPPER_ROMAN, text: '%1.' },
-          { format: LevelFormat.UPPER_LETTER, text: '%2.' },
-          { format: LevelFormat.DECIMAL, text: '%3.' },
-        ]),
-      },
+  const baseSpecs: Record<
+    string,
+    Array<{ format: (typeof LevelFormat)[keyof typeof LevelFormat]; text: string; font?: string }>
+  > = {
+    'awandocs-bullet': [
+      { format: LevelFormat.BULLET, text: '•', font: 'Arial' },
+      { format: LevelFormat.BULLET, text: '◦', font: 'Arial' },
+      { format: LevelFormat.BULLET, text: '▪', font: 'Arial' },
+    ],
+    'awandocs-decimal': [
+      { format: LevelFormat.DECIMAL, text: '%1.' },
+      { format: LevelFormat.LOWER_LETTER, text: '%2.' },
+      { format: LevelFormat.LOWER_ROMAN, text: '%3.' },
+    ],
+    'awandocs-multilevel': [
+      { format: LevelFormat.DECIMAL, text: '%1.' },
+      { format: LevelFormat.DECIMAL, text: '%1.%2.' },
+      { format: LevelFormat.DECIMAL, text: '%1.%2.%3.' },
+    ],
+    'awandocs-alpha-lower': [
+      { format: LevelFormat.LOWER_LETTER, text: '%1.' },
+      { format: LevelFormat.LOWER_ROMAN, text: '%2.' },
+      { format: LevelFormat.DECIMAL, text: '%3.' },
+    ],
+    'awandocs-alpha-upper': [
+      { format: LevelFormat.UPPER_LETTER, text: '%1.' },
+      { format: LevelFormat.DECIMAL, text: '%2.' },
+      { format: LevelFormat.LOWER_LETTER, text: '%3.' },
+    ],
+    'awandocs-roman-lower': [
+      { format: LevelFormat.LOWER_ROMAN, text: '%1.' },
+      { format: LevelFormat.LOWER_LETTER, text: '%2.' },
+      { format: LevelFormat.DECIMAL, text: '%3.' },
+    ],
+    'awandocs-roman-upper': [
+      { format: LevelFormat.UPPER_ROMAN, text: '%1.' },
+      { format: LevelFormat.UPPER_LETTER, text: '%2.' },
+      { format: LevelFormat.DECIMAL, text: '%3.' },
     ],
   };
+
+  const config = Object.entries(baseSpecs).map(([reference, levels]) => ({
+    reference,
+    levels: makeLevels(levels),
+  }));
+
+  for (const cs of customStarts) {
+    const spec = baseSpecs[cs.baseRef] || baseSpecs['awandocs-decimal'];
+    config.push({
+      reference: cs.reference,
+      levels: makeLevels(
+        spec.map((lvl) => ({
+          ...lvl,
+          start: cs.startNum,
+        }))
+      ),
+    });
+  }
+
+  return { config };
 }
 
 interface RunStyleOptions {
@@ -509,6 +734,9 @@ interface RunStyleOptions {
   strike?: boolean;
   superScript?: boolean;
   subScript?: boolean;
+  allCaps?: boolean;
+  smallCaps?: boolean;
+  shadingFill?: string;
   size?: number;
   color?: string;
 }
@@ -523,12 +751,17 @@ function makeRun(
     text,
     font: opts?.font || fontName,
     size: opts?.size ?? defaultHalfPt,
-    bold: opts?.bold,
-    italics: opts?.italics,
+    bold: opts?.bold || undefined,
+    italics: opts?.italics || undefined,
     underline: opts?.underline ? {} : undefined,
-    strike: opts?.strike,
-    superScript: opts?.superScript,
-    subScript: opts?.subScript,
+    strike: opts?.strike || undefined,
+    superScript: opts?.superScript || undefined,
+    subScript: opts?.subScript || undefined,
+    allCaps: opts?.allCaps ? true : undefined,
+    smallCaps: !opts?.allCaps && opts?.smallCaps ? true : undefined,
+    shading: opts?.shadingFill
+      ? { type: ShadingType.CLEAR, fill: opts.shadingFill, color: 'auto' }
+      : undefined,
     color: opts?.color ?? '000000',
   });
 }
@@ -688,36 +921,53 @@ function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): Imag
 
   // 1 px = 15 twips at 96 DPI; 1 cm ≈ 37.795 px.
   const maxPx = Math.max(120, Math.round(ctx.contentWidthTwips / 15));
-  const pxStyleW = (img.style?.width || '').match(/^(\d+(?:\.\d+)?)px$/);
+  const cmStyleW = (img.style?.width || '').match(/^(\d+(?:\.\d+)?)cm$/i);
+  const cmStyleH = (img.style?.height || '').match(/^(\d+(?:\.\d+)?)cm$/i);
+  const pxStyleW = (img.style?.width || '').match(/^(\d+(?:\.\d+)?)px$/i);
+  const pxStyleH = (img.style?.height || '').match(/^(\d+(?:\.\d+)?)px$/i);
   const pctStyleW = (img.style?.width || '').match(/(\d+(?:\.\d+)?)%/);
   const attrW = Number(img.getAttribute('width')) || 0;
   const attrH = Number(img.getAttribute('height')) || 0;
+  const naturalDims =
+    (img.naturalWidth > 0 && img.naturalHeight > 0
+      ? { width: img.naturalWidth, height: img.naturalHeight }
+      : null) || readImageBinaryDimensions(decoded.data, decoded.type);
 
   let targetWidth: number;
   if (widthCmAttr > 0) {
-    targetWidth = Math.min(maxPx, Math.max(24, Math.round(widthCmAttr * 37.795)));
+    targetWidth = Math.min(maxPx, Math.max(16, Math.round(widthCmAttr * 37.795)));
+  } else if (cmStyleW) {
+    targetWidth = Math.min(maxPx, Math.max(16, Math.round(parseFloat(cmStyleW[1]) * 37.795)));
   } else if (pxStyleW) {
     targetWidth = Math.min(maxPx, Math.max(16, Math.round(parseFloat(pxStyleW[1]))));
   } else if (pctStyleW) {
-    const widthPct = Math.max(15, Math.min(100, parseFloat(pctStyleW[1])));
+    const widthPct = Math.max(5, Math.min(100, parseFloat(pctStyleW[1])));
     targetWidth = Math.round((maxPx * widthPct) / 100);
-  } else if (attrW > 0 && attrW <= maxPx) {
-    targetWidth = attrW;
+  } else if (attrW > 0) {
+    targetWidth = Math.min(maxPx, Math.max(16, attrW));
   } else if (rasterizedSvg) {
     targetWidth = Math.min(maxPx, rasterizedSvg.width);
+  } else if (naturalDims) {
+    targetWidth = Math.min(maxPx, Math.max(16, naturalDims.width));
   } else {
     targetWidth = Math.round(maxPx * 0.75);
   }
 
   let targetHeight: number;
   if (heightCmAttr > 0) {
-    targetHeight = Math.max(18, Math.round(heightCmAttr * 37.795));
+    targetHeight = Math.max(16, Math.round(heightCmAttr * 37.795));
+  } else if (cmStyleH) {
+    targetHeight = Math.max(16, Math.round(parseFloat(cmStyleH[1]) * 37.795));
+  } else if (pxStyleH) {
+    targetHeight = Math.max(16, Math.round(parseFloat(pxStyleH[1])));
   } else if (attrW > 0 && attrH > 0) {
-    targetHeight = Math.round((targetWidth * attrH) / attrW);
+    targetHeight = Math.max(16, Math.round((targetWidth * attrH) / attrW));
   } else if (rasterizedSvg && rasterizedSvg.width > 0) {
-    targetHeight = Math.round((targetWidth * rasterizedSvg.height) / rasterizedSvg.width);
+    targetHeight = Math.max(16, Math.round((targetWidth * rasterizedSvg.height) / rasterizedSvg.width));
+  } else if (naturalDims && naturalDims.width > 0) {
+    targetHeight = Math.max(16, Math.round((targetWidth * naturalDims.height) / naturalDims.width));
   } else {
-    targetHeight = Math.round(targetWidth * 0.62);
+    targetHeight = targetWidth;
   }
 
   const isFloating =
@@ -772,17 +1022,41 @@ function parseInlineRuns(
   if (node.nodeType === Node.TEXT_NODE) {
     const val = node.textContent || '';
     if (!val) return [];
-    // Normalize em-space placeholders and raw tabs into explicit Word tab runs while keeping all Unicode diacritics/superscripts intact.
-    if (val.includes('\u2003') || val.includes('\t')) {
-      const parts = val.split(/\u2003|\t/);
+    const emitSegmentWithTabs = (seg: string): ParagraphChild[] => {
+      if (!seg) return [];
+      if (seg.includes('\u2003') || seg.includes('\t')) {
+        const parts = seg.split(/\u2003|\t/);
+        const out: ParagraphChild[] = [];
+        parts.forEach((part, idx) => {
+          if (idx > 0) out.push(makeRun('\t', ctx.fontName, ctx.defaultHalfPt, inherited));
+          if (part) out.push(makeRun(part, ctx.fontName, ctx.defaultHalfPt, inherited));
+        });
+        return out;
+      }
+      return [makeRun(seg, ctx.fontName, ctx.defaultHalfPt, inherited)];
+    };
+    // Never emit raw newline characters inside <w:t> (MS Word ignores them and glues lines together).
+    if (val.includes('\n')) {
+      const lines = val.replace(/\r\n/g, '\n').split('\n');
       const out: ParagraphChild[] = [];
-      parts.forEach((part, idx) => {
-        if (idx > 0) out.push(makeRun('\t', ctx.fontName, ctx.defaultHalfPt, inherited));
-        if (part) out.push(makeRun(part, ctx.fontName, ctx.defaultHalfPt, inherited));
+      lines.forEach((line, idx) => {
+        if (idx > 0) {
+          out.push(
+            new TextRun({
+              break: 1,
+              font: inherited.font || ctx.fontName,
+              size: inherited.size ?? ctx.defaultHalfPt,
+              bold: inherited.bold || undefined,
+              italics: inherited.italics || undefined,
+              color: inherited.color ?? '000000',
+            })
+          );
+        }
+        out.push(...emitSegmentWithTabs(line));
       });
       return out;
     }
-    return [makeRun(val, ctx.fontName, ctx.defaultHalfPt, inherited)];
+    return emitSegmentWithTabs(val);
   }
   if (node.nodeType !== Node.ELEMENT_NODE) return [];
   const el = node as HTMLElement;
@@ -795,6 +1069,15 @@ function parseInlineRuns(
   if (tag === 'img') {
     const imgRun = makeImageRunFromEl(el as HTMLImageElement, ctx);
     return imgRun ? [imgRun] : [];
+  }
+
+  // Export native OOXML footnote reference markers (<sup data-footnote-id="N">N</sup>) using FootnoteReferenceRun.
+  const footnoteIdAttr = el.getAttribute('data-footnote-id');
+  if (footnoteIdAttr) {
+    const fnNum = Number(footnoteIdAttr);
+    if (Number.isInteger(fnNum) && fnNum > 0 && ctx.footnotesMap[String(fnNum)]) {
+      return [new FootnoteReferenceRun(fnNum)];
+    }
   }
 
   // Export Track Changes revisions natively using OOXML InsertedTextRun / DeletedTextRun.
@@ -834,18 +1117,48 @@ function parseInlineRuns(
     ];
   }
 
-  const inlineColor = parseCssColorToHex(el.style?.color);
-  const inlineSize = parseCssFontSizeToHalfPt(el.style?.fontSize);
-  const inlineFont = parseCssFontFamily(el.style?.fontFamily);
+  const legacyFontColor = tag === 'font' ? parseCssColorToHex(el.getAttribute('color') || undefined) : undefined;
+  const legacyFontFace = tag === 'font' ? parseCssFontFamily(el.getAttribute('face') || undefined) : undefined;
+  const legacyFontSizeMap: Record<number, number> = {
+    1: 16, // 8pt
+    2: 20, // 10pt
+    3: 24, // 12pt
+    4: 28, // 14pt
+    5: 36, // 18pt
+    6: 48, // 24pt
+    7: 72, // 36pt
+  };
+  const legacyFontSize =
+    tag === 'font' && el.getAttribute('size')
+      ? legacyFontSizeMap[Math.max(1, Math.min(7, Number(el.getAttribute('size')) || 3))]
+      : undefined;
+
+  const inlineColor = parseCssColorToHex(el.style?.color) || legacyFontColor;
+  const inlineSize = parseCssFontSizeToHalfPt(el.style?.fontSize) || legacyFontSize;
+  const inlineFont = parseCssFontFamily(el.style?.fontFamily) || legacyFontFace;
+  const isBlockTag = tag === 'p' || tag === 'div' || tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'li';
+  const inlineBg = !isBlockTag ? parseCssColorToHex(el.style?.backgroundColor) : undefined;
+  const shadingFill =
+    inlineBg && inlineBg !== 'FFFFFF'
+      ? inlineBg
+      : tag === 'mark'
+        ? 'FFFF00'
+        : inherited.shadingFill;
+  const textTransform = (el.style?.textTransform || '').toLowerCase();
+  const fontVariant = (el.style?.fontVariant || '').toLowerCase();
+
   const nextStyle: RunStyleOptions = {
     ...inherited,
     font: inlineFont || inherited.font,
     bold: inherited.bold || tag === 'b' || tag === 'strong' || el.style?.fontWeight === '700' || el.style?.fontWeight === 'bold',
     italics: inherited.italics || tag === 'i' || tag === 'em' || el.style?.fontStyle === 'italic',
-    underline: inherited.underline || tag === 'u',
-    strike: inherited.strike || tag === 's' || tag === 'strike',
+    underline: inherited.underline || tag === 'u' || (el.style?.textDecoration || '').includes('underline'),
+    strike: inherited.strike || tag === 's' || tag === 'strike' || (el.style?.textDecoration || '').includes('line-through'),
     superScript: inherited.superScript || tag === 'sup',
     subScript: inherited.subScript || tag === 'sub',
+    allCaps: inherited.allCaps || textTransform === 'uppercase',
+    smallCaps: inherited.smallCaps || fontVariant.includes('small-caps'),
+    shadingFill,
     color: inlineColor || inherited.color,
     size: inlineSize || inherited.size,
   };
@@ -1080,7 +1393,32 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
   }
   if (maxCols === 0) return null;
 
-  const usableTableWidth = Math.max(2400, ctx.contentWidthTwips);
+  let usableTableWidth = Math.max(2400, ctx.contentWidthTwips);
+  const rawTblWidth = (el.style?.width || el.getAttribute('width') || '').trim();
+  const tblPctMatch = rawTblWidth.match(/^(\d+(?:\.\d+)?)%$/);
+  if (tblPctMatch) {
+    const pct = Math.max(15, Math.min(100, parseFloat(tblPctMatch[1])));
+    usableTableWidth = Math.max(2400, Math.round((ctx.contentWidthTwips * pct) / 100));
+  } else if (rawTblWidth) {
+    const parsedTblTwips = parseCssLengthToTwips(rawTblWidth);
+    if (parsedTblTwips && parsedTblTwips >= 1200) {
+      usableTableWidth = Math.min(ctx.contentWidthTwips, parsedTblTwips);
+    }
+  }
+
+  const tblMarginLeftRaw = (el.style?.marginLeft || '').trim().toLowerCase();
+  const tblMarginRightRaw = (el.style?.marginRight || '').trim().toLowerCase();
+  const tableAlignment =
+    tblMarginLeftRaw === 'auto' && tblMarginRightRaw === 'auto'
+      ? AlignmentType.CENTER
+      : tblMarginLeftRaw === 'auto'
+        ? AlignmentType.RIGHT
+        : AlignmentType.LEFT;
+  const tblIndentTwips =
+    tblMarginLeftRaw && tblMarginLeftRaw !== 'auto'
+      ? parseCssLengthToTwips(tblMarginLeftRaw)
+      : undefined;
+
   const columnWidths = computeDocxColumnWidthsDxa(usableTableWidth, pctHints, maxCols);
   const cellMarginsDxa = isBorderless
     ? { top: 40, bottom: 40, left: 60, right: 60 }
@@ -1102,6 +1440,8 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
         : repeatHeaderAttr === 'true'
           ? rowIdx === 0 || isInThead || allTh
           : isInThead || (rowIdx === 0 && allTh);
+    const rowHeightTwips = parseCssLengthToTwips(tr.style?.height);
+    const rowTextLen = rawCells.reduce((acc, c) => acc + (c.textContent || '').trim().length, 0);
     const cells: TableCell[] = [];
     let colCursor = 0;
 
@@ -1126,7 +1466,7 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
         blockChildren.forEach((bc) => {
           const runs = parseInlineRuns(bc, ctx, {
             bold: isHeader,
-            size: Math.max(18, ctx.defaultHalfPt - 2),
+            size: ctx.defaultHalfPt,
           });
           cellParagraphs.push(
             new Paragraph({
@@ -1139,7 +1479,7 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
       } else {
         const runs = parseInlineRuns(cell, ctx, {
           bold: isHeader,
-          size: Math.max(18, ctx.defaultHalfPt - 2),
+          size: ctx.defaultHalfPt,
         });
         cellParagraphs.push(
           new Paragraph({
@@ -1150,15 +1490,41 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
         );
       }
 
-      const cellBorders = isHorizontalOnly && isHeaderRow ? { bottom: midBdr } : undefined;
+      const customCellBorders = parseElementBorders(cell);
+      const baseCellBorders = isHorizontalOnly && isHeaderRow ? { bottom: midBdr } : undefined;
+      const cellBorders = customCellBorders
+        ? { ...baseCellBorders, ...customCellBorders }
+        : baseCellBorders;
+
+      const padTop = parseCssLengthToTwips(cell.style?.paddingTop);
+      const padBottom = parseCssLengthToTwips(cell.style?.paddingBottom);
+      const padLeft = parseCssLengthToTwips(cell.style?.paddingLeft);
+      const padRight = parseCssLengthToTwips(cell.style?.paddingRight);
+      const resolvedCellMargins =
+        padTop !== undefined || padBottom !== undefined || padLeft !== undefined || padRight !== undefined
+          ? {
+              top: padTop ?? cellMarginsDxa.top,
+              bottom: padBottom ?? cellMarginsDxa.bottom,
+              left: padLeft ?? cellMarginsDxa.left,
+              right: padRight ?? cellMarginsDxa.right,
+            }
+          : cellMarginsDxa;
+
+      const vAlignCss = (cell.style?.verticalAlign || '').trim().toLowerCase();
+      const verticalAlign =
+        vAlignCss === 'middle' || vAlignCss === 'center'
+          ? VerticalAlignTable.CENTER
+          : vAlignCss === 'bottom'
+            ? VerticalAlignTable.BOTTOM
+            : VerticalAlignTable.TOP;
 
       cells.push(
         new TableCell({
           columnSpan: colSpan > 1 ? colSpan : undefined,
           rowSpan: rowSpan > 1 ? rowSpan : undefined,
           width: spanWidthTwips > 0 ? { size: spanWidthTwips, type: WidthType.DXA } : undefined,
-          margins: cellMarginsDxa,
-          verticalAlign: VerticalAlignTable.CENTER,
+          margins: resolvedCellMargins,
+          verticalAlign,
           shading: shadingFill ? { type: ShadingType.CLEAR, fill: shadingFill, color: 'auto' } : undefined,
           borders: cellBorders,
           children: cellParagraphs,
@@ -1169,7 +1535,11 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
     rows.push(
       new TableRow({
         tableHeader: isHeaderRow || undefined,
-        cantSplit: true,
+        height: rowHeightTwips && rowHeightTwips > 0
+          ? { value: rowHeightTwips, rule: HeightRule.ATLEAST }
+          : undefined,
+        // Never force cantSplit on tall/long multi-line rows so Word avoids half-page blank gaps.
+        cantSplit: isHeaderRow || rowTextLen <= 280 ? true : undefined,
         children: cells,
       })
     );
@@ -1179,6 +1549,8 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
 
   return new Table({
     width: { size: usableTableWidth, type: WidthType.DXA },
+    alignment: tableAlignment,
+    indent: tblIndentTwips && tblIndentTwips > 0 ? { size: tblIndentTwips, type: WidthType.DXA } : undefined,
     columnWidths,
     layout: TableLayoutType.FIXED,
     borders: tableBorders,
@@ -1224,6 +1596,14 @@ function htmlToDocxBlocks(
     level: number
   ) => {
     const isExamOptions = listEl.classList.contains('exam-options');
+    const isOrdered = listEl.tagName.toLowerCase() === 'ol';
+    const startAttr = isOrdered ? Number(listEl.getAttribute('start') || 1) : 1;
+    const effectiveRef =
+      isOrdered && Number.isFinite(startAttr) && startAttr > 1
+        ? ctx.registerCustomListStart(reference, Math.floor(startAttr))
+        : reference;
+    const attrLevel = Number(listEl.getAttribute('data-list-level') || 0);
+    const effectiveLevel = Math.min(2, Math.max(level, Number.isFinite(attrLevel) ? attrLevel : 0));
     const liNodes = Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === 'li') as HTMLElement[];
 
     for (const li of liNodes) {
@@ -1251,8 +1631,8 @@ function htmlToDocxBlocks(
               alignment: getAlignmentFromElement(li, AlignmentType.JUSTIFIED),
               spacing: { line: ctx.lineTwips, lineRule: LineRuleType.AUTO, after: 80 },
               numbering: {
-                reference,
-                level: Math.min(2, level),
+                reference: effectiveRef,
+                level: effectiveLevel,
                 instance,
               },
               children: runs,
@@ -1262,7 +1642,18 @@ function htmlToDocxBlocks(
       }
 
       for (const nested of nestedLists) {
-        appendListItems(nested, getListReference(nested), instance, level + 1);
+        const nestedTag = nested.tagName.toLowerCase();
+        const nestedRef = getListReference(nested);
+        const sameListFamily =
+          nestedTag === listEl.tagName.toLowerCase() &&
+          (nestedRef === effectiveRef ||
+            (effectiveRef === 'awandocs-decimal' && nestedRef === 'awandocs-alpha-lower'));
+        appendListItems(
+          nested,
+          sameListFamily ? effectiveRef : nestedRef,
+          sameListFamily ? instance : ctx.nextListInstance(),
+          effectiveLevel + 1
+        );
       }
     }
   };
@@ -1476,10 +1867,13 @@ function htmlToDocxBlocks(
       } as const;
       const hMarginTop = parseCssLengthToTwips(el.style?.marginTop);
       const hMarginBottom = parseCssLengthToTwips(el.style?.marginBottom);
-      const hLineTwips = parseCssLineHeightToTwips(el.style?.lineHeight, ctx.lineTwips);
+      const hLineSpec = parseCssLineHeightSpec(el.style?.lineHeight, ctx.lineTwips);
       const hColor = parseCssColorToHex(el.style?.color) || '000000';
       const hSize = parseCssFontSizeToHalfPt(el.style?.fontSize) || (tag === 'h1' ? ctx.defaultHalfPt + 4 : ctx.defaultHalfPt);
       const hFont = parseCssFontFamily(el.style?.fontFamily);
+      const hBg = parseCssColorToHex(el.style?.backgroundColor);
+      const hBorders = parseElementBorders(el);
+      const hTabs = parseTabStopsAttr(el.getAttribute('data-tab-stops'));
       blocks.push(
         new Paragraph({
           heading: headingMap[tag],
@@ -1489,9 +1883,12 @@ function htmlToDocxBlocks(
           spacing: {
             before: hMarginTop ?? (tag === 'h1' ? 240 : 200),
             after: hMarginBottom ?? (tag === 'h1' ? 160 : 100),
-            line: hLineTwips,
-            lineRule: LineRuleType.AUTO,
+            line: hLineSpec.line,
+            lineRule: hLineSpec.lineRule,
           },
+          shading: hBg && hBg !== 'FFFFFF' ? { type: ShadingType.CLEAR, fill: hBg, color: 'auto' } : undefined,
+          border: hBorders,
+          tabStops: hTabs.length > 0 ? hTabs : undefined,
           indent: { left: 0, right: 0, firstLine: 0 },
           children: parseInlineRuns(el, ctx, {
             font: hFont,
@@ -1587,6 +1984,55 @@ function htmlToDocxBlocks(
         el.childNodes.forEach(processNode);
         return;
       }
+      const isNoSpacing = el.classList.contains('no-spacing');
+      const marginTopTwips = parseCssLengthToTwips(el.style?.marginTop);
+      const marginBottomTwips = parseCssLengthToTwips(el.style?.marginBottom);
+      const lineSpec = parseCssLineHeightSpec(
+        el.style?.lineHeight,
+        isNoSpacing ? 276 : ctx.lineTwips
+      );
+      const pBgHex = parseCssColorToHex(el.style?.backgroundColor);
+      const pBorders = parseElementBorders(el);
+      const customTabs = parseTabStopsAttr(el.getAttribute('data-tab-stops'));
+      const effectiveTabStops =
+        customTabs.length > 0
+          ? customTabs
+          : ctx.tabStops && ctx.tabStops.length > 0
+            ? ctx.tabStops
+            : undefined;
+
+      const hasMediaChild = Boolean(el.querySelector('img, svg'));
+      const cleanedPlain = (el.textContent || '').replace(/\u00a0/g, '').trim();
+      const isEmptySpacerParagraph =
+        tag === 'p' &&
+        !hasMediaChild &&
+        !cleanedPlain &&
+        (el.classList.contains('empty-spacer') ||
+          Boolean(el.querySelector('br')) ||
+          el.innerHTML.trim() === '' ||
+          el.innerHTML.trim() === '&nbsp;');
+
+      if (isEmptySpacerParagraph) {
+        blocks.push(
+          new Paragraph({
+            alignment: getAlignmentFromElement(el, AlignmentType.LEFT),
+            spacing: {
+              line: lineSpec.line,
+              lineRule: lineSpec.lineRule,
+              before: marginTopTwips ?? 0,
+              after: marginBottomTwips ?? 0,
+            },
+            shading:
+              pBgHex && pBgHex !== 'FFFFFF'
+                ? { type: ShadingType.CLEAR, fill: pBgHex, color: 'auto' }
+                : undefined,
+            border: pBorders,
+            children: [],
+          })
+        );
+        return;
+      }
+
       const indentObj = extractParagraphIndent(el, ctx, isTableCaption, forceHangingIndent);
       const cloneForRuns =
         indentObj?.firstLine && indentObj.firstLine > 0
@@ -1600,27 +2046,24 @@ function htmlToDocxBlocks(
       });
       if (runs.length === 0) return;
 
-      const isNoSpacing = el.classList.contains('no-spacing');
-      const marginTopTwips = parseCssLengthToTwips(el.style?.marginTop);
-      const marginBottomTwips = parseCssLengthToTwips(el.style?.marginBottom);
-      const lineTwipsVal = parseCssLineHeightToTwips(
-        el.style?.lineHeight,
-        isNoSpacing ? 276 : ctx.lineTwips
-      );
-
       blocks.push(
         new Paragraph({
           style: isTableCaption ? 'Caption' : undefined,
           alignment: isTableCaption ? AlignmentType.CENTER : getAlignmentFromElement(el),
           keepNext: isTableCaption || undefined,
           spacing: {
-            line: lineTwipsVal,
-            lineRule: LineRuleType.AUTO,
+            line: lineSpec.line,
+            lineRule: lineSpec.lineRule,
             before: isTableCaption ? 160 : isNoSpacing ? 0 : (marginTopTwips ?? ctx.paraBeforeTwips),
             after: isTableCaption ? 80 : isNoSpacing ? 0 : (marginBottomTwips ?? ctx.paraAfterTwips),
           },
+          shading:
+            pBgHex && pBgHex !== 'FFFFFF'
+              ? { type: ShadingType.CLEAR, fill: pBgHex, color: 'auto' }
+              : undefined,
+          border: pBorders,
           indent: indentObj ?? { left: 0, right: 0, firstLine: 0 },
-          tabStops: ctx.tabStops && ctx.tabStops.length > 0 ? ctx.tabStops : undefined,
+          tabStops: effectiveTabStops,
           children: runs,
         })
       );
@@ -1638,7 +2081,6 @@ function htmlToDocxBlocks(
       const tbl = buildTableBlock(el, ctx);
       if (tbl) {
         blocks.push(tbl);
-        blocks.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
       }
       return;
     }
@@ -1937,6 +2379,9 @@ function buildSectionBlocks(
   }
 
   if (sec.kind === 'abstrak' || sec.kind === 'abstract') {
+    if (sec.headingInContent) {
+      return htmlToDocxBlocks(sec.contentHtml, ctx);
+    }
     const isEn = sec.kind === 'abstract';
     return [
       new Paragraph({
@@ -1971,6 +2416,9 @@ function buildSectionBlocks(
   }
 
   if (sec.kind === 'kata_pengantar') {
+    if (sec.headingInContent) {
+      return htmlToDocxBlocks(sec.contentHtml, ctx);
+    }
     const hasOwnSign =
       Boolean(sec.manualOverride) ||
       !(m.city || m.approvalDate || m.authorName) ||
@@ -2048,19 +2496,98 @@ function buildSectionBlocks(
     ];
   }
 
+  const buildPreservedHeadingParagraph = (
+    titleText: string,
+    headingLevel: (typeof HeadingLevel)[keyof typeof HeadingLevel],
+    styleCss: string | undefined,
+    defaultAlign: (typeof AlignmentType)[keyof typeof AlignmentType]
+  ): Paragraph => {
+    const sMap = parseStyleStringMap(styleCss);
+    const alignStr = (sMap['text-align'] || '').toLowerCase();
+    const alignment =
+      alignStr === 'center'
+        ? AlignmentType.CENTER
+        : alignStr === 'right'
+          ? AlignmentType.RIGHT
+          : alignStr === 'justify'
+            ? AlignmentType.JUSTIFIED
+            : alignStr === 'left'
+              ? AlignmentType.LEFT
+              : defaultAlign;
+    const sizeHalfPt = parseCssFontSizeToHalfPt(sMap['font-size']) ?? ctx.defaultHalfPt;
+    const colorHex = parseCssColorToHex(sMap['color']) || '000000';
+    const fontFamily = parseCssFontFamily(sMap['font-family']);
+    const beforeTwips = parseCssLengthToTwips(sMap['margin-top']) ?? (headingLevel === HeadingLevel.HEADING_1 ? 200 : 160);
+    const afterTwips = parseCssLengthToTwips(sMap['margin-bottom']) ?? 120;
+    const lineSpec = parseCssLineHeightSpec(sMap['line-height'], ctx.lineTwips);
+    const bgHex = parseCssColorToHex(sMap['background-color']);
+    const borderTop = parseCssBorderSide(sMap['border-top'] || sMap['border']);
+    const borderBottom = parseCssBorderSide(sMap['border-bottom'] || sMap['border']);
+    const borderLeft = parseCssBorderSide(sMap['border-left'] || sMap['border']);
+    const borderRight = parseCssBorderSide(sMap['border-right'] || sMap['border']);
+    const border =
+      borderTop || borderBottom || borderLeft || borderRight
+        ? { top: borderTop, bottom: borderBottom, left: borderLeft, right: borderRight }
+        : undefined;
+
+    const titleLines = titleText.split(/\r?\n/);
+    const headingChildren: TextRun[] = [];
+    titleLines.forEach((line, idx) => {
+      if (idx > 0) {
+        headingChildren.push(
+          new TextRun({
+            break: 1,
+            font: fontFamily || ctx.fontName,
+            size: sizeHalfPt,
+            bold: true,
+            color: colorHex,
+          })
+        );
+      }
+      headingChildren.push(
+        makeRun(line, ctx.fontName, ctx.defaultHalfPt, {
+          font: fontFamily,
+          bold: true,
+          size: sizeHalfPt,
+          color: colorHex,
+        })
+      );
+    });
+
+    return new Paragraph({
+      heading: headingLevel,
+      alignment,
+      keepNext: true,
+      keepLines: true,
+      spacing: {
+        before: beforeTwips,
+        after: afterTwips,
+        line: lineSpec.line,
+        lineRule: lineSpec.lineRule,
+      },
+      shading: bgHex && bgHex !== 'FFFFFF' ? { type: ShadingType.CLEAR, fill: bgHex, color: 'auto' } : undefined,
+      border,
+      indent: { left: 0, right: 0, firstLine: 0 },
+      children: headingChildren,
+    });
+  };
+
   if (sec.kind === 'daftar_pustaka') {
+    if (sec.headingInContent && sec.contentHtml.trim()) {
+      return htmlToDocxBlocks(sec.contentHtml, ctx, false, true);
+    }
     if (sec.manualOverride && sec.contentHtml.trim()) {
-      return [
-        new Paragraph({
-          heading: HeadingLevel.HEADING_1,
-          alignment: AlignmentType.CENTER,
-          keepNext: true,
-          spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
-          indent: { left: 0, right: 0, firstLine: 0 },
-          children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
-        }),
-        ...htmlToDocxBlocks(sec.contentHtml, ctx, false, true),
-      ];
+      const headingPara = sec.preserveOriginalStyle
+        ? buildPreservedHeadingParagraph(sec.title, HeadingLevel.HEADING_1, sec.headingStyleCss, AlignmentType.LEFT)
+        : new Paragraph({
+            heading: HeadingLevel.HEADING_1,
+            alignment: AlignmentType.CENTER,
+            keepNext: true,
+            spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
+            indent: { left: 0, right: 0, firstLine: 0 },
+            children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+          });
+      return [headingPara, ...htmlToDocxBlocks(sec.contentHtml, ctx, false, true)];
     }
 
     const sorted = sortBibliography(doc.bibliography);
@@ -2118,10 +2645,16 @@ function buildSectionBlocks(
   }
 
   if (sec.kind === 'bab') {
-    if (/exam-header-block/i.test(sec.contentHtml)) {
+    if (sec.headingInContent || /exam-header-block/i.test(sec.contentHtml)) {
       return htmlToDocxBlocks(sec.contentHtml, ctx);
     }
-    const match = sec.title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)\s+(.*)$/i);
+    if (sec.preserveOriginalStyle) {
+      return [
+        buildPreservedHeadingParagraph(sec.title, HeadingLevel.HEADING_1, sec.headingStyleCss, AlignmentType.LEFT),
+        ...htmlToDocxBlocks(sec.contentHtml, ctx),
+      ];
+    }
+    const match = sec.title.match(/^((?:BAB|CHAPTER)\s+[IVXLC0-9]+)[\s\r\n]+([\s\S]+)$/i);
     const lines: Paragraph[] = match
       ? [
           new Paragraph({
@@ -2139,7 +2672,7 @@ function buildSectionBlocks(
             keepLines: true,
             spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
             indent: { left: 0, right: 0, firstLine: 0 },
-            children: [makeRun(match[2].toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+            children: [makeRun(match[2].replace(/\r?\n+/g, ' ').trim().toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
           }),
         ]
       : [
@@ -2150,10 +2683,21 @@ function buildSectionBlocks(
             keepLines: true,
             spacing: { before: 0, after: 280, line: ctx.lineTwips, lineRule: LineRuleType.AUTO },
             indent: { left: 0, right: 0, firstLine: 0 },
-            children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
+            children: [makeRun(sec.title.replace(/\r?\n+/g, ' ').toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
           }),
         ];
     return [...lines, ...htmlToDocxBlocks(sec.contentHtml, ctx)];
+  }
+
+  if (sec.headingInContent) {
+    return htmlToDocxBlocks(sec.contentHtml, ctx);
+  }
+
+  if (sec.preserveOriginalStyle) {
+    return [
+      buildPreservedHeadingParagraph(sec.title, HeadingLevel.HEADING_2, sec.headingStyleCss, AlignmentType.LEFT),
+      ...htmlToDocxBlocks(sec.contentHtml, ctx),
+    ];
   }
 
   return [
@@ -2253,6 +2797,16 @@ export function buildWordDocument(
   let revisionIdCounter = 1;
   const revisionAuthor = doc.metadata.authorName || 'AwanDocs';
   const revisionDate = new Date().toISOString();
+  const customListStartsMap = new Map<string, { reference: string; baseRef: string; startNum: number }>();
+  const registerCustomListStart = (baseRef: string, startNum: number): string => {
+    const safeStart = Math.max(2, Math.floor(startNum));
+    const ref = `${baseRef}-start-${safeStart}`;
+    if (!customListStartsMap.has(ref)) {
+      customListStartsMap.set(ref, { reference: ref, baseRef, startNum: safeStart });
+    }
+    return ref;
+  };
+  const footnotesMap: Record<string, string> = doc.footnotes ? { ...doc.footnotes } : {};
 
   const makeCtx = (twoCol: boolean): DocxRenderContext => ({
     fontName,
@@ -2270,6 +2824,8 @@ export function buildWordDocument(
     revisionDate,
     nextListInstance: () => listInstanceCounter++,
     nextRevisionId: () => revisionIdCounter++,
+    registerCustomListStart,
+    footnotesMap,
     svgPngMap,
   });
 
@@ -2634,12 +3190,31 @@ export function buildWordDocument(
 
   const hasInlineRevisions = doc.sections.some((s) => /<(?:ins|del)\b/i.test(s.contentHtml || ''));
 
+  const nativeFootnotes: Record<number, { children: Paragraph[] }> = {};
+  for (const [idStr, noteText] of Object.entries(footnotesMap)) {
+    const idNum = Number(idStr);
+    if (!Number.isInteger(idNum) || idNum <= 0 || !noteText.trim()) continue;
+    nativeFootnotes[idNum] = {
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          spacing: { before: 0, after: 40, line: 240, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun(` ${noteText.trim()}`, fontName, Math.max(18, defaultHalfPt - 4)),
+          ],
+        }),
+      ],
+    };
+  }
+  const hasNativeFootnotes = Object.keys(nativeFootnotes).length > 0;
+
   return new Document({
     creator: doc.metadata.authorName || 'AwanDocs',
     title: doc.metadata.projectTitle || doc.metadata.documentTitle,
     description: 'Dibuat dengan AwanDocs',
     styles: buildDocumentStyles(fullCtx),
-    numbering: buildNumberingConfig(fontName),
+    numbering: buildNumberingConfig(fontName, Array.from(customListStartsMap.values())),
+    footnotes: hasNativeFootnotes ? nativeFootnotes : undefined,
     background: pageColorHex ? { color: pageColorHex } : undefined,
     features: {
       updateFields: true,

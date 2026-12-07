@@ -338,15 +338,17 @@ export function generateTocEntries(
       return true;
     })
     .map((sec) => {
-      // Strip any accidental stale trailing page numbers (e.g. "1.1 Latar belakang 4   6")
+      // Collapse multi-line heading line breaks into a clean single-line TOC label and strip stale trailing page numbers.
       const cleanTitle = sec.title
+        .replace(/\r?\n+/g, ' ')
+        .replace(/\s+/g, ' ')
         .trim()
         .replace(/(?:\.{2,}|\u2026|\t)\s*(?:[ivxlcdm]+|\d+)\s*$/i, '')
         .replace(/\s+\d{1,3}(?:\s+\d{1,3})?\s*$/, (m) => (/\b(?:19|20)\d{2}\b/.test(m) ? m : ''))
         .trim();
       return {
         sectionId: sec.id,
-        title: cleanTitle || sec.title,
+        title: cleanTitle || sec.title.replace(/\r?\n+/g, ' ').trim(),
         level: sec.kind === 'subbab' ? 1 : 0,
         pageLabel: pageMap[sec.id]?.displayLabel ?? '',
       };

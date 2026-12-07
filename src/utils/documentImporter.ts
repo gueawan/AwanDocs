@@ -28,6 +28,55 @@ export interface ImportDocumentResult {
 
 const TWIPS_PER_CM = 566.929133858;
 const TWIPS_PER_MM = 56.6929133858;
+const EMU_PER_CM = 360000;
+const EMU_PER_PX = 9525;
+
+const WORD_HIGHLIGHT_HEX: Record<string, string> = {
+  yellow: '#FFFF00',
+  green: '#00FF00',
+  cyan: '#00FFFF',
+  magenta: '#FF00FF',
+  blue: '#0000FF',
+  red: '#FF0000',
+  darkblue: '#000080',
+  darkcyan: '#008080',
+  darkgreen: '#008000',
+  darkmagenta: '#800080',
+  darkred: '#800000',
+  darkyellow: '#808000',
+  darkgray: '#808080',
+  lightgray: '#C0C0C0',
+  black: '#000000',
+  white: '#FFFFFF',
+};
+
+export interface ParsedTabStop {
+  posTwips: number;
+  val: 'left' | 'center' | 'right' | 'decimal' | 'clear';
+  leader?: 'none' | 'dot' | 'hyphen' | 'underscore';
+}
+
+interface ParsedThemeInfo {
+  majorFont?: string;
+  minorFont?: string;
+  colors: Record<string, string>;
+}
+
+interface ParsedCharStyleDef {
+  id: string;
+  basedOn?: string;
+  font?: string;
+  sizeHalfPt?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  colorHex?: string;
+  highlightHex?: string;
+  shadingHex?: string;
+  caps?: boolean;
+  smallCaps?: boolean;
+}
 
 interface ParsedSectionPr {
   widthTwips: number;
@@ -70,6 +119,11 @@ interface ParsedStyleDef {
   bold?: boolean;
   italic?: boolean;
   colorHex?: string;
+  caps?: boolean;
+  smallCaps?: boolean;
+  shadingHex?: string;
+  borderCss?: string[];
+  tabs?: ParsedTabStop[];
 }
 
 interface NumberingLevelDef {
@@ -90,6 +144,7 @@ interface OpenXmlMetadata {
   hasTitlePg: boolean;
   sectionsPr: ParsedSectionPr[];
   hasMultiColumnTransition: boolean;
+  footnotes?: Record<string, string>;
 }
 
 function normalizeParagraphFirstLineHtml(el: HTMLElement, sectionKind?: DocSection['kind']): string {
@@ -188,6 +243,182 @@ function formatBaseName(fileName: string): string {
 
 function twipsToCm(twips: number): number {
   return Math.round((twips / TWIPS_PER_CM) * 100) / 100;
+}
+
+export function emuToCm(emu: number): number {
+  return Math.round((emu / EMU_PER_CM) * 100) / 100;
+}
+
+export function emuToPx(emu: number): number {
+  return Math.max(1, Math.round(emu / EMU_PER_PX));
+}
+
+function parseTabsElement(pPr: Element | null | undefined): ParsedTabStop[] | undefined {
+  const tabsEl = firstChild(pPr, 'tabs');
+  if (!tabsEl) return undefined;
+  const out: ParsedTabStop[] = [];
+  for (const tabEl of childElements(tabsEl, 'tab')) {
+    const valRaw = (getAttr(tabEl, 'val') || 'left').toLowerCase();
+    const pos = Number(getAttr(tabEl, 'pos'));
+    if (!Number.isFinite(pos) || pos <= 0) continue;
+    const val: ParsedTabStop['val'] =
+      valRaw === 'right' || valRaw === 'end'
+        ? 'right'
+        : valRaw === 'center'
+          ? 'center'
+          : valRaw === 'decimal'
+            ? 'decimal'
+            : valRaw === 'clear'
+              ? 'clear'
+              : 'left';
+    const leaderRaw = (getAttr(tabEl, 'leader') || 'none').toLowerCase();
+    const leader: ParsedTabStop['leader'] =
+      leaderRaw === 'dot' || leaderRaw === 'middledot'
+        ? 'dot'
+        : leaderRaw === 'hyphen'
+          ? 'hyphen'
+          : leaderRaw === 'underscore' || leaderRaw === 'heavy'
+            ? 'underscore'
+            : 'none';
+    out.push({ posTwips: Math.round(pos), val, leader });
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+export function serializeTabStopsAttr(tabs: ParsedTabStop[] | undefined): string {
+  if (!tabs || tabs.length === 0) return '';
+  return tabs
+    .filter((t) => t.val !== 'clear' && t.posTwips > 0)
+    .map((t) => `${twipsToCm(t.posTwips)}:${t.val}:${t.leader || 'none'}`)
+    .join(',');
+}
+
+function parseWordBorderSideCss(bdrEl: Element | null | undefined, cssProp: string): string | null {
+  if (!bdrEl) return null;
+  const valRaw = (getAttr(bdrEl, 'val') || '').toLowerCase();
+  if (!valRaw) return null;
+  if (valRaw === 'none' || valRaw === 'nil') return `${cssProp}:none`;
+  const style = valRaw.includes('double') || valRaw.includes('triple')
+    ? 'double'
+    : valRaw.includes('dash')
+      ? 'dashed'
+      : valRaw.includes('dot')
+        ? 'dotted'
+        : 'solid';
+  const szEighths = Number(getAttr(bdrEl, 'sz')) || 4;
+  const widthPt = Math.max(0.5, Math.round((szEighths / 8) * 10) / 10);
+  const effectiveWidthPt = style === 'double' ? Math.max(2.2, widthPt * 2) : widthPt;
+  const colorHex = normalizeWordHexColor(getAttr(bdrEl, 'color')) || '000000';
+  return `${cssProp}:${effectiveWidthPt}pt ${style} #${colorHex}`;
+}
+
+function parseParagraphBordersCss(pPr: Element | null | undefined): string[] {
+  const pBdr = firstChild(pPr, 'pBdr');
+  if (!pBdr) return [];
+  const css: string[] = [];
+  const sides: Array<[string, string]> = [
+    ['top', 'border-top'],
+    ['bottom', 'border-bottom'],
+    ['left', 'border-left'],
+    ['right', 'border-right'],
+  ];
+  for (const [xmlSide, cssProp] of sides) {
+    const sideEl = firstChild(pBdr, xmlSide);
+    const rule = parseWordBorderSideCss(sideEl, cssProp);
+    if (rule && !rule.endsWith(':none')) {
+      css.push(rule);
+    }
+  }
+  return css;
+}
+
+function resolveWordFont(rFonts: Element | null | undefined, theme?: ParsedThemeInfo): string | undefined {
+  if (!rFonts) return undefined;
+  const direct = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi') || getAttr(rFonts, 'cs');
+  if (direct) return direct;
+  const themeAttr = (getAttr(rFonts, 'asciiTheme') || getAttr(rFonts, 'hAnsiTheme') || '').toLowerCase();
+  if (!themeAttr || !theme) return undefined;
+  if (themeAttr.startsWith('major')) return theme.majorFont;
+  if (themeAttr.startsWith('minor')) return theme.minorFont;
+  return undefined;
+}
+
+function resolveWordColorHex(colorEl: Element | null | undefined, theme?: ParsedThemeInfo): string | undefined {
+  if (!colorEl) return undefined;
+  const direct = normalizeWordHexColor(getAttr(colorEl, 'val'));
+  if (direct) return direct;
+  const themeColor = (getAttr(colorEl, 'themeColor') || '').toLowerCase();
+  if (themeColor && theme?.colors[themeColor]) {
+    return theme.colors[themeColor];
+  }
+  return undefined;
+}
+
+function parseThemeXml(xml: string | null): ParsedThemeInfo {
+  const info: ParsedThemeInfo = { colors: {} };
+  if (!xml || typeof DOMParser === 'undefined') return info;
+  const parser = new DOMParser();
+  const dom = parser.parseFromString(xml, 'application/xml');
+  const root = dom.documentElement;
+  if (!root || root.localName === 'parsererror') return info;
+
+  const majorFontEl = findDescendants(root, 'majorFont')[0];
+  const minorFontEl = findDescendants(root, 'minorFont')[0];
+  const majorLatin = firstChild(majorFontEl, 'latin');
+  const minorLatin = firstChild(minorFontEl, 'latin');
+  const majorFace = getAttr(majorLatin, 'typeface');
+  const minorFace = getAttr(minorLatin, 'typeface');
+  if (majorFace) info.majorFont = majorFace;
+  if (minorFace) info.minorFont = minorFace;
+
+  const clrScheme = findDescendants(root, 'clrScheme')[0];
+  if (clrScheme) {
+    for (const child of childElements(clrScheme)) {
+      const key = child.localName.toLowerCase();
+      const srgb = firstChild(child, 'srgbClr');
+      const sysClr = firstChild(child, 'sysClr');
+      const hex = normalizeWordHexColor(getAttr(srgb, 'val') || getAttr(sysClr, 'lastClr'));
+      if (hex) {
+        info.colors[key] = hex;
+        if (key === 'dk1') info.colors['text1'] = hex;
+        if (key === 'lt1') info.colors['background1'] = hex;
+        if (key === 'dk2') info.colors['text2'] = hex;
+        if (key === 'lt2') info.colors['background2'] = hex;
+      }
+    }
+  }
+  return info;
+}
+
+function parseNotesXml(xml: string | null, noteLocalName: 'footnote' | 'endnote'): Map<string, string> {
+  const map = new Map<string, string>();
+  if (!xml || typeof DOMParser === 'undefined') return map;
+  const parser = new DOMParser();
+  const dom = parser.parseFromString(xml, 'application/xml');
+  const root = dom.documentElement;
+  if (!root || root.localName === 'parsererror') return map;
+
+  for (const noteEl of childElements(root, noteLocalName)) {
+    const id = getAttr(noteEl, 'id');
+    const noteType = (getAttr(noteEl, 'type') || '').toLowerCase();
+    if (!id || id === '-1' || id === '0' || noteType === 'separator' || noteType === 'continuationseparator') {
+      continue;
+    }
+    const textParts: string[] = [];
+    for (const p of childElements(noteEl, 'p')) {
+      let line = '';
+      for (const r of childElements(p, 'r')) {
+        for (const t of childElements(r, 't')) {
+          line += t.textContent || '';
+        }
+      }
+      if (line.trim()) textParts.push(line.trim());
+    }
+    if (textParts.length > 0) {
+      map.set(id, textParts.join(' '));
+    }
+  }
+  return map;
 }
 
 function clamp(val: number, min: number, max: number): number {
@@ -355,7 +586,7 @@ function parseSectPrElement(sectPr: Element): ParsedSectionPr {
   };
 }
 
-function parseStylesXml(xml: string | null): {
+function parseStylesXml(xml: string | null, theme?: ParsedThemeInfo): {
   defaultFont?: string;
   defaultSizePt?: number;
   defaultColorHex?: string;
@@ -364,9 +595,11 @@ function parseStylesXml(xml: string | null): {
   defaultBeforePt?: number;
   defaultAfterPt?: number;
   styles: Map<string, ParsedStyleDef>;
+  charStyles: Map<string, ParsedCharStyleDef>;
 } {
   const styles = new Map<string, ParsedStyleDef>();
-  let defaultFont: string | undefined;
+  const charStyles = new Map<string, ParsedCharStyleDef>();
+  let defaultFont: string | undefined = theme?.minorFont;
   let defaultSizePt: number | undefined;
   let defaultColorHex: string | undefined;
   let defaultJc: string | undefined;
@@ -374,12 +607,12 @@ function parseStylesXml(xml: string | null): {
   let defaultBeforePt: number | undefined;
   let defaultAfterPt: number | undefined;
 
-  if (!xml) return { styles };
+  if (!xml) return { defaultFont, styles, charStyles };
 
   const parser = new DOMParser();
   const doc = parser.parseFromString(xml, 'application/xml');
   const root = doc.documentElement;
-  if (!root || root.localName === 'parsererror') return { styles };
+  if (!root || root.localName === 'parsererror') return { defaultFont, styles, charStyles };
 
   const docDefaults = firstChild(root, 'docDefaults');
   const rPrDef = firstChild(firstChild(docDefaults, 'rPrDefault'), 'rPr');
@@ -387,11 +620,11 @@ function parseStylesXml(xml: string | null): {
 
   if (rPrDef) {
     const rFonts = firstChild(rPrDef, 'rFonts');
-    const font = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi') || getAttr(rFonts, 'cs');
+    const font = resolveWordFont(rFonts, theme);
     if (font) defaultFont = font;
     const sz = Number(getAttr(firstChild(rPrDef, 'sz'), 'val'));
     if (sz > 0) defaultSizePt = sz / 2;
-    const clr = normalizeWordHexColor(getAttr(firstChild(rPrDef, 'color'), 'val'));
+    const clr = resolveWordColorHex(firstChild(rPrDef, 'color'), theme);
     if (clr) defaultColorHex = clr;
   }
 
@@ -414,9 +647,47 @@ function parseStylesXml(xml: string | null): {
 
   for (const styleEl of childElements(root, 'style')) {
     const type = getAttr(styleEl, 'type');
-    if (type !== 'paragraph') continue;
     const id = getAttr(styleEl, 'styleId');
     if (!id) continue;
+
+    if (type === 'character') {
+      const basedOn = getAttr(firstChild(styleEl, 'basedOn'), 'val') || undefined;
+      const rPr = firstChild(styleEl, 'rPr');
+      const font = resolveWordFont(firstChild(rPr, 'rFonts'), theme);
+      const szRaw = getAttr(firstChild(rPr, 'sz'), 'val');
+      const sizeHalfPt = szRaw !== null ? Number(szRaw) : undefined;
+      const bold = isToggleOn(firstChild(rPr, 'b'));
+      const italic = isToggleOn(firstChild(rPr, 'i'));
+      const uEl = firstChild(rPr, 'u');
+      const underline = uEl ? (getAttr(uEl, 'val') || 'single').toLowerCase() !== 'none' : undefined;
+      const strike = isToggleOn(firstChild(rPr, 'strike')) ?? isToggleOn(firstChild(rPr, 'dstrike'));
+      const colorHex = resolveWordColorHex(firstChild(rPr, 'color'), theme);
+      const hlVal = (getAttr(firstChild(rPr, 'highlight'), 'val') || '').toLowerCase();
+      const highlightHex = hlVal && hlVal !== 'none' ? WORD_HIGHLIGHT_HEX[hlVal] : undefined;
+      const shdFill = normalizeWordHexColor(getAttr(firstChild(rPr, 'shd'), 'fill'));
+      const shadingHex = shdFill && shdFill !== 'FFFFFF' ? shdFill : undefined;
+      const caps = isToggleOn(firstChild(rPr, 'caps'));
+      const smallCaps = isToggleOn(firstChild(rPr, 'smallCaps'));
+
+      charStyles.set(id, {
+        id,
+        basedOn,
+        font,
+        sizeHalfPt,
+        bold,
+        italic,
+        underline,
+        strike,
+        colorHex,
+        highlightHex,
+        shadingHex,
+        caps,
+        smallCaps,
+      });
+      continue;
+    }
+
+    if (type !== 'paragraph') continue;
 
     const name = getAttr(firstChild(styleEl, 'name'), 'val') || id;
     const basedOn = getAttr(firstChild(styleEl, 'basedOn'), 'val') || undefined;
@@ -444,13 +715,19 @@ function parseStylesXml(xml: string | null): {
     const ilvlRaw = getAttr(firstChild(numPr, 'ilvl'), 'val');
     const ilvl = ilvlRaw !== null ? Number(ilvlRaw) : undefined;
 
-    const rFonts = firstChild(rPr, 'rFonts');
-    const font = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi') || getAttr(rFonts, 'cs') || undefined;
+    const shdFill = normalizeWordHexColor(getAttr(firstChild(pPr, 'shd'), 'fill'));
+    const shadingHex = shdFill && shdFill !== 'FFFFFF' ? shdFill : undefined;
+    const borderCss = parseParagraphBordersCss(pPr);
+    const tabs = parseTabsElement(pPr);
+
+    const font = resolveWordFont(firstChild(rPr, 'rFonts'), theme);
     const szRaw = getAttr(firstChild(rPr, 'sz'), 'val');
     const sizeHalfPt = szRaw !== null ? Number(szRaw) : undefined;
     const bold = isToggleOn(firstChild(rPr, 'b'));
     const italic = isToggleOn(firstChild(rPr, 'i'));
-    const colorHex = normalizeWordHexColor(getAttr(firstChild(rPr, 'color'), 'val'));
+    const colorHex = resolveWordColorHex(firstChild(rPr, 'color'), theme);
+    const caps = isToggleOn(firstChild(rPr, 'caps'));
+    const smallCaps = isToggleOn(firstChild(rPr, 'smallCaps'));
 
     const def: ParsedStyleDef = {
       id,
@@ -473,6 +750,11 @@ function parseStylesXml(xml: string | null): {
       bold,
       italic,
       colorHex,
+      caps,
+      smallCaps,
+      shadingHex,
+      borderCss: borderCss.length > 0 ? borderCss : undefined,
+      tabs,
     };
     styles.set(id, def);
 
@@ -498,7 +780,42 @@ function parseStylesXml(xml: string | null): {
     defaultBeforePt,
     defaultAfterPt,
     styles,
+    charStyles,
   };
+}
+
+function resolveCharStyle(
+  styleId: string | undefined,
+  charStyles: Map<string, ParsedCharStyleDef>
+): ParsedCharStyleDef | undefined {
+  if (!styleId) return undefined;
+  const chain: ParsedCharStyleDef[] = [];
+  let cursor: string | undefined = styleId;
+  const visited = new Set<string>();
+  while (cursor && !visited.has(cursor) && chain.length < 6) {
+    visited.add(cursor);
+    const def = charStyles.get(cursor);
+    if (!def) break;
+    chain.push(def);
+    cursor = def.basedOn;
+  }
+  if (chain.length === 0) return undefined;
+  const merged: ParsedCharStyleDef = { id: chain[0].id };
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const item = chain[i];
+    if (item.font !== undefined) merged.font = item.font;
+    if (item.sizeHalfPt !== undefined) merged.sizeHalfPt = item.sizeHalfPt;
+    if (item.bold !== undefined) merged.bold = item.bold;
+    if (item.italic !== undefined) merged.italic = item.italic;
+    if (item.underline !== undefined) merged.underline = item.underline;
+    if (item.strike !== undefined) merged.strike = item.strike;
+    if (item.colorHex !== undefined) merged.colorHex = item.colorHex;
+    if (item.highlightHex !== undefined) merged.highlightHex = item.highlightHex;
+    if (item.shadingHex !== undefined) merged.shadingHex = item.shadingHex;
+    if (item.caps !== undefined) merged.caps = item.caps;
+    if (item.smallCaps !== undefined) merged.smallCaps = item.smallCaps;
+  }
+  return merged;
 }
 
 function resolveStyle(
@@ -543,6 +860,11 @@ function resolveStyle(
     if (item.bold !== undefined) merged.bold = item.bold;
     if (item.italic !== undefined) merged.italic = item.italic;
     if (item.colorHex !== undefined) merged.colorHex = item.colorHex;
+    if (item.caps !== undefined) merged.caps = item.caps;
+    if (item.smallCaps !== undefined) merged.smallCaps = item.smallCaps;
+    if (item.shadingHex !== undefined) merged.shadingHex = item.shadingHex;
+    if (item.borderCss !== undefined) merged.borderCss = item.borderCss;
+    if (item.tabs !== undefined) merged.tabs = item.tabs;
   }
   return merged;
 }
@@ -556,23 +878,49 @@ function parseNumberingXml(xml: string | null): Map<string, Map<number, Numberin
   const root = doc.documentElement;
   if (!root || root.localName === 'parsererror') return numMap;
 
+  const parseLvlEl = (lvlEl: Element): NumberingLevelDef => {
+    const numFmt = getAttr(firstChild(lvlEl, 'numFmt'), 'val') || 'decimal';
+    const lvlText = getAttr(firstChild(lvlEl, 'lvlText'), 'val') || '%1.';
+    const start = Number(getAttr(firstChild(lvlEl, 'start'), 'val') || 1);
+    const pStyle = getAttr(firstChild(lvlEl, 'pStyle'), 'val') || undefined;
+    const ind = firstChild(firstChild(lvlEl, 'pPr'), 'ind');
+    const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
+    const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
+    return { numFmt, lvlText, start, pStyle, indLeft, indHanging };
+  };
+
   const abstractMap = new Map<string, Map<number, NumberingLevelDef>>();
+  const styleLinkToAbsId = new Map<string, string>();
+  const numStyleLinkRefs: Array<{ absId: string; styleName: string }> = [];
+
   for (const absEl of childElements(root, 'abstractNum')) {
     const absId = getAttr(absEl, 'abstractNumId');
     if (absId === null) continue;
     const levels = new Map<number, NumberingLevelDef>();
     for (const lvlEl of childElements(absEl, 'lvl')) {
       const ilvl = Number(getAttr(lvlEl, 'ilvl') || 0);
-      const numFmt = getAttr(firstChild(lvlEl, 'numFmt'), 'val') || 'decimal';
-      const lvlText = getAttr(firstChild(lvlEl, 'lvlText'), 'val') || '%1.';
-      const start = Number(getAttr(firstChild(lvlEl, 'start'), 'val') || 1);
-      const pStyle = getAttr(firstChild(lvlEl, 'pStyle'), 'val') || undefined;
-      const ind = firstChild(firstChild(lvlEl, 'pPr'), 'ind');
-      const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
-      const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
-      levels.set(ilvl, { numFmt, lvlText, start, pStyle, indLeft, indHanging });
+      levels.set(ilvl, parseLvlEl(lvlEl));
     }
     abstractMap.set(absId, levels);
+
+    const styleLink = getAttr(firstChild(absEl, 'styleLink'), 'val');
+    if (styleLink) styleLinkToAbsId.set(styleLink, absId);
+    const numStyleLink = getAttr(firstChild(absEl, 'numStyleLink'), 'val');
+    if (numStyleLink) numStyleLinkRefs.push({ absId, styleName: numStyleLink });
+  }
+
+  // Resolve <w:numStyleLink> references so Word template-linked numbering definitions never lose their levels.
+  for (const ref of numStyleLinkRefs) {
+    const targetAbsId = styleLinkToAbsId.get(ref.styleName);
+    const targetLevels = targetAbsId ? abstractMap.get(targetAbsId) : undefined;
+    if (targetLevels && targetLevels.size > 0) {
+      const existing = abstractMap.get(ref.absId);
+      if (!existing || existing.size === 0) {
+        const copied = new Map<number, NumberingLevelDef>();
+        targetLevels.forEach((v, k) => copied.set(k, { ...v }));
+        abstractMap.set(ref.absId, copied);
+      }
+    }
   }
 
   for (const numEl of childElements(root, 'num')) {
@@ -580,20 +928,26 @@ function parseNumberingXml(xml: string | null): Map<string, Map<number, Numberin
     const absId = getAttr(firstChild(numEl, 'abstractNumId'), 'val');
     if (!numId || absId === null) continue;
     const baseLevels = abstractMap.get(absId);
-    if (!baseLevels) continue;
-
     const cloned = new Map<number, NumberingLevelDef>();
-    baseLevels.forEach((v, k) => cloned.set(k, { ...v }));
+    if (baseLevels) {
+      baseLevels.forEach((v, k) => cloned.set(k, { ...v }));
+    }
 
     for (const ov of childElements(numEl, 'lvlOverride')) {
       const ilvl = Number(getAttr(ov, 'ilvl') || 0);
+      const inlineLvlEl = firstChild(ov, 'lvl');
+      if (inlineLvlEl) {
+        cloned.set(ilvl, parseLvlEl(inlineLvlEl));
+      }
       const startOv = getAttr(firstChild(ov, 'startOverride'), 'val');
       const existing = cloned.get(ilvl);
       if (existing && startOv !== null) {
         existing.start = Number(startOv) || 1;
       }
     }
-    numMap.set(numId, cloned);
+    if (cloned.size > 0) {
+      numMap.set(numId, cloned);
+    }
   }
 
   return numMap;
@@ -719,7 +1073,7 @@ function renderColgroupHtml(colPcts: number[]): string {
 function extractLeadingManualListMarker(
   plainText: string,
   inlineHtml: string
-): { kind: 'ul' | 'ol'; contentHtml: string } | null {
+): { kind: 'ul' | 'ol'; contentHtml: string; startNum?: number } | null {
   const clean = plainText.trim();
   if (!clean || clean.length < 3) return null;
   // Never misclassify sub-chapter headings like "1.1 Latar Belakang" as a manual list item.
@@ -731,16 +1085,21 @@ function extractLeadingManualListMarker(
       /^(\s*(?:<(?:strong|b|em|i|u|span)[^>]*>\s*)*)[•◦▪–—\-*]\s+/i,
       '$1'
     );
+    if (stripped === inlineHtml) return null;
     return { kind: 'ul', contentHtml: stripped };
   }
 
   const numMatch = clean.match(/^(\d{1,2})[.)]\s+(.+)$/);
   if (numMatch) {
+    const startNum = Number(numMatch[1]);
+    if (!Number.isFinite(startNum) || startNum <= 0) return null;
     const stripped = inlineHtml.replace(
       /^(\s*(?:<(?:strong|b|em|i|u|span)[^>]*>\s*)*)\d{1,2}[.)]\s+/i,
       '$1'
     );
-    return { kind: 'ol', contentHtml: stripped };
+    // Only convert to <ol> when the manual marker was actually stripped cleanly; otherwise keep original text intact.
+    if (stripped === inlineHtml) return null;
+    return { kind: 'ol', contentHtml: stripped, startNum };
   }
 
   return null;
@@ -776,6 +1135,9 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   const numberingXml = (await zip.file('word/numbering.xml')?.async('string')) ?? null;
   const relsXml = (await zip.file('word/_rels/document.xml.rels')?.async('string')) ?? null;
   const coreXml = (await zip.file('docProps/core.xml')?.async('string')) ?? null;
+  const themeXml = (await zip.file('word/theme/theme1.xml')?.async('string')) ?? null;
+  const footnotesXml = (await zip.file('word/footnotes.xml')?.async('string')) ?? null;
+  const endnotesXml = (await zip.file('word/endnotes.xml')?.async('string')) ?? null;
 
   const parser = new DOMParser();
   const docDom = parser.parseFromString(docXml, 'application/xml');
@@ -785,9 +1147,31 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   const body = firstChild(docRoot, 'body');
   if (!body) return null;
 
-  const styleInfo = parseStylesXml(stylesXml);
+  const themeInfo = parseThemeXml(themeXml);
+  const styleInfo = parseStylesXml(stylesXml, themeInfo);
   const numberingMap = parseNumberingXml(numberingXml);
   const relsMap = parseRelsXml(relsXml);
+  const footnotesMap = parseNotesXml(footnotesXml, 'footnote');
+  const endnotesMap = parseNotesXml(endnotesXml, 'endnote');
+  const collectedFootnotes: Record<string, string> = {};
+  let footnoteDisplayCounter = 0;
+
+  const isHeaderFooterOrPageNumberSdt = (sdtEl: Element): boolean => {
+    const sdtPr = firstChild(sdtEl, 'sdtPr');
+    if (!sdtPr) return false;
+    const gallery = (
+      getAttr(findDescendants(sdtPr, 'docPartGallery')[0], 'val') || ''
+    ).toLowerCase();
+    const aliasVal = (getAttr(firstChild(sdtPr, 'alias'), 'val') || '').toLowerCase();
+    const tagVal = (getAttr(firstChild(sdtPr, 'tag'), 'val') || '').toLowerCase();
+    return /\b(page\s*numbers?|headers?|footers?|watermarks?)\b/i.test(`${gallery} ${aliasVal} ${tagVal}`);
+  };
+
+  const isStandalonePageNumberText = (txt: string): boolean => {
+    const t = txt.trim();
+    if (!t) return true;
+    return /^(?:[ivxlcdm]{1,5}|\d{1,4})$/i.test(t);
+  };
 
   // Preload embedded raster images referenced by document.xml.rels as data URLs.
   const imageDataMap = new Map<string, string>();
@@ -871,48 +1255,159 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   // Track dominant run font in document.xml to backstop theme-only docDefaults.
   const runFontCounts = new Map<string, number>();
 
-  const renderRun = (runEl: Element, inheritedBold?: boolean, inheritedItalic?: boolean): string => {
+  const extractDrawingImageHtml = (drawingOrPict: Element): string => {
+    // 1. Check DrawingML wp:extent (cx/cy in EMUs) on wp:inline or wp:anchor
+    const extentEl = findDescendants(drawingOrPict, 'extent')[0];
+    const cxEmu = Number(getAttr(extentEl, 'cx')) || 0;
+    const cyEmu = Number(getAttr(extentEl, 'cy')) || 0;
+
+    // 2. Fallback VML <v:shape style="width:120pt;height:80pt">
+    let widthCm = cxEmu > 0 ? emuToCm(cxEmu) : 0;
+    let heightCm = cyEmu > 0 ? emuToCm(cyEmu) : 0;
+    let widthPx = cxEmu > 0 ? emuToPx(cxEmu) : 0;
+    let heightPx = cyEmu > 0 ? emuToPx(cyEmu) : 0;
+
+    if (widthCm <= 0) {
+      const vShape = findDescendants(drawingOrPict, 'shape')[0];
+      const vStyle = getAttr(vShape, 'style') || '';
+      const wPt = vStyle.match(/width\s*:\s*([\d.]+)\s*(pt|in|cm|px)/i);
+      const hPt = vStyle.match(/height\s*:\s*([\d.]+)\s*(pt|in|cm|px)/i);
+      const toCm = (m: RegExpMatchArray | null) => {
+        if (!m) return 0;
+        const v = parseFloat(m[1]);
+        const u = m[2].toLowerCase();
+        if (u === 'cm') return v;
+        if (u === 'in') return v * 2.54;
+        if (u === 'pt') return (v * 2.54) / 72;
+        return (v * 2.54) / 96;
+      };
+      const cmW = toCm(wPt);
+      const cmH = toCm(hPt);
+      if (cmW > 0) {
+        widthCm = Math.round(cmW * 100) / 100;
+        widthPx = Math.max(1, Math.round((cmW * 96) / 2.54));
+      }
+      if (cmH > 0) {
+        heightCm = Math.round(cmH * 100) / 100;
+        heightPx = Math.max(1, Math.round((cmH * 96) / 2.54));
+      }
+    }
+
+    const blips = [...findDescendants(drawingOrPict, 'blip'), ...findDescendants(drawingOrPict, 'imagedata')];
+    let imgHtml = '';
+    for (const blip of blips) {
+      const embedId = getAttr(blip, 'embed') || getAttr(blip, 'id');
+      const dataUrl = embedId ? imageDataMap.get(embedId) : undefined;
+      if (!dataUrl) continue;
+      if (widthCm > 0 && heightCm > 0) {
+        imgHtml += `<img src="${dataUrl}" alt="Gambar dokumen" width="${widthPx}" height="${heightPx}" data-width-cm="${widthCm}" data-height-cm="${heightCm}" style="width:${widthCm}cm;height:${heightCm}cm;max-width:100%;object-fit:contain;" />`;
+      } else if (widthCm > 0) {
+        imgHtml += `<img src="${dataUrl}" alt="Gambar dokumen" width="${widthPx}" data-width-cm="${widthCm}" style="width:${widthCm}cm;height:auto;max-width:100%;" />`;
+      } else {
+        imgHtml += `<img src="${dataUrl}" alt="Gambar dokumen" style="max-width:100%;height:auto;" />`;
+      }
+    }
+    return imgHtml;
+  };
+
+  const renderRun = (
+    runEl: Element,
+    inheritedBold?: boolean,
+    inheritedItalic?: boolean,
+    inheritedCaps?: boolean,
+    inheritedSmallCaps?: boolean,
+    pendingTextBoxes?: string[]
+  ): string => {
     const rPr = firstChild(runEl, 'rPr');
-    const rFonts = firstChild(rPr, 'rFonts');
-    const runFont = getAttr(rFonts, 'ascii') || getAttr(rFonts, 'hAnsi');
+    const rStyleId = getAttr(firstChild(rPr, 'rStyle'), 'val') || undefined;
+    const charStyle = resolveCharStyle(rStyleId, styleInfo.charStyles);
+    const runFont = resolveWordFont(firstChild(rPr, 'rFonts'), themeInfo) || charStyle?.font;
     if (runFont && !/symbol|wingdings/i.test(runFont)) {
       runFontCounts.set(runFont, (runFontCounts.get(runFont) || 0) + 1);
     }
 
-    let inner = '';
-    for (const child of childElements(runEl)) {
+    const processRunChild = (child: Element): string => {
       switch (child.localName) {
         case 't':
-          inner += escapeHtml(child.textContent || '');
-          break;
+          return escapeHtml(child.textContent || '');
         case 'tab':
-          inner += '\t';
-          break;
+          return '\t';
         case 'br': {
           const brType = (getAttr(child, 'type') || '').toLowerCase();
-          if (brType !== 'page') {
-            inner += '<br/>';
-          }
-          break;
+          return brType !== 'page' ? '<br/>' : '';
         }
         case 'cr':
-          inner += '<br/>';
-          break;
+          return '<br/>';
+        case 'footnoteReference': {
+          const fnId = getAttr(child, 'id');
+          if (fnId && footnotesMap.has(fnId)) {
+            footnoteDisplayCounter += 1;
+            const noteText = footnotesMap.get(fnId)!;
+            collectedFootnotes[String(footnoteDisplayCounter)] = noteText;
+            return `<sup class="doc-footnote-ref" data-footnote-id="${footnoteDisplayCounter}">${footnoteDisplayCounter}</sup>`;
+          }
+          return '';
+        }
+        case 'endnoteReference': {
+          const enId = getAttr(child, 'id');
+          if (enId && endnotesMap.has(enId)) {
+            footnoteDisplayCounter += 1;
+            const noteText = endnotesMap.get(enId)!;
+            collectedFootnotes[String(footnoteDisplayCounter)] = noteText;
+            return `<sup class="doc-footnote-ref" data-footnote-id="${footnoteDisplayCounter}">${footnoteDisplayCounter}</sup>`;
+          }
+          return '';
+        }
+        case 'AlternateContent': {
+          // Prefer mc:Choice over mc:Fallback so shapes/textboxes are never duplicated.
+          const choice = firstChild(child, 'Choice');
+          const fallback = firstChild(child, 'Fallback');
+          const beforeCount = pendingTextBoxes?.length ?? 0;
+          const choiceHtml = choice
+            ? childElements(choice).map(processRunChild).join('')
+            : '';
+          const addedByChoice = (pendingTextBoxes?.length ?? 0) > beforeCount;
+          if (choiceHtml || addedByChoice) return choiceHtml;
+          return fallback ? childElements(fallback).map(processRunChild).join('') : '';
+        }
         case 'drawing':
         case 'pict': {
-          const blips = [...findDescendants(child, 'blip'), ...findDescendants(child, 'imagedata')];
-          for (const blip of blips) {
-            const embedId = getAttr(blip, 'embed') || getAttr(blip, 'id');
-            const dataUrl = embedId ? imageDataMap.get(embedId) : undefined;
-            if (dataUrl) {
-              inner += `<img src="${dataUrl}" alt="Gambar dokumen" style="max-width:100%;height:auto;" />`;
+          const txbxList = findDescendants(child, 'txbxContent');
+          if (txbxList.length > 0 && pendingTextBoxes) {
+            const seenBoxText = new Set<string>();
+            for (const tb of txbxList) {
+              const boxParts: string[] = [];
+              const boxPlainParts: string[] = [];
+              for (const tp of childElements(tb, 'p')) {
+                const { html: tbHtml } = renderParagraphInline(tp);
+                const tbPlain = stripHtml(tbHtml).trim();
+                if (tbPlain) {
+                  boxParts.push(`<p class="no-indent">${tbHtml}</p>`);
+                  boxPlainParts.push(tbPlain);
+                }
+              }
+              const joinedPlain = boxPlainParts.join(' ').trim();
+              // Strictly ignore empty textboxes or floating page-number frames (e.g. "i", "ii", "1").
+              if (
+                joinedPlain &&
+                !isStandalonePageNumberText(joinedPlain) &&
+                !seenBoxText.has(joinedPlain)
+              ) {
+                seenBoxText.add(joinedPlain);
+                pendingTextBoxes.push(`<aside class="academic-textbox">${boxParts.join('')}</aside>`);
+              }
             }
           }
-          break;
+          return extractDrawingImageHtml(child);
         }
         default:
-          break;
+          return '';
       }
+    };
+
+    let inner = '';
+    for (const child of childElements(runEl)) {
+      inner += processRunChild(child);
     }
 
     if (!inner) return '';
@@ -920,41 +1415,67 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     const bVal = isToggleOn(firstChild(rPr, 'b'));
     const iVal = isToggleOn(firstChild(rPr, 'i'));
     const uEl = firstChild(rPr, 'u');
-    const uVal = uEl ? (getAttr(uEl, 'val') || 'single').toLowerCase() !== 'none' : false;
-    const strikeVal = Boolean(isToggleOn(firstChild(rPr, 'strike')) || isToggleOn(firstChild(rPr, 'dstrike')));
+    const uVal = uEl
+      ? (getAttr(uEl, 'val') || 'single').toLowerCase() !== 'none'
+      : Boolean(charStyle?.underline);
+    const strikeVal = Boolean(
+      isToggleOn(firstChild(rPr, 'strike')) ??
+        isToggleOn(firstChild(rPr, 'dstrike')) ??
+        charStyle?.strike
+    );
     const vertAlign = (getAttr(firstChild(rPr, 'vertAlign'), 'val') || '').toLowerCase();
-    const colorHex = normalizeWordHexColor(getAttr(firstChild(rPr, 'color'), 'val'));
-    const szHalfPt = Number(getAttr(firstChild(rPr, 'sz'), 'val')) || 0;
+    const colorHex = resolveWordColorHex(firstChild(rPr, 'color'), themeInfo) || charStyle?.colorHex;
+    const szHalfPt = Number(getAttr(firstChild(rPr, 'sz'), 'val')) || charStyle?.sizeHalfPt || 0;
+    const hlRaw = (getAttr(firstChild(rPr, 'highlight'), 'val') || '').toLowerCase();
+    const highlightHex =
+      (hlRaw && hlRaw !== 'none' ? WORD_HIGHLIGHT_HEX[hlRaw] : undefined) || charStyle?.highlightHex;
+    const runShdFill = normalizeWordHexColor(getAttr(firstChild(rPr, 'shd'), 'fill'));
+    const runShadingHex =
+      (runShdFill && runShdFill !== 'FFFFFF' ? runShdFill : undefined) || charStyle?.shadingHex;
+    const capsVal = isToggleOn(firstChild(rPr, 'caps')) ?? charStyle?.caps ?? inheritedCaps;
+    const smallCapsVal =
+      isToggleOn(firstChild(rPr, 'smallCaps')) ?? charStyle?.smallCaps ?? inheritedSmallCaps;
 
-    const isBold = bVal !== undefined ? bVal : Boolean(inheritedBold);
-    const isItalic = iVal !== undefined ? iVal : Boolean(inheritedItalic);
+    const isBold = bVal !== undefined ? bVal : (charStyle?.bold ?? Boolean(inheritedBold));
+    const isItalic = iVal !== undefined ? iVal : (charStyle?.italic ?? Boolean(inheritedItalic));
 
     let out = inner;
-    if (vertAlign === 'superscript') out = `<sup>${out}</sup>`;
-    else if (vertAlign === 'subscript') out = `<sub>${out}</sub>`;
+    const isFootnoteRefMarkup = inner.includes('data-footnote-id=');
+    if (!isFootnoteRefMarkup) {
+      if (vertAlign === 'superscript') out = `<sup>${out}</sup>`;
+      else if (vertAlign === 'subscript') out = `<sub>${out}</sub>`;
+    }
     if (strikeVal) out = `<s>${out}</s>`;
     if (uVal) out = `<u>${out}</u>`;
     if (isItalic) out = `<em>${out}</em>`;
-    if (isBold) out = `<strong>${out}</strong>`;
+    if (isBold && !isFootnoteRefMarkup) out = `<strong>${out}</strong>`;
 
     const spanStyles: string[] = [];
-    if (colorHex) {
-      // Preserve explicit run color (including explicit #000000 black so headings never inherit theme tint).
-      if (colorHex !== '000000') {
-        spanStyles.push(`color:#${colorHex}`);
-      }
+    if (colorHex && colorHex !== '000000' && !isFootnoteRefMarkup) {
+      spanStyles.push(`color:#${colorHex}`);
+    }
+    if (highlightHex && !isFootnoteRefMarkup) {
+      spanStyles.push(`background-color:${highlightHex}`);
+    } else if (runShadingHex && !isFootnoteRefMarkup) {
+      spanStyles.push(`background-color:#${runShadingHex}`);
+    }
+    if (capsVal && !isFootnoteRefMarkup) {
+      spanStyles.push('text-transform:uppercase');
+    } else if (smallCapsVal && !isFootnoteRefMarkup) {
+      spanStyles.push('font-variant:small-caps');
     }
     if (
       runFont &&
       !/symbol|wingdings/i.test(runFont) &&
       styleInfo.defaultFont &&
       runFont.toLowerCase() !== styleInfo.defaultFont.toLowerCase() &&
-      !inner.includes('<img')
+      !inner.includes('<img') &&
+      !isFootnoteRefMarkup
     ) {
       spanStyles.push(`font-family:'${runFont.replace(/['"]/g, '')}'`);
     }
     const baseHalfPt = (styleInfo.defaultSizePt || 12) * 2;
-    if (szHalfPt >= 12 && Math.abs(szHalfPt - baseHalfPt) >= 1 && !inner.includes('<img')) {
+    if (szHalfPt >= 12 && Math.abs(szHalfPt - baseHalfPt) >= 1 && !inner.includes('<img') && !isFootnoteRefMarkup) {
       spanStyles.push(`font-size:${szHalfPt / 2}pt`);
     }
     if (spanStyles.length > 0) {
@@ -964,9 +1485,14 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     return out;
   };
 
-  const renderParagraphInline = (pEl: Element, styleDef?: ParsedStyleDef): { html: string; hasPageBreak: boolean } => {
+  const renderParagraphInline = (
+    pEl: Element,
+    styleDef?: ParsedStyleDef
+  ): { html: string; hasPageBreak: boolean; hadSuppressedPageField: boolean; textBoxes: string[] } => {
     let html = '';
     let hasPageBreak = false;
+    let hadSuppressedPageField = false;
+    const textBoxes: string[] = [];
 
     const pPr = firstChild(pEl, 'pPr');
     if (firstChild(pPr, 'pageBreakBefore') && isToggleOn(firstChild(pPr, 'pageBreakBefore'))) {
@@ -975,7 +1501,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
 
     let inPageField = false;
     let suppressFieldResult = false;
-    for (const child of childElements(pEl)) {
+    const processInlineNode = (child: Element) => {
       if (child.localName === 'r') {
         const fldChar = firstChild(child, 'fldChar');
         if (fldChar) {
@@ -989,29 +1515,62 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             inPageField = false;
             suppressFieldResult = false;
           }
-          continue;
+          return;
         }
         const instr = firstChild(child, 'instrText');
         if (instr) {
           if (/\b(PAGE|NUMPAGES|TOC|PAGEREF)\b/i.test(instr.textContent || '')) {
             suppressFieldResult = true;
+            hadSuppressedPageField = true;
           }
-          continue;
+          return;
         }
-        if (inPageField || suppressFieldResult) continue;
+        if (inPageField || suppressFieldResult) return;
 
         for (const br of childElements(child, 'br')) {
           if ((getAttr(br, 'type') || '').toLowerCase() === 'page') {
             hasPageBreak = true;
           }
         }
-        html += renderRun(child, styleDef?.bold, styleDef?.italic);
+        html += renderRun(
+          child,
+          styleDef?.bold,
+          styleDef?.italic,
+          styleDef?.caps,
+          styleDef?.smallCaps,
+          textBoxes
+        );
+      } else if (child.localName === 'fldSimple') {
+        const instrVal = getAttr(child, 'instr') || '';
+        if (/\b(PAGE|NUMPAGES|TOC|PAGEREF)\b/i.test(instrVal)) {
+          hadSuppressedPageField = true;
+          return;
+        }
+        for (const inner of childElements(child)) {
+          processInlineNode(inner);
+        }
+      } else if (child.localName === 'sdt') {
+        if (isHeaderFooterOrPageNumberSdt(child)) {
+          hadSuppressedPageField = true;
+          return;
+        }
+        const sdtContent = firstChild(child, 'sdtContent');
+        for (const inner of childElements(sdtContent)) {
+          processInlineNode(inner);
+        }
       } else if (child.localName === 'hyperlink') {
         const relId = getAttr(child, 'id');
         const href = relId ? relsMap.get(relId)?.target : undefined;
         let linkHtml = '';
         for (const r of childElements(child, 'r')) {
-          linkHtml += renderRun(r, styleDef?.bold, styleDef?.italic);
+          linkHtml += renderRun(
+            r,
+            styleDef?.bold,
+            styleDef?.italic,
+            styleDef?.caps,
+            styleDef?.smallCaps,
+            textBoxes
+          );
         }
         if (linkHtml) {
           if (href && /^https?:\/\//i.test(href)) {
@@ -1023,13 +1582,24 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       } else if (child.localName === 'ins') {
         let insHtml = '';
         for (const r of childElements(child, 'r')) {
-          insHtml += renderRun(r, styleDef?.bold, styleDef?.italic);
+          insHtml += renderRun(
+            r,
+            styleDef?.bold,
+            styleDef?.italic,
+            styleDef?.caps,
+            styleDef?.smallCaps,
+            textBoxes
+          );
         }
         if (insHtml) html += `<ins class="track-ins">${insHtml}</ins>`;
       }
+    };
+
+    for (const child of childElements(pEl)) {
+      processInlineNode(child);
     }
 
-    return { html, hasPageBreak };
+    return { html, hasPageBreak, hadSuppressedPageField, textBoxes };
   };
 
   // Per-numId multi-level counters (ilvl 0..8) for resolving %1.%2.%3 placeholders accurately.
@@ -1075,9 +1645,50 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   const stripLeadingParagraphTabs = (rawHtml: string): { html: string; hadLeadingTab: boolean } =>
     stripLeadingIndentArtifactsFromHtml(rawHtml, { stripLeadingSpaces: true });
 
+  const parseCellMarginsCss = (marEl: Element | null | undefined): string[] => {
+    if (!marEl) return [];
+    const out: string[] = [];
+    const sides: Array<[string, string, string?]> = [
+      ['top', 'padding-top'],
+      ['bottom', 'padding-bottom'],
+      ['left', 'padding-left', 'start'],
+      ['right', 'padding-right', 'end'],
+    ];
+    for (const [primary, cssProp, alt] of sides) {
+      const sideEl = firstChild(marEl, primary) || (alt ? firstChild(marEl, alt) : null);
+      if (!sideEl) continue;
+      const wVal = Number(getAttr(sideEl, 'w'));
+      const wType = (getAttr(sideEl, 'type') || 'dxa').toLowerCase();
+      if (!Number.isFinite(wVal) || wVal < 0) continue;
+      if (wType === 'dxa') {
+        const pt = Math.round((wVal / 20) * 10) / 10;
+        out.push(`${cssProp}:${pt}pt`);
+      }
+    }
+    return out;
+  };
+
+  const parseCellBordersCss = (tcBdr: Element | null | undefined): string[] => {
+    if (!tcBdr) return [];
+    const out: string[] = [];
+    const sides: Array<[string, string, string?]> = [
+      ['top', 'border-top'],
+      ['bottom', 'border-bottom'],
+      ['left', 'border-left', 'start'],
+      ['right', 'border-right', 'end'],
+    ];
+    for (const [primary, cssProp, alt] of sides) {
+      const sideEl = firstChild(tcBdr, primary) || (alt ? firstChild(tcBdr, alt) : null);
+      const rule = parseWordBorderSideCss(sideEl, cssProp);
+      if (rule) out.push(rule);
+    }
+    return out;
+  };
+
   const renderTable = (tblEl: Element): string => {
     const tblPr = firstChild(tblEl, 'tblPr');
     const tblBorders = firstChild(tblPr, 'tblBorders');
+    const defaultCellMarginCss = parseCellMarginsCss(firstChild(tblPr, 'tblCellMar'));
 
     let tableClass = 'academic-table';
     if (tblBorders) {
@@ -1097,6 +1708,34 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           tableClass = 'academic-table horizontal-only';
         }
       }
+    }
+
+    const tableStyles: string[] = [];
+    const tblWEl = firstChild(tblPr, 'tblW');
+    if (tblWEl) {
+      const wVal = Number(getAttr(tblWEl, 'w')) || 0;
+      const wType = (getAttr(tblWEl, 'type') || 'dxa').toLowerCase();
+      if (wType === 'pct' && wVal > 0 && wVal <= 5000) {
+        const pct = Math.round((wVal / 50) * 10) / 10;
+        if (pct > 0 && pct < 100) tableStyles.push(`width:${pct}%`);
+      } else if (wType === 'dxa' && wVal > 0) {
+        const cm = twipsToCm(wVal);
+        if (cm > 0 && cm < 25) tableStyles.push(`width:${cm}cm`);
+      }
+    }
+    const tblIndEl = firstChild(tblPr, 'tblInd');
+    if (tblIndEl) {
+      const indW = Number(getAttr(tblIndEl, 'w')) || 0;
+      const indType = (getAttr(tblIndEl, 'type') || 'dxa').toLowerCase();
+      if (indType === 'dxa' && indW > 20) {
+        tableStyles.push(`margin-left:${twipsToCm(indW)}cm`);
+      }
+    }
+    const tblJc = (getAttr(firstChild(tblPr, 'jc'), 'val') || '').toLowerCase();
+    if (tblJc === 'center') {
+      tableStyles.push('margin-left:auto', 'margin-right:auto');
+    } else if (tblJc === 'right' || tblJc === 'end') {
+      tableStyles.push('margin-left:auto', 'margin-right:0');
     }
 
     const tblGrid = firstChild(tblEl, 'tblGrid');
@@ -1136,17 +1775,23 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       bgHex?: string;
       vAlign?: string;
       textAlign?: string;
+      borderCss: string[];
+      paddingCss: string[];
       innerHtml: string;
     }
 
     const matrix: CellInfo[][] = [];
     const headerRowFlags: boolean[] = [];
+    const rowHeightsPt: Array<number | undefined> = [];
 
     for (let rIdx = 0; rIdx < trEls.length; rIdx++) {
       const trEl = trEls[rIdx];
       const trPr = firstChild(trEl, 'trPr');
       const isHeaderRow = Boolean(firstChild(trPr, 'tblHeader'));
       headerRowFlags.push(isHeaderRow);
+      const trHeightEl = firstChild(trPr, 'trHeight');
+      const trHeightTwips = Number(getAttr(trHeightEl, 'val')) || 0;
+      rowHeightsPt.push(trHeightTwips > 0 ? Math.round((trHeightTwips / 20) * 10) / 10 : undefined);
 
       const rowCells: CellInfo[] = [];
       let colCursor = 0;
@@ -1169,11 +1814,24 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         }
 
         const shd = firstChild(tcPr, 'shd');
-        const fillHex = normalizeWordHexColor(getAttr(shd, 'fill'));
+        const fillHex =
+          normalizeWordHexColor(getAttr(shd, 'fill')) ||
+          (getAttr(shd, 'themeFill') ? themeInfo.colors[(getAttr(shd, 'themeFill') || '').toLowerCase()] : undefined);
         const bgHex = fillHex && fillHex !== 'FFFFFF' ? fillHex : undefined;
 
         const vAlignRaw = (getAttr(firstChild(tcPr, 'vAlign'), 'val') || '').toLowerCase();
-        const vAlign = vAlignRaw === 'center' ? 'middle' : vAlignRaw === 'bottom' ? 'bottom' : undefined;
+        const vAlign =
+          vAlignRaw === 'center'
+            ? 'middle'
+            : vAlignRaw === 'bottom'
+              ? 'bottom'
+              : vAlignRaw === 'top'
+                ? 'top'
+                : undefined;
+
+        const borderCss = parseCellBordersCss(firstChild(tcPr, 'tcBorders'));
+        const tcMarginCss = parseCellMarginsCss(firstChild(tcPr, 'tcMar'));
+        const paddingCss = tcMarginCss.length > 0 ? tcMarginCss : defaultCellMarginCss;
 
         const cellParas = childElements(tcEl, 'p');
         let firstAlign: string | undefined;
@@ -1218,6 +1876,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           bgHex,
           vAlign,
           textAlign: firstAlign,
+          borderCss,
+          paddingCss,
           innerHtml: cellHtmlParts.length > 1 ? cellHtmlParts.join('<br/>') : cellHtmlParts[0] || '',
         });
 
@@ -1227,7 +1887,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       matrix.push(rowCells);
     }
 
-    const renderRowHtml = (cells: CellInfo[]) => {
+    const renderRowHtml = (cells: CellInfo[], heightPt?: number) => {
       const cellsHtml = cells
         .filter((c) => !c.skip)
         .map((c) => {
@@ -1239,25 +1899,30 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           if (c.bgHex) styles.push(`background-color:#${c.bgHex}`);
           if (c.textAlign) styles.push(`text-align:${c.textAlign}`);
           if (c.vAlign) styles.push(`vertical-align:${c.vAlign}`);
+          if (c.paddingCss.length > 0) styles.push(...c.paddingCss);
+          if (c.borderCss.length > 0) styles.push(...c.borderCss);
           if (styles.length > 0) attrs.push(`style="${styles.join(';')}"`);
           const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
           return `<${c.tag}${attrStr}>${c.innerHtml}</${c.tag}>`;
         })
         .join('');
-      return `<tr>${cellsHtml}</tr>`;
+      const trStyle = heightPt && heightPt > 0 ? ` style="height:${heightPt}pt"` : '';
+      return `<tr${trStyle}>${cellsHtml}</tr>`;
     };
 
     const headRows: string[] = [];
     const bodyRows: string[] = [];
     matrix.forEach((cells, idx) => {
-      if (headerRowFlags[idx]) headRows.push(renderRowHtml(cells));
-      else bodyRows.push(renderRowHtml(cells));
+      const rowHtml = renderRowHtml(cells, rowHeightsPt[idx]);
+      if (headerRowFlags[idx]) headRows.push(rowHtml);
+      else bodyRows.push(rowHtml);
     });
 
     const colgroupHtml = renderColgroupHtml(colPcts);
     const theadHtml = headRows.length > 0 ? `<thead>${headRows.join('')}</thead>` : '';
     const tbodyHtml = bodyRows.length > 0 ? `<tbody>${bodyRows.join('')}</tbody>` : '';
-    return `<table class="${tableClass}">${colgroupHtml}${theadHtml}${tbodyHtml}</table>`;
+    const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
+    return `<table class="${tableClass}"${tableStyleAttr}>${colgroupHtml}${theadHtml}${tbodyHtml}</table>`;
   };
 
   // Partition body blocks into Word sections so 1-col <-> 2-col transitions are preserved cleanly.
@@ -1267,18 +1932,32 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   }));
 
   let activeSectionIdx = 0;
-  let openList: { tag: 'ul' | 'ol'; numId: string; typeAttr?: string; items: string[] } | null = null;
+  let openList: {
+    tag: 'ul' | 'ol';
+    numId: string;
+    ilvl: number;
+    typeAttr?: string;
+    start?: number;
+    lastManualNum?: number;
+    items: string[];
+  } | null = null;
 
   const flushOpenList = (bucketIdx: number) => {
     if (!openList) return;
-    const typeStr = openList.tag === 'ol' && openList.typeAttr ? ` type="${openList.typeAttr}"` : '';
-    const html = `<${openList.tag}${typeStr}>${openList.items.join('')}</${openList.tag}>`;
+    const attrs: string[] = [];
+    if (openList.tag === 'ol' && openList.typeAttr) attrs.push(`type="${openList.typeAttr}"`);
+    if (openList.tag === 'ol' && openList.start && openList.start > 1) attrs.push(`start="${openList.start}"`);
+    if (openList.ilvl > 0) attrs.push(`data-list-level="${openList.ilvl}"`);
+    const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
+    const html = `<${openList.tag}${attrStr}>${openList.items.join('')}</${openList.tag}>`;
     sectionBuckets[bucketIdx]?.blocks.push(html);
     openList = null;
   };
 
   const processBodyChild = (el: Element) => {
     if (el.localName === 'sdt') {
+      // Never leak Page Number, Header, or Footer SDT building blocks into document body.
+      if (isHeaderFooterOrPageNumberSdt(el)) return;
       const sdtContent = firstChild(el, 'sdtContent');
       for (const inner of childElements(sdtContent)) {
         processBodyChild(inner);
@@ -1299,14 +1978,90 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     const inlineSect = firstChild(pPr, 'sectPr');
     const pStyleId = getAttr(firstChild(pPr, 'pStyle'), 'val') || undefined;
     const styleDef = resolveStyle(pStyleId, styleInfo.styles);
-    const { html: rawInlineHtml, hasPageBreak } = renderParagraphInline(el, styleDef);
+    const styleNameLowerPre = (styleDef?.name || pStyleId || '').toLowerCase();
+    const isHeaderFooterParagraphStyle = /^(?:header|footer|page\s*number|pagenumber)\b/i.test(
+      styleNameLowerPre
+    );
+
+    const { html: rawInlineHtml, hasPageBreak, hadSuppressedPageField, textBoxes } =
+      renderParagraphInline(el, styleDef);
     const { html: inlineHtml, hadLeadingTab } = stripLeadingParagraphTabs(rawInlineHtml);
     const plainText = stripHtml(inlineHtml).trim();
+
+    // Never leak header/footer/page-number paragraphs or isolated page numerals on section breaks into body.
+    if (
+      isHeaderFooterParagraphStyle ||
+      (inlineSect && plainText && isStandalonePageNumberText(plainText))
+    ) {
+      if (inlineSect && activeSectionIdx + 1 < sectionBuckets.length) {
+        flushOpenList(activeSectionIdx);
+        activeSectionIdx += 1;
+      }
+      return;
+    }
 
     if (hasPageBreak) {
       flushOpenList(activeSectionIdx);
       sectionBuckets[activeSectionIdx]?.blocks.push('<hr class="page-break-marker"/>');
     }
+
+    const spEl = firstChild(pPr, 'spacing');
+    const directBeforeRaw = getAttr(spEl, 'before');
+    const directAfterRaw = getAttr(spEl, 'after');
+    const directLineRaw = getAttr(spEl, 'line');
+    const directLineRule = (getAttr(spEl, 'lineRule') || styleDef?.lineRule || 'auto').toLowerCase();
+
+    const buildSpacingCss = (): string[] => {
+      const css: string[] = [];
+      const beforeTwips =
+        directBeforeRaw !== null ? Number(directBeforeRaw) : styleDef?.spacingBefore;
+      const afterTwips =
+        directAfterRaw !== null ? Number(directAfterRaw) : styleDef?.spacingAfter;
+      const lineVal =
+        directLineRaw !== null ? Number(directLineRaw) : styleDef?.lineSpacing;
+
+      if (beforeTwips !== undefined && !Number.isNaN(beforeTwips) && beforeTwips >= 0) {
+        const beforePt = Math.round((beforeTwips / 20) * 10) / 10;
+        if (directBeforeRaw !== null || beforePt !== (styleInfo.defaultBeforePt ?? 0)) {
+          css.push(`margin-top:${beforePt}pt`);
+        }
+      }
+      if (afterTwips !== undefined && !Number.isNaN(afterTwips) && afterTwips >= 0) {
+        const afterPt = Math.round((afterTwips / 20) * 10) / 10;
+        if (directAfterRaw !== null || afterPt !== (styleInfo.defaultAfterPt ?? 6)) {
+          css.push(`margin-bottom:${afterPt}pt`);
+        }
+      }
+      if (lineVal && lineVal > 0) {
+        if (directLineRule === 'exact' || directLineRule === 'atleast') {
+          const linePt = clamp(Math.round((lineVal / 20) * 10) / 10, 8, 72);
+          css.push(`line-height:${linePt}pt`);
+        } else {
+          const lh = clamp(Math.round((lineVal / 240) * 100) / 100, 1, 3);
+          if (
+            directLineRaw !== null ||
+            Math.abs(lh - (styleInfo.defaultLineSpacing || 1.5)) >= 0.05
+          ) {
+            css.push(`line-height:${lh}`);
+          }
+        }
+      }
+      return css;
+    };
+
+    const pShdEl = firstChild(pPr, 'shd');
+    const pShadingHex =
+      normalizeWordHexColor(getAttr(pShdEl, 'fill')) ||
+      (getAttr(pShdEl, 'themeFill')
+        ? themeInfo.colors[(getAttr(pShdEl, 'themeFill') || '').toLowerCase()]
+        : undefined) ||
+      styleDef?.shadingHex;
+    const directBorderCss = parseParagraphBordersCss(pPr);
+    const effectiveBorderCss =
+      directBorderCss.length > 0 ? directBorderCss : styleDef?.borderCss || [];
+    const effectiveTabs = parseTabsElement(pPr) || styleDef?.tabs;
+    const tabStopsSerialized = serializeTabStopsAttr(effectiveTabs);
+    const tabStopsAttr = tabStopsSerialized ? ` data-tab-stops="${tabStopsSerialized}"` : '';
 
     if (plainText || inlineHtml.includes('<img')) {
       const styleNameLower = (styleDef?.name || pStyleId || '').toLowerCase();
@@ -1325,52 +2080,17 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
 
       const directNumPr = firstChild(pPr, 'numPr');
       const directNumId = getAttr(firstChild(directNumPr, 'numId'), 'val');
-      const directIlvl = Number(getAttr(firstChild(directNumPr, 'ilvl'), 'val') || 0);
+      const directIlvlRaw = getAttr(firstChild(directNumPr, 'ilvl'), 'val');
       const effectiveNumId = directNumId !== null ? directNumId : styleDef?.numId;
-      const effectiveIlvl = directNumId !== null ? directIlvl : styleDef?.ilvl || 0;
-      const numLevelDef =
-        effectiveNumId && effectiveNumId !== '0'
-          ? numberingMap.get(effectiveNumId)?.get(effectiveIlvl)
-          : undefined;
-
-      const spEl = firstChild(pPr, 'spacing');
-      const directBeforeRaw = getAttr(spEl, 'before');
-      const directAfterRaw = getAttr(spEl, 'after');
-      const directLineRaw = getAttr(spEl, 'line');
-      const directLineRule = (getAttr(spEl, 'lineRule') || styleDef?.lineRule || 'auto').toLowerCase();
-
-      const buildSpacingCss = (): string[] => {
-        const css: string[] = [];
-        const beforeTwips =
-          directBeforeRaw !== null ? Number(directBeforeRaw) : styleDef?.spacingBefore;
-        const afterTwips =
-          directAfterRaw !== null ? Number(directAfterRaw) : styleDef?.spacingAfter;
-        const lineVal =
-          directLineRaw !== null ? Number(directLineRaw) : styleDef?.lineSpacing;
-
-        if (beforeTwips !== undefined && !Number.isNaN(beforeTwips) && beforeTwips >= 0) {
-          const beforePt = Math.round((beforeTwips / 20) * 10) / 10;
-          if (directBeforeRaw !== null || beforePt !== (styleInfo.defaultBeforePt ?? 0)) {
-            css.push(`margin-top:${beforePt}pt`);
-          }
-        }
-        if (afterTwips !== undefined && !Number.isNaN(afterTwips) && afterTwips >= 0) {
-          const afterPt = Math.round((afterTwips / 20) * 10) / 10;
-          if (directAfterRaw !== null || afterPt !== (styleInfo.defaultAfterPt ?? 6)) {
-            css.push(`margin-bottom:${afterPt}pt`);
-          }
-        }
-        if (lineVal && lineVal > 0 && directLineRule === 'auto') {
-          const lh = clamp(Math.round((lineVal / 240) * 100) / 100, 1, 3);
-          if (
-            directLineRaw !== null ||
-            Math.abs(lh - (styleInfo.defaultLineSpacing || 1.5)) >= 0.05
-          ) {
-            css.push(`line-height:${lh}`);
-          }
-        }
-        return css;
-      };
+      const effectiveIlvl =
+        directIlvlRaw !== null
+          ? Number(directIlvlRaw) || 0
+          : directNumId !== null
+            ? 0
+            : styleDef?.ilvl || 0;
+      const numLevelsForId =
+        effectiveNumId && effectiveNumId !== '0' ? numberingMap.get(effectiveNumId) : undefined;
+      const numLevelDef = numLevelsForId?.get(effectiveIlvl) ?? numLevelsForId?.get(0);
 
       const jc = mapJcToCss(getAttr(firstChild(pPr, 'jc'), 'val') || styleDef?.jc);
 
@@ -1404,12 +2124,20 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         ) {
           headingStyles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
         }
+        if (pShadingHex && pShadingHex !== 'FFFFFF') {
+          headingStyles.push(`background-color:#${pShadingHex}`);
+        }
+        if (effectiveBorderCss.length > 0) {
+          headingStyles.push(...effectiveBorderCss);
+        }
         headingStyles.push(...buildSpacingCss());
         const hStyleAttr = headingStyles.length > 0 ? ` style="${headingStyles.join(';')}"` : '';
-        sectionBuckets[activeSectionIdx]?.blocks.push(`<${hTag}${hStyleAttr}>${headingContent}</${hTag}>`);
+        sectionBuckets[activeSectionIdx]?.blocks.push(
+          `<${hTag}${hStyleAttr}${tabStopsAttr}>${headingContent}</${hTag}>`
+        );
       } else if (numLevelDef && effectiveNumId) {
         const hasStaticMultiNum =
-          numLevelDef.numFmt === 'none' && /^\d+(?:\.\d+)+\.?$/.test((numLevelDef.lvlText || '').trim());
+          numLevelDef.numFmt === 'none' && /^\d+(?:\.\d+)*[.)]?$/.test((numLevelDef.lvlText || '').trim());
         const isBullet = numLevelDef.numFmt === 'bullet' || (numLevelDef.numFmt === 'none' && !hasStaticMultiNum);
         const isMultiLevelPattern =
           hasStaticMultiNum || /%[1-9].*%[1-9]|^\d+\.%[1-9]/.test(numLevelDef.lvlText || '');
@@ -1423,24 +2151,31 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           if (isShortSubHeading && /^\d+\.\d+/.test(formatted || '')) {
             const subStyles = [`color:#${styleDef?.colorHex || '000000'}`];
             if (jc) subStyles.push(`text-align:${jc}`);
+            if (styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12) {
+              subStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+            }
             subStyles.push(...buildSpacingCss());
             sectionBuckets[activeSectionIdx]?.blocks.push(
-              `<h2 style="${subStyles.join(';')}">${prefix}${inlineHtml}</h2>`
+              `<h2 style="${subStyles.join(';')}"${tabStopsAttr}>${prefix}${inlineHtml}</h2>`
             );
           } else {
             const padCm = effectiveIlvl > 0 ? effectiveIlvl * 0.75 : 0;
             const pStyles: string[] = [];
             if (padCm > 0) pStyles.push(`margin-left:${padCm}cm`);
             if (jc) pStyles.push(`text-align:${jc}`);
+            if (pShadingHex && pShadingHex !== 'FFFFFF') pStyles.push(`background-color:#${pShadingHex}`);
+            if (effectiveBorderCss.length > 0) pStyles.push(...effectiveBorderCss);
             pStyles.push(...buildSpacingCss());
             const styleStr = pStyles.length > 0 ? ` style="${pStyles.join(';')}"` : '';
             sectionBuckets[activeSectionIdx]?.blocks.push(
-              `<p class="no-indent"${styleStr}><strong>${prefix}</strong>${inlineHtml}</p>`
+              `<p class="no-indent"${styleStr}${tabStopsAttr}><strong>${prefix}</strong>${inlineHtml}</p>`
             );
           }
         } else {
+          let currentCounterVal: number | undefined;
           if (!isBullet) {
             resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
+            currentCounterVal = multiLevelCounters.get(effectiveNumId)?.[effectiveIlvl];
           }
           const listTag: 'ul' | 'ol' = isBullet ? 'ul' : 'ol';
           const typeAttr =
@@ -1454,9 +2189,27 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
                     ? 'I'
                     : undefined;
 
-          if (!openList || openList.tag !== listTag || openList.numId !== effectiveNumId) {
+          if (
+            !openList ||
+            openList.tag !== listTag ||
+            openList.numId !== effectiveNumId ||
+            openList.ilvl !== effectiveIlvl ||
+            openList.typeAttr !== typeAttr
+          ) {
             flushOpenList(activeSectionIdx);
-            openList = { tag: listTag, numId: effectiveNumId, typeAttr, items: [] };
+            openList = {
+              tag: listTag,
+              numId: effectiveNumId,
+              ilvl: effectiveIlvl,
+              typeAttr,
+              start:
+                !isBullet && currentCounterVal && currentCounterVal > 1
+                  ? currentCounterVal
+                  : !isBullet && numLevelDef.start > 1
+                    ? numLevelDef.start
+                    : undefined,
+              items: [],
+            };
           }
           const liStyles: string[] = [];
           const levelIndentLeftCm =
@@ -1474,15 +2227,49 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         }
       } else {
         // Detect manual bullet or numbered list paragraphs (not headings/TOC) and group them cleanly into <ul>/<ol>.
-        const manualList =
+        // Never strip a manual number (2., 3., ...) from an isolated paragraph that does not belong to an active <ol> sequence.
+        const rawManualList =
           !isTocStyle && !isTocEntryLine(plainText) && jc !== 'center' && jc !== 'right'
             ? extractLeadingManualListMarker(plainText, inlineHtml)
             : null;
+        const canAcceptManualList =
+          rawManualList !== null &&
+          (rawManualList.kind === 'ul' ||
+            rawManualList.startNum === 1 ||
+            (openList !== null &&
+              openList.numId === 'manual-ol' &&
+              openList.lastManualNum !== undefined &&
+              rawManualList.startNum === openList.lastManualNum + 1));
+        const manualList = canAcceptManualList ? rawManualList : null;
         if (manualList) {
           const syntheticNumId = `manual-${manualList.kind}`;
-          if (!openList || openList.tag !== manualList.kind || openList.numId !== syntheticNumId) {
+          const isConsecutiveManualNumber =
+            manualList.kind !== 'ol' ||
+            (openList !== null &&
+              openList.numId === syntheticNumId &&
+              openList.lastManualNum !== undefined &&
+              manualList.startNum === openList.lastManualNum + 1);
+
+          if (
+            !openList ||
+            openList.tag !== manualList.kind ||
+            openList.numId !== syntheticNumId ||
+            !isConsecutiveManualNumber
+          ) {
             flushOpenList(activeSectionIdx);
-            openList = { tag: manualList.kind, numId: syntheticNumId, items: [] };
+            openList = {
+              tag: manualList.kind,
+              numId: syntheticNumId,
+              ilvl: 0,
+              start:
+                manualList.kind === 'ol' && manualList.startNum && manualList.startNum > 1
+                  ? manualList.startNum
+                  : undefined,
+              lastManualNum: manualList.startNum,
+              items: [],
+            };
+          } else {
+            openList.lastManualNum = manualList.startNum;
           }
           const liStyle = jc ? ` style="text-align:${jc}"` : '';
           openList.items.push(`<li${liStyle}>${manualList.contentHtml}</li>`);
@@ -1517,6 +2304,12 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             Math.abs(styleDef.sizeHalfPt - (styleInfo.defaultSizePt || 12) * 2) >= 1
           ) {
             styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+          }
+          if (pShadingHex && pShadingHex !== 'FFFFFF') {
+            styles.push(`background-color:#${pShadingHex}`);
+          }
+          if (effectiveBorderCss.length > 0) {
+            styles.push(...effectiveBorderCss);
           }
           styles.push(...buildSpacingCss());
 
@@ -1559,13 +2352,32 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           const paragraphHtml =
             hasXmlHanging || hasXmlFirstLine || convertsLeadingTabToAcademicIndent ? inlineHtml : rawInlineHtml;
           const hasInternalTab = /\t|\u2003|&emsp;/.test(paragraphHtml);
-          if (hasInternalTab) {
+          if (hasInternalTab || tabStopsSerialized) {
             classes.push('tab-preserved');
           }
           const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
           const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
-          sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${paragraphHtml}</p>`);
+          sectionBuckets[activeSectionIdx]?.blocks.push(
+            `<p${classAttr}${styleAttr}${tabStopsAttr}>${paragraphHtml}</p>`
+          );
         }
+      }
+    } else if (!hasPageBreak && !hadSuppressedPageField && textBoxes.length === 0) {
+      // Preserve explicit empty <w:p/> spacer paragraphs (e.g. Cover, Pengesahan, signature blocks).
+      flushOpenList(activeSectionIdx);
+      const spacerStyles: string[] = [...buildSpacingCss()];
+      if (effectiveBorderCss.length > 0) spacerStyles.push(...effectiveBorderCss);
+      if (pShadingHex && pShadingHex !== 'FFFFFF') spacerStyles.push(`background-color:#${pShadingHex}`);
+      const spacerStyleAttr = spacerStyles.length > 0 ? ` style="${spacerStyles.join(';')}"` : '';
+      sectionBuckets[activeSectionIdx]?.blocks.push(
+        `<p class="no-indent empty-spacer"${spacerStyleAttr}><br/></p>`
+      );
+    }
+
+    if (textBoxes.length > 0) {
+      flushOpenList(activeSectionIdx);
+      for (const tb of textBoxes) {
+        sectionBuckets[activeSectionIdx]?.blocks.push(tb);
       }
     }
 
@@ -1656,6 +2468,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       hasTitlePg: sectionsPr.some((s) => s.titlePg),
       sectionsPr,
       hasMultiColumnTransition,
+      footnotes: Object.keys(collectedFootnotes).length > 0 ? collectedFootnotes : undefined,
     },
   };
 }
@@ -1868,7 +2681,20 @@ export function deduplicateImportedFrontMatter(sections: DocSection[]): DocSecti
   return [...covers, ...fronts, ...cleanBodies];
 }
 
-function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[] {
+function extractHeadingTextWithLineBreaks(el: HTMLElement): string {
+  const withSentinel = (el.innerHTML || '').replace(/<br\b[^>]*>/gi, '\n');
+  return withSentinel
+    .split('\n')
+    .map((line) => stripHtml(line).trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function splitHtmlIntoSections(
+  html: string,
+  fallbackTitle: string,
+  isWordImport = false
+): DocSection[] {
   const parser = new DOMParser();
   const parsed = parser.parseFromString(`<div>${html}</div>`, 'text/html');
   const root = parsed.body.firstElementChild;
@@ -1876,11 +2702,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
     return [
       {
         id: 'bab-1',
-        title: fallbackTitle.toUpperCase(),
+        title: isWordImport ? fallbackTitle : fallbackTitle.toUpperCase(),
         kind: 'bab',
         region: 'body',
         contentHtml: html || '<p><br/></p>',
         removable: true,
+        ...(isWordImport ? { preserveOriginalStyle: true } : {}),
       },
     ];
   }
@@ -1896,11 +2723,18 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       babCounter += 1;
       currentSection = {
         id: `bab-import-${babCounter}`,
-        title: customTitle || (babCounter === 1 ? fallbackTitle.toUpperCase() : `BAB ${babCounter}`),
+        title:
+          customTitle ||
+          (babCounter === 1
+            ? isWordImport
+              ? fallbackTitle
+              : fallbackTitle.toUpperCase()
+            : `BAB ${babCounter}`),
         kind: 'bab',
         region: 'body',
         contentHtml: '',
         removable: true,
+        ...(isWordImport ? { preserveOriginalStyle: true, headingInContent: true } : {}),
       };
       currentBabId = currentSection.id;
       sections.push(currentSection);
@@ -1924,6 +2758,21 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
     const el = node as HTMLElement;
     const tag = el.tagName.toLowerCase();
     const plainText = stripHtml(el.innerHTML).trim();
+    const isEmptySpacer =
+      tag === 'p' &&
+      !plainText &&
+      !el.querySelector('img, table, hr') &&
+      (el.classList.contains('empty-spacer') || Boolean(el.querySelector('br')));
+
+    if (isEmptySpacer) {
+      // Preserve intentional vertical blank spacer lines inside active sections (Cover, Pengesahan, signatures, body).
+      if (currentSection && currentSection.kind !== 'daftar_isi') {
+        const spacerStyle = el.getAttribute('style');
+        const styleAttr = spacerStyle ? ` style="${spacerStyle}"` : '';
+        currentSection.contentHtml += `<p class="no-indent empty-spacer"${styleAttr}><br/></p>`;
+      }
+      continue;
+    }
 
     if (!plainText && !el.querySelector('img, table, hr') && tag !== 'hr') continue;
 
@@ -1960,6 +2809,8 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
 
     if (tag === 'h1' || (tag === 'p' && isBabHeadingText(plainText))) {
       let upper = plainText.toUpperCase();
+      let originalHeadingText = extractHeadingTextWithLineBreaks(el) || plainText;
+      const headingStyleCss = el.getAttribute('style') || undefined;
       if (isTocEntryLine(plainText) || plainText.length > 120) {
         if (!isTocEntryLine(plainText)) {
           const target = ensureBodySection();
@@ -2022,7 +2873,8 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
         continue;
       }
 
-      // Merge 2-line Bab headings (e.g. "BAB II" followed directly by "METODE KAJIAN") into a single Bab section.
+      // Merge 2-line Bab headings (e.g. "BAB II" followed directly by "METODE KAJIAN") into a single Bab section, preserving exact original HTML & newline break.
+      let initialHeadingHtml = el.outerHTML;
       if (isStandaloneBabLabel(upper)) {
         let peekIdx = i + 1;
         while (peekIdx < nodes.length) {
@@ -2041,9 +2893,14 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
               (nextTag === 'h1' || nextTag === 'h2' || nextTag === 'p') &&
               !isBabHeadingText(nextPlain) &&
               !isSubbabHeadingText(nextPlain) &&
+              !/[.!?]$/.test(nextPlain) &&
+              !nextEl.innerHTML.includes('data-footnote-id') &&
               !nextEl.querySelector('table, ul, ol, img');
             if (canMergeSubtitle) {
+              const nextWithBreaks = extractHeadingTextWithLineBreaks(nextEl) || nextPlain;
               upper = `${upper} ${nextPlain.toUpperCase()}`;
+              originalHeadingText = `${originalHeadingText}\n${nextWithBreaks}`;
+              initialHeadingHtml += nextEl.outerHTML;
               i = peekIdx;
             }
             break;
@@ -2052,15 +2909,23 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
         }
       }
 
+      const stylePreserveProps = isWordImport
+        ? { preserveOriginalStyle: true, headingInContent: true, headingStyleCss }
+        : {};
+      const tocPreserveProps = isWordImport
+        ? { preserveOriginalStyle: true, headingStyleCss }
+        : {};
+
       if (/^LEMBAR PERSETUJUAN$/i.test(upper)) {
         currentSection = {
           id: `persetujuan-import-${sections.length}`,
-          title: 'LEMBAR PERSETUJUAN',
+          title: isWordImport ? originalHeadingText : 'LEMBAR PERSETUJUAN',
           kind: 'persetujuan',
           region: 'front',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2069,12 +2934,13 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (/^LEMBAR PENGESAHAN$/i.test(upper)) {
         currentSection = {
           id: `pengesahan-import-${sections.length}`,
-          title: 'LEMBAR PENGESAHAN',
+          title: isWordImport ? originalHeadingText : 'LEMBAR PENGESAHAN',
           kind: 'pengesahan',
           region: 'front',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2088,6 +2954,7 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
           region: 'front',
           contentHtml: '',
           removable: true,
+          ...tocPreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2101,6 +2968,7 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
           region: 'front',
           contentHtml: '',
           removable: true,
+          ...tocPreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2114,6 +2982,7 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
           region: 'front',
           contentHtml: '',
           removable: true,
+          ...tocPreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2122,11 +2991,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (/^ABSTRAK$/i.test(upper)) {
         currentSection = {
           id: `abstrak-import-${sections.length}`,
-          title: 'ABSTRAK',
+          title: isWordImport ? originalHeadingText : 'ABSTRAK',
           kind: 'abstrak',
           region: 'front',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2135,11 +3005,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (/^ABSTRACT$/i.test(upper)) {
         currentSection = {
           id: `abstract-import-${sections.length}`,
-          title: 'ABSTRACT',
+          title: isWordImport ? originalHeadingText : 'ABSTRACT',
           kind: 'abstract',
           region: 'front',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2148,12 +3019,13 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (/^KATA PENGANTAR$/i.test(upper)) {
         currentSection = {
           id: `kata-pengantar-import-${sections.length}`,
-          title: 'KATA PENGANTAR',
+          title: isWordImport ? originalHeadingText : 'KATA PENGANTAR',
           kind: 'kata_pengantar',
           region: 'front',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2162,12 +3034,13 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       if (/^(DAFTAR PUSTAKA|REFERENSI|REFERENCES|BIBLIOGRAPHY)$/i.test(upper)) {
         currentSection = {
           id: `daftar-pustaka-import-${sections.length}`,
-          title: upper,
+          title: isWordImport ? originalHeadingText : upper,
           kind: 'daftar_pustaka',
           region: 'body',
-          contentHtml: '',
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
+          ...stylePreserveProps,
         };
         currentBabId = undefined;
         sections.push(currentSection);
@@ -2177,11 +3050,12 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       babCounter += 1;
       currentSection = {
         id: `bab-import-${babCounter}`,
-        title: upper,
+        title: isWordImport ? originalHeadingText : upper,
         kind: 'bab',
         region: 'body',
-        contentHtml: '',
+        contentHtml: isWordImport ? initialHeadingHtml : '',
         removable: true,
+        ...stylePreserveProps,
       };
       currentBabId = currentSection.id;
       sections.push(currentSection);
@@ -2202,14 +3076,31 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
       subCounter += 1;
       currentSection = {
         id: `subbab-import-${subCounter}`,
-        title: plainText,
+        title: extractHeadingTextWithLineBreaks(el) || plainText,
         kind: 'subbab',
         region: 'body',
         parentId: currentBabId,
-        contentHtml: '',
+        contentHtml: isWordImport ? el.outerHTML : '',
         removable: true,
+        ...(isWordImport
+          ? {
+              preserveOriginalStyle: true,
+              headingInContent: true,
+              headingStyleCss: el.getAttribute('style') || undefined,
+            }
+          : {}),
       };
       sections.push(currentSection);
+      continue;
+    }
+
+    // Never allow stray isolated lowercase Roman page numbers (e.g. "i", "ii") leaked at Cover/front boundaries into body HTML.
+    if (
+      isWordImport &&
+      tag === 'p' &&
+      /^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$/i.test(plainText) &&
+      (!currentSection || currentSection.kind === 'cover' || currentSection.region === 'front')
+    ) {
       continue;
     }
 
@@ -2286,6 +3177,7 @@ function buildDocumentFromParsedSections(
     ...base,
     id: `doc-import-${Date.now()}`,
     templateKind: openXmlMeta?.hasMultiColumnTransition ? 'soal_ujian' : 'kosong',
+    importedFromWord: Boolean(openXmlMeta),
     updatedAt: new Date().toISOString(),
     metadata: {
       ...base.metadata,
@@ -2305,6 +3197,7 @@ function buildDocumentFromParsedSections(
     pageSetup: mergedPageSetup,
     headerText: openXmlMeta?.headerText || '',
     footerText: openXmlMeta?.footerText || '',
+    footnotes: openXmlMeta?.footnotes,
     sections: sections.length > 0 ? sections : base.sections,
   };
 }
@@ -2474,6 +3367,8 @@ export function normalizeImportedProjectJson(rawJson: string): AwanDocument {
     citationStyle: parsed.citationStyle === 'IEEE' ? 'IEEE' : 'APA',
     headerText: typeof parsed.headerText === 'string' ? parsed.headerText : '',
     footerText: typeof parsed.footerText === 'string' ? parsed.footerText : '',
+    footnotes:
+      parsed.footnotes && typeof parsed.footnotes === 'object' ? parsed.footnotes : undefined,
     bibliography: Array.isArray(parsed.bibliography) ? parsed.bibliography : [],
     comments: Array.isArray(parsed.comments) ? parsed.comments : [],
     trackChangesEnabled: Boolean(parsed.trackChangesEnabled),
@@ -2507,7 +3402,7 @@ export async function importDocxArrayBuffer(
     html = result.value;
   }
 
-  const sections = splitHtmlIntoSections(html, baseTitle);
+  const sections = splitHtmlIntoSections(html, baseTitle, true);
   const document = buildDocumentFromParsedSections(baseTitle, sections, true, openXmlMeta);
   const babCount = document.sections.filter((s) => s.kind === 'bab' || s.kind === 'daftar_pustaka').length;
   const colInfo = document.pageSetup.columns === 2 ? ' • 2 kolom' : '';
