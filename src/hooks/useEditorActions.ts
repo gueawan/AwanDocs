@@ -534,6 +534,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
     try {
       setIsImporting(true);
+      const lowerName = file.name.toLowerCase();
+      if (lowerName.endsWith('.pdf')) {
+        showToast(`Mengonversi PDF "${file.name}" secara lokal di browser...`);
+      } else if (lowerName.endsWith('.doc')) {
+        showToast(`Membaca dan mengonversi Word (.doc) "${file.name}" secara lokal...`);
+      }
       const { importDocumentFile } = await import('../utils/documentImporter');
       const { document: importedDoc, summary } = await importDocumentFile(file);
       setDoc(importedDoc);
@@ -2125,7 +2131,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (!file) return;
     e.target.value = '';
     try {
-      if (file.name.toLowerCase().endsWith('.docx')) {
+      if (/\.(docx|doc|pdf)$/i.test(file.name)) {
         const { importDocumentFile } = await import('../utils/documentImporter');
         const imported = await importDocumentFile(file);
         const bodyHtml = imported.document.sections
@@ -2712,12 +2718,17 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
   const handleImportDroppedFile = async (file: File) => {
     if (isImporting) return;
-    if (appOptions.warnExternalDocx && file.name.toLowerCase().endsWith('.docx')) {
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.pdf')) {
+      showToast(`Mengonversi PDF "${file.name}" secara lokal di browser...`);
+    } else if (lowerName.endsWith('.doc')) {
+      showToast(`Membaca dan mengonversi Word (.doc) "${file.name}" secara lokal...`);
+    } else if (appOptions.warnExternalDocx && lowerName.endsWith('.docx')) {
       showToast(`Memverifikasi dan membuka berkas .docx eksternal "${file.name}" secara lokal...`);
     }
     setIsImporting(true);
     try {
-      if (file.name.toLowerCase().endsWith('.json') || file.name.toLowerCase().endsWith('.awandocs')) {
+      if (lowerName.endsWith('.json') || lowerName.endsWith('.awandocs')) {
         const text = await file.text();
         const parsed = JSON.parse(text) as AwanDocument;
         if (parsed && Array.isArray(parsed.sections) && parsed.metadata) {
@@ -2733,9 +2744,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
       resetDocHistory(result.document);
       setActiveSectionId(result.document.sections[0]?.id || '');
       setSyncToken((t) => t + 1);
-      showToast(`"${file.name}" berhasil diimpor (${result.document.sections.length} bagian).`);
-    } catch {
-      showToast(`Gagal mengimpor berkas "${file.name}".`);
+      showToast(result.summary || `"${file.name}" berhasil diimpor (${result.document.sections.length} bagian).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : `Gagal mengimpor berkas "${file.name}".`;
+      showToast(msg);
     } finally {
       setIsImporting(false);
     }

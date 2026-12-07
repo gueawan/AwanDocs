@@ -47,7 +47,7 @@ import {
 import fileSaver from 'file-saver';
 const saveAs =
   (fileSaver as unknown as { saveAs?: typeof fileSaver }).saveAs ?? fileSaver;
-import { AwanDocument, DocSection, MailMergeRecipient, PageBorderConfig, PageBorderStyle } from '../types/document';
+import { AwanDocument, DocSection, MailMergeRecipient, PageBorderConfig, PageBorderStyle, SectionPageSetupOverride } from '../types/document';
 import {
   applyMailMergeToHtml,
   computePageNumbers,
@@ -80,6 +80,8 @@ interface CustomListNumberingSpec {
   level?: number;
   leftTwips?: number;
   hangingTwips?: number;
+  numFmt?: string;
+  lvlText?: string;
 }
 
 interface DocxRenderContext {
@@ -105,6 +107,8 @@ interface DocxRenderContext {
     level?: number;
     leftTwips?: number;
     hangingTwips?: number;
+    numFmt?: string;
+    lvlText?: string;
   }) => string;
   footnotesMap: Record<string, string>;
   svgPngMap: Map<string, RasterizedSvgEntry>;
@@ -474,28 +478,21 @@ function buildPageBorders(
   };
 }
 
-function buildPagePropsFromSetup(doc: AwanDocument) {
-  const orientation = doc.pageSetup.orientation || 'portrait';
-  const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
-  const { margins } = doc.pageSetup;
+function buildPagePropsFromSetup(doc: AwanDocument, override?: SectionPageSetupOverride) {
+  const orientation = override?.orientation || doc.pageSetup.orientation || 'portrait';
+  // docx v9 swaps width/height internally when orientation is LANDSCAPE, so pass portrait dimensions.
+  const portraitDim = getPaperDimensionsMm(doc.pageSetup.paperSize, 'portrait');
+  const margins = override?.marginsCm || doc.pageSetup.margins;
   const accentHex = (DOC_ACCENT_HEX[doc.pageSetup.docAccentColor]?.primary || '#1F2937').replace('#', '');
-  const widthTwips =
-    doc.pageSetup.paperSize === 'Letter'
-      ? orientation === 'landscape'
-        ? 15840
-        : 12240
-      : mmToTwips(dim.widthMm);
-  const heightTwips =
-    doc.pageSetup.paperSize === 'Letter'
-      ? orientation === 'landscape'
-        ? 12240
-        : 15840
-      : mmToTwips(dim.heightMm);
+  const portraitWidthTwips =
+    doc.pageSetup.paperSize === 'Letter' ? 12240 : mmToTwips(portraitDim.widthMm);
+  const portraitHeightTwips =
+    doc.pageSetup.paperSize === 'Letter' ? 15840 : mmToTwips(portraitDim.heightMm);
 
   return {
     size: {
-      width: widthTwips,
-      height: heightTwips,
+      width: portraitWidthTwips,
+      height: portraitHeightTwips,
       orientation:
         orientation === 'landscape'
           ? DocxPageOrientation.LANDSCAPE
@@ -735,20 +732,46 @@ function buildNumberingConfig(
     levels: makeLevels(levels),
   }));
 
+  const mapNumFmtToLevelFormat = (
+    fmt?: string
+  ): (typeof LevelFormat)[keyof typeof LevelFormat] | undefined => {
+    switch ((fmt || '').trim()) {
+      case 'upperRoman':
+        return LevelFormat.UPPER_ROMAN;
+      case 'lowerRoman':
+        return LevelFormat.LOWER_ROMAN;
+      case 'upperLetter':
+        return LevelFormat.UPPER_LETTER;
+      case 'lowerLetter':
+        return LevelFormat.LOWER_LETTER;
+      case 'decimal':
+        return LevelFormat.DECIMAL;
+      case 'bullet':
+        return LevelFormat.BULLET;
+      default:
+        return undefined;
+    }
+  };
+
   for (const cs of customConfigs) {
     const spec = baseSpecs[cs.baseRef] || baseSpecs['awandocs-decimal'];
     const targetLevel = Math.max(0, Math.min(8, cs.level ?? 0));
     const levelCount = Math.max(spec.length, targetLevel + 1);
+    const customFormat = mapNumFmtToLevelFormat(cs.numFmt);
     const expanded = Array.from({ length: levelCount }, (_, idx) => {
       const baseLvl = spec[idx % spec.length];
-      const text =
+      const defaultText =
         idx < spec.length
           ? baseLvl.text
           : baseLvl.text.replace(/%\d+/g, `%${idx + 1}`);
       const isTarget = cs.level === undefined || idx === targetLevel;
+      const format = isTarget && customFormat ? customFormat : baseLvl.format;
+      const text = isTarget && cs.lvlText ? cs.lvlText : defaultText;
       return {
         ...baseLvl,
+        format,
         text,
+        font: format === LevelFormat.BULLET ? (baseLvl.font || 'Arial') : undefined,
         start: isTarget && cs.startNum && cs.startNum > 1 ? cs.startNum : 1,
         leftTwips: isTarget && cs.leftTwips !== undefined ? cs.leftTwips : undefined,
         hangingTwips: isTarget && cs.hangingTwips !== undefined ? cs.hangingTwips : undefined,
@@ -1704,7 +1727,11 @@ function htmlToDocxBlocks(
   ) => {
     const isExamOptions = listEl.classList.contains('exam-options');
     const isOrdered = listEl.tagName.toLowerCase() === 'ol';
-    const startAttr = isOrdered ? Number(listEl.getAttribute('start') || 1) : 1;
+    const startAttr = isOrdered
+      ? Number(listEl.getAttribute('data-num-start') || listEl.getAttribute('start') || 1)
+      : 1;
+    const customNumFmt = (listEl.getAttribute('data-num-fmt') || '').trim() || undefined;
+    const customLvlText = (listEl.getAttribute('data-lvl-text') || '').trim() || undefined;
     const attrLevel = Number(listEl.getAttribute('data-list-level') || 0);
     const effectiveLevel = Math.min(8, Math.max(level, Number.isFinite(attrLevel) ? attrLevel : 0));
     const listLeftCmRaw = parseFloat(listEl.getAttribute('data-list-left-cm') || '');
@@ -1717,14 +1744,17 @@ function htmlToDocxBlocks(
         : undefined;
     const hasCustomStart = isOrdered && Number.isFinite(startAttr) && startAttr > 1;
     const hasCustomIndent = listLeftTwips !== undefined || listHangingTwips !== undefined;
+    const hasCustomFormat = Boolean(customNumFmt || customLvlText);
     const effectiveRef =
-      hasCustomStart || hasCustomIndent || effectiveLevel > 2
+      hasCustomStart || hasCustomIndent || hasCustomFormat || effectiveLevel > 2
         ? ctx.registerCustomListConfig({
             baseRef: reference,
             startNum: hasCustomStart ? Math.floor(startAttr) : undefined,
             level: effectiveLevel,
             leftTwips: listLeftTwips,
             hangingTwips: listHangingTwips,
+            numFmt: customNumFmt,
+            lvlText: customLvlText,
           })
         : reference;
     const liNodes = Array.from(listEl.children).filter((c) => c.tagName.toLowerCase() === 'li') as HTMLElement[];
@@ -2971,9 +3001,13 @@ export function buildWordDocument(
     position: cmToTwips(ts.positionCm),
   }));
 
+  const visualBaseWidth =
+    doc.pageSetup.orientation === 'landscape'
+      ? pageProps.size.height || 16838
+      : pageProps.size.width || 11906;
   const usableFullWidth = Math.max(
     3600,
-    (pageProps.size.width || 11906) - (pageProps.margin.left || 1440) - (pageProps.margin.right || 1440)
+    visualBaseWidth - (pageProps.margin.left || 1440) - (pageProps.margin.right || 1440)
   );
   const usableTwoColWidth = Math.max(2400, Math.round((usableFullWidth - 450) / 2));
 
@@ -2988,13 +3022,21 @@ export function buildWordDocument(
     level?: number;
     leftTwips?: number;
     hangingTwips?: number;
+    numFmt?: string;
+    lvlText?: string;
   }): string => {
     const safeStart = opts.startNum && opts.startNum > 1 ? Math.floor(opts.startNum) : undefined;
     const safeLevel = opts.level !== undefined ? Math.max(0, Math.min(8, Math.floor(opts.level))) : 0;
     const safeLeft = opts.leftTwips !== undefined && opts.leftTwips > 0 ? Math.round(opts.leftTwips) : undefined;
     const safeHang =
       opts.hangingTwips !== undefined && opts.hangingTwips > 0 ? Math.round(opts.hangingTwips) : undefined;
-    const ref = `${opts.baseRef}-l${safeLevel}-s${safeStart ?? 1}-i${safeLeft ?? 'd'}-h${safeHang ?? 'd'}`;
+    const safeFmt = opts.numFmt ? opts.numFmt.replace(/[^a-zA-Z0-9]/g, '') : 'd';
+    const safeTxt = opts.lvlText
+      ? Array.from(opts.lvlText)
+          .map((c) => c.charCodeAt(0).toString(16))
+          .join('')
+      : 'd';
+    const ref = `${opts.baseRef}-l${safeLevel}-s${safeStart ?? 1}-i${safeLeft ?? 'd'}-h${safeHang ?? 'd'}-f${safeFmt}-t${safeTxt}`;
     if (!customListConfigsMap.has(ref)) {
       customListConfigsMap.set(ref, {
         reference: ref,
@@ -3003,6 +3045,8 @@ export function buildWordDocument(
         level: safeLevel,
         leftTwips: safeLeft,
         hangingTwips: safeHang,
+        numFmt: opts.numFmt,
+        lvlText: opts.lvlText,
       });
     }
     return ref;
@@ -3139,7 +3183,88 @@ export function buildWordDocument(
     return false;
   })();
 
-  if (hasInterleavedRegionsForImport) {
+  const hasSectionOverrides = doc.sections.some((s) => Boolean(s.pageSetupOverride));
+
+  if (hasSectionOverrides) {
+    const useDifferentFirstPage =
+      explicitDiffFirst !== undefined ? Boolean(explicitDiffFirst) : Boolean(docHeader);
+
+    doc.sections.forEach((sec, idx) => {
+      const ov = sec.pageSetupOverride;
+      const secPageProps = buildPagePropsFromSetup(doc, ov);
+      const secOrient = ov?.orientation || doc.pageSetup.orientation || 'portrait';
+      const visualPageWidth =
+        secOrient === 'landscape'
+          ? secPageProps.size.height || 16838
+          : secPageProps.size.width || 11906;
+      const secColCount = Math.max(1, Math.min(3, ov?.columnCount ?? doc.pageSetup.columns ?? 1));
+      const secColSpace =
+        ov?.columnSpaceTwips && ov.columnSpaceTwips > 0
+          ? Math.round(ov.columnSpaceTwips)
+          : secColCount === 2
+            ? 450
+            : secColCount === 3
+              ? 360
+              : 720;
+      const secUsableWidth = Math.max(
+        3600,
+        visualPageWidth - (secPageProps.margin.left || 1440) - (secPageProps.margin.right || 1440)
+      );
+      const perColWidth =
+        secColCount > 1
+          ? Math.max(1800, Math.round((secUsableWidth - secColSpace * (secColCount - 1)) / secColCount))
+          : secUsableWidth;
+      const secCtx: DocxRenderContext = {
+        ...fullCtx,
+        contentWidthTwips: perColWidth,
+      };
+      const breakType =
+        idx === 0
+          ? undefined
+          : ov?.sectionBreakType === 'continuous'
+            ? SectionType.CONTINUOUS
+            : SectionType.NEXT_PAGE;
+      const effectiveSec =
+        idx < doc.sections.length - 1 && doc.sections[idx + 1]?.pageSetupOverride?.sectionBreakType !== 'continuous'
+          ? stripTrailingPageBreakMarker(sec)
+          : sec;
+      const children = buildSectionBlocks(effectiveSec, doc, pageMap, secCtx);
+
+      wordSections.push({
+        properties: {
+          type: breakType,
+          titlePage: idx === 0 && useDifferentFirstPage ? true : undefined,
+          column: {
+            count: secColCount,
+            space: secColSpace,
+            equalWidth: true,
+            ...(ov?.columnSep ? { separate: true } : {}),
+          },
+          lineNumbers: lineNumbersProp,
+          page:
+            idx === 0
+              ? {
+                  ...secPageProps,
+                  pageNumbers: {
+                    start: 1,
+                    formatType: scheme === 'roman' ? NumberFormat.LOWER_ROMAN : NumberFormat.DECIMAL,
+                  },
+                }
+              : secPageProps,
+        },
+        headers: docHeader
+          ? idx === 0 && useDifferentFirstPage
+            ? { first: makeEmptyHeader(), default: docHeader }
+            : { default: docHeader }
+          : undefined,
+        footers:
+          idx === 0 && useDifferentFirstPage
+            ? { first: pageFooter, default: pageFooter }
+            : { default: pageFooter },
+        children: children.length > 0 ? children : [new Paragraph({ children: [] })],
+      });
+    });
+  } else if (hasInterleavedRegionsForImport) {
     const useDifferentFirstPage =
       explicitDiffFirst !== undefined ? Boolean(explicitDiffFirst) : Boolean(docHeader);
     const orderedChildren: Array<Paragraph | Table> = [];

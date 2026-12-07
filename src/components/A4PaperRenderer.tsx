@@ -29,7 +29,9 @@ import {
   PageNumberInfo,
   PageNumberingScheme,
   PageNumberPosition,
+  PageOrientation,
   PageSetupConfig,
+  SectionPageSetupOverride,
   TocEntry,
 } from '../types/document';
 import {
@@ -73,6 +75,8 @@ interface EditableRichSurfaceProps {
   editable: boolean;
   italic?: boolean;
   columns?: 1 | 2 | 3;
+  columnGapMm?: number;
+  columnSep?: boolean;
   columnPreset?: ColumnPresetKind;
   hyphenation?: boolean;
   structured?: boolean;
@@ -111,6 +115,8 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   editable,
   italic,
   columns = 1,
+  columnGapMm,
+  columnSep,
   columnPreset,
   hyphenation = false,
   structured = false,
@@ -801,11 +807,20 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           : columns === 2
             ? 'a4-columns-2'
             : '';
+  const colInlineStyle: React.CSSProperties | undefined =
+    columns > 1 && columnPreset !== 'left' && columnPreset !== 'right'
+      ? {
+          columnCount: columns,
+          ...(columnGapMm && columnGapMm > 0 ? { columnGap: `${columnGapMm}mm` } : {}),
+          ...(columnSep === false ? { columnRule: 'none' } : {}),
+        }
+      : undefined;
   const hypClass = hyphenation ? 'a4-hyphenate' : '';
 
   if (!editable) {
     return (
       <div
+        style={colInlineStyle}
         className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -1084,6 +1099,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           onInput={() => emitHtml(false)}
+          style={colInlineStyle}
           className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
         />
         <InteractiveMediaOverlay
@@ -1505,11 +1521,14 @@ function wordLineSpacingToCss(wordSpacing: number): number {
   return Math.round(safe * 1.147 * 100) / 100;
 }
 
-function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
-  const orientation = doc.pageSetup.orientation || 'portrait';
+function buildPaperCssVars(
+  doc: AwanDocument,
+  sectionOverride?: SectionPageSetupOverride
+): React.CSSProperties {
+  const orientation = sectionOverride?.orientation || doc.pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
   const {
-    margins,
+    margins: baseMargins,
     defaultFontFamily,
     defaultFontSizePt,
     defaultLineSpacing,
@@ -1524,6 +1543,7 @@ function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
     pageBorderConfig,
     docAccentColor = 'ocean',
   } = doc.pageSetup;
+  const margins = sectionOverride?.marginsCm || baseMargins;
   const pageColorCfg = PAGE_COLOR_HEX[pageColor] || PAGE_COLOR_HEX.white;
   const accentCfg = DOC_ACCENT_HEX[docAccentColor] || DOC_ACCENT_HEX.ocean;
   const effectivePageBg = pageColorCustomHex?.trim() ? pageColorCustomHex.trim() : pageColorCfg.bg;
@@ -1579,9 +1599,41 @@ function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
 
 const LINE_NUMBER_ITEMS = Array.from({ length: 38 }, (_, i) => i + 1);
 
+export interface VisualSheetGroup {
+  primary: DocSection;
+  continuations: DocSection[];
+}
+
+/**
+ * Groups consecutive sections separated by `sectionBreakType === 'continuous'` (with matching orientation)
+ * into the same visual paper sheet so mixed 1-column headers and 2-column bodies flow on one page like MS Word.
+ */
+export function groupSectionsIntoVisualSheets(
+  sections: DocSection[],
+  fallbackOrientation: PageOrientation = 'portrait'
+): VisualSheetGroup[] {
+  const groups: VisualSheetGroup[] = [];
+  for (const sec of sections) {
+    const secOrient = sec.pageSetupOverride?.orientation || fallbackOrientation;
+    const prev = groups[groups.length - 1];
+    const prevOrient = prev ? prev.primary.pageSetupOverride?.orientation || fallbackOrientation : undefined;
+    if (
+      prev &&
+      sec.pageSetupOverride?.sectionBreakType === 'continuous' &&
+      secOrient === prevOrient
+    ) {
+      prev.continuations.push(sec);
+    } else {
+      groups.push({ primary: sec, continuations: [] });
+    }
+  }
+  return groups;
+}
+
 interface SingleSheetProps {
   doc: AwanDocument;
   section: DocSection;
+  continuationSections?: DocSection[];
   pageMap: Record<string, PageNumberInfo>;
   tocEntries: TocEntry[];
   figures: CaptionEntry[];
@@ -1632,6 +1684,7 @@ interface SingleSheetProps {
 export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   doc,
   section,
+  continuationSections = [],
   pageMap,
   tocEntries,
   figures,
@@ -1683,7 +1736,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   const pageLabel = pageInfo?.displayLabel ?? '';
   const isStaticView = isPrint || readMode || documentViewMode === 'read';
   const isManualEditable = !isStaticView && !mailMergeRecipient && !doc.restrictEditing;
-  const paperVars = buildPaperCssVars(doc);
+  const paperVars = buildPaperCssVars(doc, section.pageSetupOverride);
 
   const renderHtml = (raw: string) =>
     mailMergeRecipient ? applyMailMergeToHtml(raw, mailMergeRecipient) : raw;
@@ -1732,8 +1785,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
 
   const watermarkText = doc.pageSetup.watermarkText?.trim() || '';
   const watermarkImageUrl = doc.pageSetup.watermarkImageUrl?.trim() || '';
-  const activeColumns = (doc.pageSetup.columns || 1) as 1 | 2 | 3;
-  const activeColumnPreset = doc.pageSetup.columnPreset;
+  const rawSectionCols = section.pageSetupOverride?.columnCount ?? doc.pageSetup.columns ?? 1;
+  const activeColumns = (rawSectionCols >= 3 ? 3 : rawSectionCols === 2 ? 2 : 1) as 1 | 2 | 3;
+  const activeColumnGapMm =
+    section.pageSetupOverride?.columnSpaceTwips && section.pageSetupOverride.columnSpaceTwips > 0
+      ? Math.round((section.pageSetupOverride.columnSpaceTwips / 56.6929) * 10) / 10
+      : undefined;
+  const activeColumnSep = section.pageSetupOverride?.columnSep;
+  const activeColumnPreset = section.pageSetupOverride?.columnCount ? undefined : doc.pageSetup.columnPreset;
   const hyphenationEnabled = Boolean(doc.pageSetup.hyphenation);
   const trackChangesEnabled = Boolean(doc.trackChangesEnabled);
   const pageBorder = doc.pageSetup.pageBorder || 'none';
@@ -1794,6 +1853,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     onRedo,
     onInsertTableCaption,
     hyphenation: hyphenationEnabled,
+    columnGapMm: activeColumnGapMm,
+    columnSep: activeColumnSep,
     columnPreset: activeColumnPreset,
   };
 
@@ -2530,12 +2591,61 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
         />
       )}
 
+      {/* Continuous-break follow-up sections flowing on the SAME paper sheet (e.g. 1-col header -> 2-col body) */}
+      {continuationSections.length > 0 && (
+        <div className="mt-3 space-y-3">
+          {continuationSections.map((cont) => {
+            const cColsRaw = cont.pageSetupOverride?.columnCount ?? doc.pageSetup.columns ?? 1;
+            const cCols = (cColsRaw >= 3 ? 3 : cColsRaw === 2 ? 2 : 1) as 1 | 2 | 3;
+            const cGapMm =
+              cont.pageSetupOverride?.columnSpaceTwips && cont.pageSetupOverride.columnSpaceTwips > 0
+                ? Math.round((cont.pageSetupOverride.columnSpaceTwips / 56.6929) * 10) / 10
+                : undefined;
+            const cSep = cont.pageSetupOverride?.columnSep;
+            return (
+              <div key={cont.id} data-continuous-section={cont.id}>
+                <EditableRichSurface
+                  sectionId={cont.id}
+                  html={renderHtml(cont.contentHtml)}
+                  syncToken={syncToken}
+                  editable={isManualEditable}
+                  columns={cCols}
+                  columnGapMm={cGapMm}
+                  columnSep={cSep}
+                  columnPreset={undefined}
+                  minHeightClass="min-h-[20mm]"
+                  trackChangesEnabled={trackChangesEnabled}
+                  onChangeHtml={(next, imm) => onChangeHtml?.(cont.id, next, imm)}
+                  onFocusSurface={onFocusSurface}
+                  onEditorMouseUp={onEditorMouseUp}
+                  onOpenHyperlink={onOpenHyperlink}
+                  onInsertPageBreak={onInsertPageBreak}
+                  onNavigateSection={onNavigateSection}
+                  onEditSmartArt={onEditSmartArt}
+                  onEditChart={onEditChart}
+                  onEditDrawingCanvas={onEditDrawingCanvas}
+                  externalCropMediaEl={externalCropMediaEl}
+                  onClearExternalCrop={onClearExternalCrop}
+                  onSelectedMediaChange={onSelectedMediaChange}
+                  onOpenContextMenu={onOpenContextMenu}
+                  onUndo={onUndo}
+                  onRedo={onRedo}
+                  onInsertTableCaption={onInsertTableCaption}
+                  hyphenation={hyphenationEnabled}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Native Footnotes Area (always rendered cleanly at the bottom of the page/section, never mid-paragraph) */}
       {(() => {
         if (!doc.footnotes) return null;
         const combinedHtml = [
           section.contentHtml || '',
           ...childSubbabs.map((s) => s.contentHtml || ''),
+          ...continuationSections.map((s) => s.contentHtml || ''),
         ].join(' ');
         const ids: string[] = [];
         const seen = new Set<string>();
@@ -2663,16 +2773,21 @@ export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
   mailMergePrintRecipients = null,
 }) => {
   const printableTopSections = doc.sections.filter((s) => s.kind !== 'subbab');
+  const visualGroups = groupSectionsIntoVisualSheets(
+    printableTopSections,
+    doc.pageSetup.orientation || 'portrait'
+  );
 
   if (mailMergePrintRecipients && mailMergePrintRecipients.length > 0) {
     return (
       <div className="print-only-container" aria-hidden="true">
         {mailMergePrintRecipients.map((recipient) =>
-          printableTopSections.map((sec) => (
+          visualGroups.map((grp) => (
             <A4SingleSheet
-              key={`print-mm-${recipient.id}-${sec.id}`}
+              key={`print-mm-${recipient.id}-${grp.primary.id}`}
               doc={doc}
-              section={sec}
+              section={grp.primary}
+              continuationSections={grp.continuations}
               pageMap={pageMap}
               tocEntries={tocEntries}
               figures={figures}
@@ -2690,11 +2805,12 @@ export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
 
   return (
     <div className="print-only-container" aria-hidden="true">
-      {printableTopSections.map((sec) => (
+      {visualGroups.map((grp) => (
         <A4SingleSheet
-          key={`print-${sec.id}`}
+          key={`print-${grp.primary.id}`}
           doc={doc}
-          section={sec}
+          section={grp.primary}
+          continuationSections={grp.continuations}
           pageMap={pageMap}
           tocEntries={tocEntries}
           figures={figures}

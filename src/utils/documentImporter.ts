@@ -13,6 +13,7 @@ import {
   PageOrientation,
   PageSetupConfig,
   PaperSizeKind,
+  SectionPageSetupOverride,
 } from '../types/document';
 import {
   DEFAULT_PAGE_SETUP_CONFIG,
@@ -2222,6 +2223,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     numId: string;
     ilvl: number;
     typeAttr?: string;
+    numFmt?: string;
+    lvlText?: string;
     start?: number;
     leftCm?: number;
     hangingCm?: number;
@@ -2244,6 +2247,11 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     const attrs: string[] = [];
     if (openList.tag === 'ol' && openList.typeAttr) attrs.push(`type="${openList.typeAttr}"`);
     if (openList.tag === 'ol' && openList.start && openList.start > 1) attrs.push(`start="${openList.start}"`);
+    if (openList.numFmt) attrs.push(`data-num-fmt="${escapeHtml(openList.numFmt)}"`);
+    if (openList.lvlText) attrs.push(`data-lvl-text="${escapeHtml(openList.lvlText)}"`);
+    if (openList.tag === 'ol' && openList.numFmt) {
+      attrs.push(`data-num-start="${openList.start ?? 1}"`);
+    }
     if (openList.ilvl > 0 || openList.leftCm !== undefined || openList.hangingCm !== undefined) {
       attrs.push(`data-list-level="${openList.ilvl}"`);
     }
@@ -2428,9 +2436,16 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           if (hasXmlFirstLine) headingStyles.push(`text-indent:${twipsToCm(indFirstLine!)}cm`);
         }
         if (indRight && indRight > 0) headingStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
+        const hNumAttrs: string[] = [];
+        if (numLevelDef && effectiveNumId) {
+          if (numLevelDef.numFmt) hNumAttrs.push(`data-num-fmt="${escapeHtml(numLevelDef.numFmt)}"`);
+          if (numLevelDef.lvlText) hNumAttrs.push(`data-lvl-text="${escapeHtml(numLevelDef.lvlText)}"`);
+          if (numLevelDef.start) hNumAttrs.push(`data-num-start="${numLevelDef.start}"`);
+        }
+        const hNumAttrStr = hNumAttrs.length > 0 ? ` ${hNumAttrs.join(' ')}` : '';
         const hStyleAttr = headingStyles.length > 0 ? ` style="${headingStyles.join(';')}"` : '';
         sectionBuckets[activeSectionIdx]?.blocks.push(
-          `<${hTag}${hStyleAttr}${tabStopsAttr}>${headingContent}</${hTag}>`
+          `<${hTag}${hStyleAttr}${tabStopsAttr}${hNumAttrStr}>${headingContent}</${hTag}>`
         );
       } else if (numLevelDef && effectiveNumId) {
         const hasStaticMultiNum =
@@ -2520,6 +2535,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             openList.numId !== effectiveNumId ||
             openList.ilvl !== effectiveIlvl ||
             openList.typeAttr !== typeAttr ||
+            openList.numFmt !== numLevelDef.numFmt ||
+            openList.lvlText !== numLevelDef.lvlText ||
             openList.leftCm !== effectiveLeftCm ||
             openList.hangingCm !== effectiveHangingCm
           ) {
@@ -2529,6 +2546,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
               numId: effectiveNumId,
               ilvl: effectiveIlvl,
               typeAttr,
+              numFmt: numLevelDef.numFmt,
+              lvlText: numLevelDef.lvlText,
               start:
                 !isBullet && currentCounterVal && currentCounterVal > 1
                   ? currentCounterVal
@@ -2571,12 +2590,19 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             liStyles.push(`color:#${styleDef.colorHex}`);
           }
           liStyles.push(...buildSpacingCss());
-          const liContent = normalizeLeadingTabsWithIndent(rawInlineHtml, inlineHtml, {
+          let liContent = normalizeLeadingTabsWithIndent(rawInlineHtml, inlineHtml, {
             hasFirstLine: hasXmlFirstLine,
             hasHanging: hasXmlHanging,
             indLeft,
             effectiveTabs,
           });
+          // Avoid double bullets when a bulleted list item's text also contains a literal leading bullet character.
+          if (isBullet) {
+            liContent = liContent.replace(
+              /^(\s*(?:<(?:span|b|strong|i|em|u)[^>]*>\s*)*)[•◦▪●○–—]\s+/i,
+              '$1'
+            );
+          }
           const liStyleAttr = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
           openList.items.push(`<li${liStyleAttr}${tabStopsAttr}>${liContent}</li>`);
         }
@@ -2763,26 +2789,47 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   }
   flushOpenList(activeSectionIdx);
 
-  // Assemble HTML across Word sections, preserving 1-col -> 2-col -> 1-col layout regions and explicit nextPage section breaks.
+  // Assemble HTML across Word sections, preserving per-section mixed columns, orientation, margins, and continuous/nextPage breaks.
+  const nonEmptyBuckets = sectionBuckets.filter((b) => b.blocks.length > 0);
+  const firstBucketPr = nonEmptyBuckets[0]?.pr;
+  const marginsDiffer = (
+    a: ParsedSectionPr['marginsCm'],
+    b: ParsedSectionPr['marginsCm']
+  ): boolean =>
+    Math.abs(a.top - b.top) > 0.05 ||
+    Math.abs(a.right - b.right) > 0.05 ||
+    Math.abs(a.bottom - b.bottom) > 0.05 ||
+    Math.abs(a.left - b.left) > 0.05;
+
+  const hasDistinctSectionLayouts =
+    nonEmptyBuckets.length > 1 &&
+    nonEmptyBuckets.some(
+      (b, idx) =>
+        idx > 0 &&
+        (b.pr.columns !== firstBucketPr.columns ||
+          b.pr.orientation !== firstBucketPr.orientation ||
+          marginsDiffer(b.pr.marginsCm, firstBucketPr.marginsCm) ||
+          b.pr.sectionType === 'continuous')
+    );
+
   const hasTwoColSection = sectionsPr.some((s) => s.columns >= 2);
   const hasOneColSection = sectionsPr.some((s) => s.columns === 1);
   const hasMultiColumnTransition = hasTwoColSection && hasOneColSection;
 
-  let seenTwoCol = false;
   const assembledHtmlParts: string[] = [];
-  for (const bucket of sectionBuckets) {
-    if (bucket.blocks.length === 0) continue;
-    const chunkHtml = bucket.blocks.join('');
-    if (hasMultiColumnTransition) {
-      if (bucket.pr.columns >= 2) {
-        seenTwoCol = true;
-        assembledHtmlParts.push(chunkHtml);
-      } else if (!seenTwoCol) {
-        assembledHtmlParts.push(`<div class="exam-header-block">${chunkHtml}</div>`);
-      } else {
-        assembledHtmlParts.push(`<div class="column-span-all">${chunkHtml}</div>`);
-      }
-    } else {
+  if (hasDistinctSectionLayouts) {
+    nonEmptyBuckets.forEach((bucket, bIdx) => {
+      const chunkHtml = bucket.blocks.join('');
+      const breakAttr =
+        bIdx === 0 ? '' : bucket.pr.sectionType === 'continuous' ? 'continuous' : 'nextPage';
+      const marginsAttr = `${bucket.pr.marginsCm.top},${bucket.pr.marginsCm.right},${bucket.pr.marginsCm.bottom},${bucket.pr.marginsCm.left}`;
+      assembledHtmlParts.push(
+        `<section class="ooxml-section-bucket" data-sect-cols="${bucket.pr.columns}" data-sect-col-space="${bucket.pr.columnSpaceTwips}" data-sect-col-sep="${bucket.pr.columnSep ? '1' : '0'}" data-sect-break="${breakAttr}" data-sect-orient="${bucket.pr.orientation}" data-sect-margins="${marginsAttr}">${chunkHtml}</section>`
+      );
+    });
+  } else {
+    for (const bucket of nonEmptyBuckets) {
+      const chunkHtml = bucket.blocks.join('');
       if (
         assembledHtmlParts.length > 0 &&
         bucket.pr.sectionType !== 'continuous' &&
@@ -2797,11 +2844,13 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     }
   }
 
-  // Pick dominant body section properties (preferring the first multi-column or non-cover body section).
-  const primarySection =
-    sectionsPr.find((s) => s.columns >= 2) ||
-    sectionsPr[sectionsPr.length - 1] ||
-    sectionsPr[0];
+  // Pick primary section properties: when mixed layouts exist, use the first section as document base
+  // while individual sections preserve their exact column/orientation/margin overrides via pageSetupOverride.
+  const primarySection = hasDistinctSectionLayouts
+    ? nonEmptyBuckets[0].pr
+    : sectionsPr.find((s) => s.columns >= 2) ||
+      sectionsPr[sectionsPr.length - 1] ||
+      sectionsPr[0];
 
   const hasRoman = sectionsPr.some((s) => /roman/i.test(s.pgNumFmt));
   const hasDecimal = sectionsPr.some((s) => /decimal/i.test(s.pgNumFmt));
@@ -2813,14 +2862,16 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     dominantFont = Array.from(runFontCounts.entries()).sort((a, b) => b[1] - a[1])[0][0];
   }
 
-  const maxCols = Math.max(1, ...sectionsPr.map((s) => s.columns || 1));
+  const baseCols = hasDistinctSectionLayouts
+    ? primarySection.columns || 1
+    : Math.max(1, ...sectionsPr.map((s) => s.columns || 1));
   const pageSetup: Partial<PageSetupConfig> = {
     paperSize: inferPaperSize(primarySection.widthTwips, primarySection.heightTwips),
     orientation: primarySection.orientation,
     margins: primarySection.marginsCm,
     headerDistanceCm: primarySection.headerDistanceCm,
     footerDistanceCm: primarySection.footerDistanceCm,
-    columns: (maxCols >= 3 ? 3 : hasTwoColSection ? 2 : 1) as ColumnLayout,
+    columns: (baseCols >= 3 ? 3 : baseCols === 2 ? 2 : 1) as ColumnLayout,
     pageNumberingScheme,
     pageBorder: primarySection.pageBorder,
     showLineNumbers: sectionsPr.some((s) => s.hasLineNumbers),
@@ -3159,6 +3210,58 @@ export function splitHtmlIntoSections(
     }
 
     if (!plainText && !el.querySelector('img, table, hr') && tag !== 'hr' && tag !== 'table') continue;
+
+    // Dedicated OOXML section bucket carrying explicit per-section columns, break type, orientation, and margins.
+    if (tag === 'section' && el.classList.contains('ooxml-section-bucket')) {
+      babCounter += 1;
+      const colCount = Math.max(1, Number(el.getAttribute('data-sect-cols') || 1));
+      const colSpaceTwips = Number(el.getAttribute('data-sect-col-space') || 720) || 720;
+      const colSep = el.getAttribute('data-sect-col-sep') === '1';
+      const rawBreak = (el.getAttribute('data-sect-break') || '').trim();
+      const sectionBreakType: SectionPageSetupOverride['sectionBreakType'] =
+        rawBreak === 'continuous' ? 'continuous' : rawBreak === 'nextPage' ? 'nextPage' : undefined;
+      const rawOrient = (el.getAttribute('data-sect-orient') || '').trim().toLowerCase();
+      const orientation: PageOrientation = rawOrient === 'landscape' ? 'landscape' : 'portrait';
+      const rawMargins = (el.getAttribute('data-sect-margins') || '')
+        .split(',')
+        .map((n) => parseFloat(n));
+      const marginsCm =
+        rawMargins.length === 4 && rawMargins.every((n) => Number.isFinite(n) && n > 0)
+          ? {
+              top: rawMargins[0],
+              right: rawMargins[1],
+              bottom: rawMargins[2],
+              left: rawMargins[3],
+            }
+          : undefined;
+      const pageSetupOverride: SectionPageSetupOverride = {
+        columnCount: colCount,
+        columnSpaceTwips: colSpaceTwips,
+        ...(colSep ? { columnSep: true } : {}),
+        ...(sectionBreakType ? { sectionBreakType } : {}),
+        orientation,
+        ...(marginsCm ? { marginsCm } : {}),
+      };
+      const firstHeadingEl = el.querySelector('h1, h2, h3') as HTMLElement | null;
+      const derivedLabel =
+        (firstHeadingEl ? stripHtml(firstHeadingEl.innerHTML).trim() : '') ||
+        plainText.slice(0, 48).trim() ||
+        `Bagian ${babCounter}`;
+      currentSection = {
+        id: `sect-import-${babCounter}`,
+        title: derivedLabel,
+        kind: 'bab',
+        region: 'body',
+        contentHtml: el.innerHTML,
+        headingInContent: true,
+        preserveOriginalStyle: true,
+        pageSetupOverride,
+        removable: true,
+      };
+      currentBabId = currentSection.id;
+      sections.push(currentSection);
+      continue;
+    }
 
     // Leading 1-column Kop / Exam Header block becomes its own dedicated top bab section.
     // Always keep headingInContent: true so synthetic sidebar labels never print into the document or DOCX export.
@@ -3822,11 +3925,61 @@ export async function importDocxArrayBuffer(
   };
 }
 
+export async function importLegacyDocArrayBuffer(
+  arrayBuffer: ArrayBuffer,
+  fileName: string
+): Promise<ImportDocumentResult> {
+  const { parseLegacyDocArrayBuffer } = await import('./docLegacyImporter');
+  const parsed = await parseLegacyDocArrayBuffer(arrayBuffer);
+
+  if (parsed.redirectToDocx) {
+    return importDocxArrayBuffer(arrayBuffer, fileName);
+  }
+
+  const baseTitle = formatBaseName(fileName);
+  const html = parsed.html || '';
+  const sections = splitHtmlIntoSections(html, baseTitle, true);
+  const document: AwanDocument = {
+    ...buildDocumentFromParsedSections(baseTitle, sections, false),
+    importedFromWord: true,
+  };
+  const formatLabel =
+    parsed.format === 'ole2'
+      ? 'Word 97–2003 (.doc)'
+      : parsed.format === 'rtf'
+        ? 'RTF (.doc)'
+        : 'HTML/MHTML (.doc)';
+
+  return {
+    document,
+    summary: `${formatLabel} "${fileName}" berhasil dikonversi (${document.sections.length} bagian) · Siap diedit atau diekspor ke DOCX.`,
+  };
+}
+
+export async function importPdfArrayBuffer(
+  arrayBuffer: ArrayBuffer,
+  fileName: string
+): Promise<ImportDocumentResult> {
+  const { parsePdfArrayBuffer } = await import('./pdfImporter');
+  const parsed = await parsePdfArrayBuffer(arrayBuffer);
+  const baseTitle = formatBaseName(fileName);
+  const sections = splitHtmlIntoSections(parsed.html, baseTitle, true);
+  const document: AwanDocument = {
+    ...buildDocumentFromParsedSections(baseTitle, sections, false),
+    importedFromWord: true,
+  };
+
+  return {
+    document,
+    summary: `PDF berhasil dikonversi (${parsed.pageCount} halaman) · Siap diedit atau diekspor ke DOCX.`,
+  };
+}
+
 export async function importDocumentFile(file: File): Promise<ImportDocumentResult> {
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
-  const baseTitle = formatBaseName(file.name);
+  const baseTitle = formatBaseName(fileNameOrFallback(file.name));
 
-  if (ext === 'json') {
+  if (ext === 'json' || ext === 'awandocs') {
     const raw = await file.text();
     const document = normalizeImportedProjectJson(raw);
     return {
@@ -3838,6 +3991,16 @@ export async function importDocumentFile(file: File): Promise<ImportDocumentResu
   if (ext === 'docx') {
     const arrayBuffer = await file.arrayBuffer();
     return importDocxArrayBuffer(arrayBuffer, file.name);
+  }
+
+  if (ext === 'doc' || ext === 'rtf') {
+    const arrayBuffer = await file.arrayBuffer();
+    return importLegacyDocArrayBuffer(arrayBuffer, file.name);
+  }
+
+  if (ext === 'pdf') {
+    const arrayBuffer = await file.arrayBuffer();
+    return importPdfArrayBuffer(arrayBuffer, file.name);
   }
 
   if (ext === 'md' || ext === 'markdown') {
@@ -3862,7 +4025,11 @@ export async function importDocumentFile(file: File): Promise<ImportDocumentResu
     };
   }
 
-  throw new Error('Format berkas tidak didukung. Pilih file .docx, .md, .txt, atau .json.');
+  throw new Error('Format berkas tidak didukung. Pilih file .docx, .doc, .pdf, .md, .txt, atau .json.');
+}
+
+function fileNameOrFallback(name: string): string {
+  return name && name.trim() ? name : 'Dokumen';
 }
 
 export function exportDocumentToJsonFile(doc: AwanDocument): string {

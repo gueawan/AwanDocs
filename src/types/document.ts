@@ -152,6 +152,15 @@ export type SectionKind =
   | 'subbab'
   | 'daftar_pustaka';
 
+export interface SectionPageSetupOverride {
+  columnCount?: number;
+  columnSpaceTwips?: number;
+  columnSep?: boolean;
+  sectionBreakType?: 'continuous' | 'nextPage';
+  orientation?: PageOrientation;
+  marginsCm?: PageMarginsCm;
+}
+
 export interface DocSection {
   id: string;
   title: string;
@@ -166,6 +175,8 @@ export interface DocSection {
   headingInContent?: boolean;
   /** Original inline CSS captured from the Word heading paragraph (e.g. font-size, text-align, color, margin). */
   headingStyleCss?: string;
+  /** Per-section OOXML layout override (mixed columns, continuous/nextPage break, orientation, margins). */
+  pageSetupOverride?: SectionPageSetupOverride;
   guideTip?: string;
   removable?: boolean;
 }

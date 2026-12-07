@@ -2041,3 +2041,158 @@ test('Stress-Test Fix #4: repeated leading tabs combined with <w:ind> and <w:tab
   assert.equal((pB.match(/<w:tab\/>/g) || []).length, 0, 'Paragraph with w:left and no tab stop past w:left must strip duplicate leading tabs');
   assert.equal((pC.match(/<w:tab\/>/g) || []).length, 1, 'Paragraph with w:left and 1 tab stop past w:left must collapse triple leading tabs to at most 1');
 });
+
+test('Tahap 2 A.1a: 1-column + continuous 2-column section break roundtrips <w:type w:val="continuous"/> and <w:cols w:num="2"/>', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:r><w:b/><w:t>JUDUL SATU KOLOM DI BAGIAN ATAS</w:t></w:r></w:p>
+          <w:p>
+            <w:pPr>
+              <w:sectPr>
+                <w:pgSz w:w="11906" w:h="16838"/>
+                <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+                <w:cols w:num="1" w:space="720"/>
+              </w:sectPr>
+            </w:pPr>
+            <w:r><w:t>Abstrak satu kolom sebelum pergantian kontinu.</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Paragraf isi dua kolom pertama mengalir pada halaman yang sama.</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Paragraf isi dua kolom kedua.</w:t></w:r></w:p>
+          <w:sectPr>
+            <w:type w:val="continuous"/>
+            <w:pgSz w:w="11906" w:h="16838"/>
+            <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+            <w:cols w:num="2" w:space="567"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedDoc, docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiMixedColsContinuous.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.equal(importedDoc.sections.length, 2, 'Should split into 2 sections with distinct column overrides');
+  assert.equal(importedDoc.sections[0].pageSetupOverride?.columnCount, 1);
+  assert.equal(importedDoc.sections[1].pageSetupOverride?.columnCount, 2);
+  assert.equal(importedDoc.sections[1].pageSetupOverride?.columnSpaceTwips, 567);
+  assert.equal(importedDoc.sections[1].pageSetupOverride?.sectionBreakType, 'continuous');
+
+  const sectPrBlocks = docXml.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g) || [];
+  assert.equal(sectPrBlocks.length, 2, `Expected 2 <w:sectPr> blocks in exported XML, got ${sectPrBlocks.length}`);
+  assert.ok(/<w:cols\b[^>]*w:num="1"/.test(sectPrBlocks[0]), 'First section must be 1 column');
+  assert.ok(/<w:type\b[^>]*w:val="continuous"/.test(sectPrBlocks[1]), 'Second section must carry <w:type w:val="continuous"/>');
+  assert.ok(/<w:cols\b[^>]*w:num="2"/.test(sectPrBlocks[1]), 'Second section must carry <w:cols w:num="2"/>');
+  assert.ok(/<w:cols\b[^>]*w:space="567"/.test(sectPrBlocks[1]), 'Second section must preserve column space 567 twips');
+});
+
+test('Tahap 2 A.1b: mixed Portrait + Landscape sections export 2 <w:sectPr> blocks with accurate orientations and margins', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr>
+              <w:sectPr>
+                <w:pgSz w:w="11906" w:h="16838"/>
+                <w:pgMar w:top="1701" w:right="1701" w:bottom="1701" w:left="2268"/>
+              </w:sectPr>
+            </w:pPr>
+            <w:r><w:t>Halaman pertama berorientasi potret.</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Halaman kedua berorientasi lanskap untuk tabel lebar.</w:t></w:r></w:p>
+          <w:sectPr>
+            <w:type w:val="nextPage"/>
+            <w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>
+            <w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedDoc, docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiPortraitLandscape.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.equal(importedDoc.sections.length, 2);
+  assert.equal(importedDoc.sections[0].pageSetupOverride?.orientation, 'portrait');
+  assert.equal(importedDoc.sections[1].pageSetupOverride?.orientation, 'landscape');
+  assert.equal(importedDoc.sections[1].pageSetupOverride?.sectionBreakType, 'nextPage');
+
+  const sectPrBlocks = docXml.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g) || [];
+  assert.equal(sectPrBlocks.length, 2, `Expected 2 <w:sectPr> blocks, got ${sectPrBlocks.length}`);
+  assert.ok(!/w:orient="landscape"/.test(sectPrBlocks[0]), 'First sectPr must remain portrait');
+  assert.ok(/<w:pgSz\b[^>]*w:w="1683\d"[^>]*w:h="1190\d"[^>]*w:orient="landscape"/.test(sectPrBlocks[1]), `Second sectPr must be landscape 16838x11906, got: ${sectPrBlocks[1]}`);
+  assert.ok(/<w:type\b[^>]*w:val="nextPage"/.test(sectPrBlocks[1]), 'Landscape transition must use nextPage break');
+});
+
+test('Tahap 2 A.2: custom auto-numbering (upperRoman "%1.", decimal "[%1]", and deduplicated bullet) exports intact to word/numbering.xml', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="20">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="%1."/></w:lvl>
+        </w:abstractNum>
+        <w:abstractNum w:abstractNumId="21">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="[%1]"/></w:lvl>
+        </w:abstractNum>
+        <w:abstractNum w:abstractNumId="22">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="20"><w:abstractNumId w:val="20"/></w:num>
+        <w:num w:numId="21"><w:abstractNumId w:val="21"/></w:num>
+        <w:num w:numId="22"><w:abstractNumId w:val="22"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="20"/></w:numPr></w:pPr><w:r><w:t>Poin Romawi Pertama</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="20"/></w:numPr></w:pPr><w:r><w:t>Poin Romawi Kedua</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="21"/></w:numPr></w:pPr><w:r><w:t>Referensi Kurung Siku Satu</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="21"/></w:numPr></w:pPr><w:r><w:t>Referensi Kurung Siku Dua</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="22"/></w:numPr></w:pPr><w:r><w:t>• Butir tanpa bullet ganda</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedHtml, docXml, numberingXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiCustomNumbering.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedHtml: imported.document.sections.map((s) => s.contentHtml).join(''),
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      numberingXml: (await outZip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.ok(importedHtml.includes('data-num-fmt="upperRoman"'), 'Importer must capture data-num-fmt="upperRoman"');
+  assert.ok(importedHtml.includes('data-lvl-text="[%1]"'), 'Importer must capture data-lvl-text="[%1]"');
+  assert.equal(importedHtml.includes('• Butir tanpa bullet ganda'), false, 'Leading duplicate bullet glyph must be stripped inside <ul><li>');
+  assert.ok(importedHtml.includes('Butir tanpa bullet ganda'), 'Bullet item text must remain intact');
+
+  assert.ok(
+    /<w:numFmt\s+w:val="upperRoman"\s*\/>[\s\S]*?<w:lvlText\s+w:val="%1\."\s*\/>/.test(numberingXml),
+    'word/numbering.xml must preserve upperRoman "%1."'
+  );
+  assert.ok(
+    /<w:numFmt\s+w:val="decimal"\s*\/>[\s\S]*?<w:lvlText\s+w:val="\[%1\]"\s*\/>/.test(numberingXml),
+    'word/numbering.xml must preserve decimal "[%1]"'
+  );
+  assert.equal(docXml.includes('• Butir tanpa bullet ganda'), false, 'Exported XML must not duplicate bullet character');
+});

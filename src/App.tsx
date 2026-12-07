@@ -7,6 +7,7 @@ import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useStat
 import { BookOpen, Mail, X } from 'lucide-react';
 import {
   A4SingleSheet,
+  groupSectionsIntoVisualSheets,
   PrintDocumentStack,
   SurfaceContextMenuPayload,
 } from './components/A4PaperRenderer';
@@ -23,6 +24,7 @@ import {
 } from './components/HorizontalRuler';
 import { applyMediaGeometry } from './components/InteractiveMediaOverlay';
 import { MiniSelectionToolbar } from './components/MiniSelectionToolbar';
+import { MobileUnsupportedScreen } from './components/MobileUnsupportedScreen';
 import { ReviewCommentsPanel } from './components/ReviewCommentsPanel';
 import { StatusBar } from './components/StatusBar';
 import { StructureDrawer } from './components/StructureDrawer';
@@ -481,20 +483,68 @@ export default function App() {
     setContextMenuState({ open: true, ...payload });
   };
 
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+    return window.matchMedia('(max-width: 767px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(max-width: 767px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mql.matches);
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleChange);
+      return () => mql.removeEventListener('change', handleChange);
+    }
+    mql.addListener(handleChange);
+    return () => mql.removeListener(handleChange);
+  }, []);
+
   const handleHeaderTextChange = (val: string) =>
     setDoc((prev) => ({ ...prev, headerText: val, updatedAt: new Date().toISOString() }));
 
   const handleFooterTextChange = (val: string) =>
     setDoc((prev) => ({ ...prev, footerText: val, updatedAt: new Date().toISOString() }));
 
+  if (isMobileViewport) {
+    return <MobileUnsupportedScreen />;
+  }
+
   return (
-    <div className="h-dvh flex flex-col awandocs-canvas overflow-hidden">
+    <div
+      className="h-dvh flex flex-col awandocs-canvas overflow-hidden"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+        }
+      }}
+      onDrop={(e) => {
+        const droppedFile = e.dataTransfer?.files?.[0];
+        if (!droppedFile) return;
+        if (/\.(docx|doc|pdf|txt|md|markdown|json|awandocs)$/i.test(droppedFile.name)) {
+          e.preventDefault();
+          void actions.handleImportDroppedFile(droppedFile);
+        }
+      }}
+    >
+      {/* Live conversion / import loading indicator */}
+      {actions.isImporting && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[var(--m3-inverse-surface,#1E293B)] text-[var(--m3-inverse-on-surface,#F8FAFC)] text-xs font-semibold shadow-lg flex items-center gap-2.5"
+        >
+          <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
+          <span>Mengonversi dokumen secara lokal...</span>
+        </div>
+      )}
       {/* Hidden File Inputs */}
       <input
         ref={fileImportInputRef}
         type="file"
-        accept=".docx,.md,.markdown,.txt,.json"
-        aria-label="Impor berkas dokumen (.docx, .md, .txt, .json)"
+        accept=".docx,.doc,.pdf,.md,.markdown,.txt,.json,.awandocs"
+        aria-label="Impor berkas dokumen (.docx, .doc, .pdf, .md, .txt, .json)"
         onChange={actions.handleImportFileChange}
         className="sr-only"
       />
@@ -509,7 +559,7 @@ export default function App() {
       <input
         ref={insertObjectFileRef}
         type="file"
-        accept=".txt,.md,.docx"
+        accept=".txt,.md,.docx,.doc,.pdf"
         aria-label="Sisipkan teks dari berkas"
         onChange={actions.handleInsertObjectFileChange}
         className="sr-only"
@@ -1106,9 +1156,22 @@ export default function App() {
                           )}
                         </div>
                       )}
+                      {(() => {
+                        const visualGroups = groupSectionsIntoVisualSheets(
+                          doc.sections,
+                          doc.pageSetup.orientation || 'portrait'
+                        );
+                        const activeGroup =
+                          visualGroups.find(
+                            (g) =>
+                              g.primary.id === activeSection.id ||
+                              g.continuations.some((c) => c.id === activeSection.id)
+                          ) || { primary: activeSection, continuations: [] };
+                        return (
                       <A4SingleSheet
                         doc={doc}
-                        section={activeSection}
+                        section={activeGroup.primary}
+                        continuationSections={activeGroup.continuations}
                         pageMap={pageMap}
                         tocEntries={tocEntries}
                         figures={figures}
@@ -1162,12 +1225,17 @@ export default function App() {
                         onChangeHeaderText={handleHeaderTextChange}
                         onChangeFooterText={handleFooterTextChange}
                       />
+                        );
+                      })()}
                     </div>
                   </div>
                 ) : (
                   <div className={pageMovement === 'side-by-side' ? 'grid grid-cols-1 xl:grid-cols-2 gap-8' : 'space-y-8'}>
-                    {doc.sections.map((sec) => (
-                      <div key={sec.id} className="flex items-start">
+                    {groupSectionsIntoVisualSheets(
+                      doc.sections,
+                      doc.pageSetup.orientation || 'portrait'
+                    ).map((grp) => (
+                      <div key={grp.primary.id} className="flex items-start">
                         {showRulers && !readMode && pageMovement !== 'side-by-side' && (
                           <VerticalRuler
                             pageSetup={doc.pageSetup}
@@ -1179,7 +1247,8 @@ export default function App() {
                         )}
                         <A4SingleSheet
                           doc={doc}
-                          section={sec}
+                          section={grp.primary}
+                          continuationSections={grp.continuations}
                           pageMap={pageMap}
                           tocEntries={tocEntries}
                           figures={figures}

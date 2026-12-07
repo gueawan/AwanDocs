@@ -528,7 +528,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       <input
         ref={dropInputRef}
         type="file"
-        accept=".docx,.txt,.md,.markdown,.json,.awandocs"
+        accept=".docx,.doc,.pdf,.txt,.md,.markdown,.json,.awandocs"
         onChange={(e) => {
           handleDropFiles(e.target.files);
           e.target.value = '';
@@ -683,15 +683,18 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <Upload className="w-8 h-8 text-[var(--m3-primary)] mx-auto" />
                     <div className="text-sm font-bold">Impor Dokumen dari Perangkat Lokal</div>
                     <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                      Mendukung Microsoft Word (.docx), Markdown (.md), Teks Polos (.txt), dan Proyek AwanDocs (.json/.awandocs).
+                      Mendukung Microsoft Word (<strong>.docx, .doc</strong>), <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks Polos (.txt), dan Proyek AwanDocs (.json/.awandocs).
                     </p>
                     <button
                       type="button"
                       disabled={isImporting}
                       onClick={() => dropInputRef.current?.click()}
-                      className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
+                      className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
                     >
-                      Pilih File dari Perangkat...
+                      {isImporting && (
+                        <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
+                      )}
+                      {isImporting ? 'Mengonversi dokumen...' : 'Pilih File dari Perangkat...'}
                     </button>
                   </div>
                 ) : filteredStoredDocs.length === 0 ? (
@@ -894,7 +897,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
               <div>
                 <h1 className="text-2xl font-bold">Buka</h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Tarik berkas dari komputer atau pilih dokumen yang sudah tersimpan lokal di browser.
+                  Mendukung <strong>Word (.docx, .doc)</strong>, <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks (.txt), dan Proyek (.json/.awandocs) 100% lokal di browser.
                 </p>
               </div>
 
@@ -917,16 +920,21 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
               >
                 <Upload className="w-8 h-8 text-[var(--m3-primary)] mx-auto" />
                 <div className="text-sm font-bold">
-                  Seret &amp; Lepas file .docx, .txt, .md, atau .awandocs ke sini
+                  {isImporting
+                    ? 'Sedang mengonversi dokumen secara lokal...'
+                    : 'Seret & Lepas file .docx, .doc, .pdf, .txt, .md, atau .json ke sini'}
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <button
                     type="button"
                     disabled={isImporting}
                     onClick={() => dropInputRef.current?.click()}
-                    className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
+                    className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer disabled:opacity-60 inline-flex items-center gap-2"
                   >
-                    Telusuri Perangkat...
+                    {isImporting && (
+                      <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
+                    )}
+                    {isImporting ? 'Memproses...' : 'Telusuri Perangkat...'}
                   </button>
                   <button
                     type="button"
