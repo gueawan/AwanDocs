@@ -2209,36 +2209,62 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* DAFTAR ISI */}
       {section.kind === 'daftar_isi' && (
         <div>
-          <EditablePaperHeading
-            as="h1"
-            value={section.title || 'DAFTAR ISI'}
-            editable={isManualEditable}
-            ariaLabel="Edit judul Daftar Isi"
-            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
-            className="text-[14pt] font-bold uppercase text-center mb-6"
-          />
-          <div className="space-y-1">
-            {tocEntries.map((entry) => (
-              <div
-                key={entry.sectionId}
-                className={`toc-row ${entry.level === 1 ? 'pl-7' : 'font-bold mt-1.5'}`}
-              >
-                {isPrint ? (
-                  <span>{entry.title}</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateSection?.(entry.sectionId)}
-                    className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+          {(doc.importedFromWord || section.manualOverride) && section.contentHtml.trim() ? (
+            <EditableRichSurface
+              sectionId={section.id}
+              html={renderHtml(section.contentHtml)}
+              syncToken={syncToken}
+              editable={isManualEditable}
+              columns={activeColumns}
+              columnPreset={activeColumnPreset}
+              minHeightClass="min-h-[140mm]"
+              editorRef={manualEditorRef}
+              trackChangesEnabled={trackChangesEnabled}
+              onChangeHtml={(next, imm) => onChangeHtml?.(section.id, next, imm)}
+              onFocusSurface={onFocusSurface}
+              onEditorMouseUp={onEditorMouseUp}
+              onOpenHyperlink={onOpenHyperlink}
+              onInsertPageBreak={onInsertPageBreak}
+              onNavigateSection={onNavigateSection}
+              onEditSmartArt={onEditSmartArt}
+              onEditChart={onEditChart}
+              onEditDrawingCanvas={onEditDrawingCanvas}
+              {...commonSurfaceProps}
+            />
+          ) : (
+            <>
+              <EditablePaperHeading
+                as="h1"
+                value={section.title || 'DAFTAR ISI'}
+                editable={isManualEditable}
+                ariaLabel="Edit judul Daftar Isi"
+                onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+                className="text-[14pt] font-bold uppercase text-center mb-6"
+              />
+              <div className="space-y-1">
+                {tocEntries.map((entry) => (
+                  <div
+                    key={entry.sectionId}
+                    className={`toc-row ${entry.level === 1 ? 'pl-7' : 'font-bold mt-1.5'}`}
                   >
-                    {entry.title}
-                  </button>
-                )}
-                <span className="toc-dots" aria-hidden="true" />
-                <span className="toc-page">{entry.pageLabel}</span>
+                    {isPrint ? (
+                      <span>{entry.title}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onNavigateSection?.(entry.sectionId)}
+                        className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+                      >
+                        {entry.title}
+                      </button>
+                    )}
+                    <span className="toc-dots" aria-hidden="true" />
+                    <span className="toc-page">{entry.pageLabel}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       )}
 

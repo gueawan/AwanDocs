@@ -104,6 +104,8 @@ export interface PageSetupConfig {
   paperSize: PaperSizeKind;
   orientation: PageOrientation;
   margins: PageMarginsCm;
+  headerDistanceCm?: number;
+  footerDistanceCm?: number;
   defaultFontFamily: string;
   defaultFontSizePt: number;
   defaultLineSpacing: number;

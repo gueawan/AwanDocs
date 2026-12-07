@@ -1431,3 +1431,613 @@ test('XML Audit: 3-item <ol> has matching w:numPr & word/numbering.xml definitio
     assert.ok(/<w:numPr>[\s\S]*?<w:numId\s+w:val="\d+"/.test(p), `numStyleLink item "${label}" must keep <w:numPr>`);
   }
 });
+
+test('DOCX export omits <w:updateFields> and raw TOC/PAGEREF/HYPERLINK field codes to prevent MS Word security prompt', async () => {
+  const base = createDocumentFromTemplate('skripsi');
+  const doc: AwanDocument = {
+    ...base,
+    sections: base.sections.map((s) =>
+      s.kind === 'bab'
+        ? {
+            ...s,
+            contentHtml: `${s.contentHtml}<p>Lihat referensi di <a href="https://example.org/docs">Dokumentasi Resmi</a>.</p>`,
+          }
+        : s
+    ),
+  };
+
+  const { settingsXml, docXml, relsXml } = await withDomShim(async () => {
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    return {
+      settingsXml: (await zip.file('word/settings.xml')?.async('string')) || '',
+      docXml: (await zip.file('word/document.xml')?.async('string')) || '',
+      relsXml: (await zip.file('word/_rels/document.xml.rels')?.async('string')) || '',
+    };
+  });
+
+  // 1. word/settings.xml must NOT contain <w:updateFields>
+  assert.equal(/<w:updateFields\b/i.test(settingsXml), false, 'word/settings.xml must not emit <w:updateFields>');
+
+  // 2. word/document.xml must NOT contain raw TOC / PAGEREF / HYPERLINK field instructions
+  assert.equal(/<w:instrText[^>]*>[^<]*(?:TOC|PAGEREF|HYPERLINK)/i.test(docXml), false, 'Must not emit raw TOC/PAGEREF/HYPERLINK field codes');
+
+  // 3. TOC uses clean right tab stop with dot leader, and URLs use standard OOXML ExternalHyperlink relationship
+  assert.ok(/w:val="right"[^>]*w:leader="dot"/.test(docXml), 'TOC must use TabStopType.RIGHT with dot leader');
+  assert.ok(/<w:hyperlink\b[^>]*r:id="[^"]+"/.test(docXml), 'Links must export via native <w:hyperlink r:id="...">');
+  assert.ok(relsXml.includes('https://example.org/docs'), 'Hyperlink target must be stored in document.xml.rels');
+});
+
+test('OOXML Fidelity #1: styles.xml spacing inheritance (after=0, dominant auto line, exact lineRule) & inherited sizeHalfPt', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:docDefaults>
+          <w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>
+          <w:pPrDefault><w:pPr/></w:pPrDefault>
+        </w:docDefaults>
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+          <w:name w:val="Normal"/>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="BodyText">
+          <w:name w:val="Body Text"/>
+          <w:basedOn w:val="Normal"/>
+          <w:rPr><w:sz w:val="24"/></w:rPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Heading1">
+          <w:name w:val="heading 1"/>
+          <w:basedOn w:val="Normal"/>
+          <w:pPr><w:outlineLvl w:val="0"/></w:pPr>
+          <w:rPr><w:b/><w:sz w:val="24"/></w:rPr>
+        </w:style>
+      </w:styles>`,
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="1">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB I PENDAHULUAN</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="BodyText"/><w:spacing w:line="276" w:lineRule="auto"/></w:pPr><w:r><w:t>Paragraf isi pertama dengan spasi 1.15.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="BodyText"/><w:spacing w:line="276" w:lineRule="auto"/></w:pPr><w:r><w:t>Paragraf isi kedua dengan spasi 1.15.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:spacing w:line="221" w:lineRule="exact"/></w:pPr><w:r><w:t>Paragraf exact line height 221 twips.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="BodyText"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Item list warisan 12pt</w:t></w:r></w:p>
+          <w:tbl>
+            <w:tblGrid><w:gridCol w:w="4500"/><w:gridCol w:w="4500"/></w:tblGrid>
+            <w:tr>
+              <w:tc><w:p><w:pPr><w:pStyle w:val="BodyText"/></w:pPr><w:r><w:t>Sel tabel warisan 12pt</w:t></w:r></w:p></w:tc>
+              <w:tc><w:p><w:pPr><w:pStyle w:val="BodyText"/></w:pPr><w:r><w:t>Kolom kanan</w:t></w:r></w:p></w:tc>
+            </w:tr>
+          </w:tbl>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { pageSetup, docXml, stylesXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiStylesInheritance.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      pageSetup: imported.document.pageSetup,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      stylesXml: (await outZip.file('word/styles.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.equal(pageSetup.paragraphSpacingAfterPt, 0, 'Omitted w:after in docDefaults/Normal must resolve to 0pt, not 6pt');
+  assert.equal(pageSetup.defaultLineSpacing, 1.15, 'Omitted w:line in docDefaults/Normal must infer dominant body auto w:line (276 -> 1.15)');
+  assert.ok(/w:line="276"/.test(stylesXml), 'styles.xml should carry inferred dominant line spacing 276');
+  assert.ok(!/w:styleId="Heading1"[\s\S]*?<w:sz w:val="26"/.test(stylesXml), 'Imported Heading1 style must not force defaultHalfPt + 4 (26)');
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const exactP = paras.find((p) => getParagraphPlainText(p).includes('Paragraf exact line height 221 twips')) || '';
+  assert.ok(/w:line="221"[^>]*w:lineRule="exact"/.test(exactP), `Expected exact 221 twips lineRule, got: ${exactP}`);
+
+  const headingP = paras.find((p) => getParagraphPlainText(p).includes('BAB I PENDAHULUAN')) || '';
+  assert.ok(/w:sz w:val="24"/.test(headingP), 'Heading1 must preserve 12pt (24 half-pt)');
+  assert.ok(!/w:sz w:val="26"/.test(headingP), 'Heading1 must not inflate to 13pt (26 half-pt)');
+
+  const listP = paras.find((p) => getParagraphPlainText(p).includes('Item list warisan 12pt')) || '';
+  assert.ok(/w:sz w:val="24"/.test(listP), 'List item must inherit BodyText 12pt (24 half-pt)');
+
+  const cellP = paras.find((p) => getParagraphPlainText(p).includes('Sel tabel warisan 12pt')) || '';
+  assert.ok(/w:sz w:val="24"/.test(cellP), 'Table cell paragraph must inherit BodyText 12pt (24 half-pt)');
+});
+
+test('OOXML Fidelity #2: <w:ind> (>0 twips) on headings & paragraphs and dynamic multi-level numbering.xml indents', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+        <w:style w:type="paragraph" w:styleId="Heading1">
+          <w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/><w:ind w:left="434" w:right="997"/></w:pPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Heading2">
+          <w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/><w:ind w:left="1288" w:hanging="720"/></w:pPr>
+        </w:style>
+      </w:styles>`,
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="5">
+          <w:lvl w:ilvl="0">
+            <w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>
+            <w:pPr><w:ind w:left="1228" w:hanging="660"/></w:pPr>
+          </w:lvl>
+          <w:lvl w:ilvl="1">
+            <w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%2."/>
+            <w:pPr><w:ind w:left="2008" w:hanging="450"/></w:pPr>
+          </w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="5"><w:abstractNumId w:val="5"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB I INDENTASI HEADING</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>1.1 Subbab Hanging Indent</w:t></w:r></w:p>
+          <w:p><w:pPr><w:ind w:firstLine="78"/></w:pPr><w:r><w:t>Paragraf dengan indent kecil 78 twips.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="5"/></w:numPr></w:pPr><w:r><w:t>List level nol custom indent</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="5"/></w:numPr></w:pPr><w:r><w:t>List level satu custom indent</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml, numberingXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiIndentDanNumbering.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      numberingXml: (await outZip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const h1P = paras.find((p) => getParagraphPlainText(p).includes('BAB I INDENTASI HEADING')) || '';
+  const h1Left = Number(h1P.match(/<w:ind[^>]*w:left="(\d+)"/)?.[1] || 0);
+  const h1Right = Number(h1P.match(/<w:ind[^>]*w:right="(\d+)"/)?.[1] || 0);
+  assert.ok(Math.abs(h1Left - 434) <= 10, `Heading1 left indent should stay near 434 twips, got ${h1Left}`);
+  assert.ok(Math.abs(h1Right - 997) <= 10, `Heading1 right indent should stay near 997 twips, got ${h1Right}`);
+
+  const h2P = paras.find((p) => getParagraphPlainText(p).includes('1.1 Subbab Hanging Indent')) || '';
+  const h2Left = Number(h2P.match(/<w:ind[^>]*w:left="(\d+)"/)?.[1] || 0);
+  const h2Hang = Number(h2P.match(/<w:ind[^>]*w:hanging="(\d+)"/)?.[1] || 0);
+  assert.ok(Math.abs(h2Left - 1288) <= 10, `Heading2 left indent should stay near 1288 twips, got ${h2Left}`);
+  assert.ok(Math.abs(h2Hang - 720) <= 10, `Heading2 hanging indent should stay near 720 twips, got ${h2Hang}`);
+
+  const smallIndP = paras.find((p) => getParagraphPlainText(p).includes('Paragraf dengan indent kecil 78 twips')) || '';
+  const smallFirstLine = Number(smallIndP.match(/<w:ind[^>]*w:firstLine="(\d+)"/)?.[1] || 0);
+  assert.ok(smallFirstLine >= 65 && smallFirstLine <= 90, `Small firstLine (78 twips) must not be dropped, got ${smallFirstLine}`);
+
+  const lvl0P = paras.find((p) => getParagraphPlainText(p).includes('List level nol custom indent')) || '';
+  const lvl1P = paras.find((p) => getParagraphPlainText(p).includes('List level satu custom indent')) || '';
+  assert.ok(/<w:ilvl w:val="0"/.test(lvl0P), 'Level 0 list item must keep ilvl=0');
+  assert.ok(/<w:ilvl w:val="1"/.test(lvl1P), 'Level 1 list item must keep ilvl=1');
+
+  const indMatches = Array.from(numberingXml.matchAll(/<w:ind[^>]*w:left="(\d+)"[^>]*w:hanging="(\d+)"/g)).map((m) => ({
+    left: Number(m[1]),
+    hanging: Number(m[2]),
+  }));
+  assert.ok(
+    indMatches.some((x) => Math.abs(x.left - 1228) <= 10 && Math.abs(x.hanging - 660) <= 10),
+    `numbering.xml must contain dynamic level-0 indent ~1228/660, found: ${JSON.stringify(indMatches)}`
+  );
+  assert.ok(
+    indMatches.some((x) => Math.abs(x.left - 2008) <= 10 && Math.abs(x.hanging - 450) <= 10),
+    `numbering.xml must contain dynamic level-1 indent ~2008/450, found: ${JSON.stringify(indMatches)}`
+  );
+});
+
+test('OOXML Fidelity #3: pgMar header/footer distances preserved and no synthetic PageBreak on imported sections', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+        <w:style w:type="paragraph" w:styleId="Heading1">
+          <w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr>
+        </w:style>
+      </w:styles>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB I PERTAMA</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Isi bab pertama tanpa page break sesudahnya.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB II KEDUA KONTINU</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Isi bab kedua yang mengalir kontinu.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/><w:pageBreakBefore/></w:pPr><w:r><w:t>BAB III HALAMAN BARU EKSPLISIT</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Isi bab ketiga sesudah pageBreakBefore eksplisit.</w:t></w:r></w:p>
+          <w:sectPr>
+            <w:pgSz w:w="11906" w:h="16838"/>
+            <w:pgMar w:top="1600" w:right="1440" w:bottom="1200" w:left="1800" w:header="294" w:footer="1014" w:gutter="0"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiSectPrDanPageBreak.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const headerDist = Number(docXml.match(/<w:pgMar[^>]*w:header="(\d+)"/)?.[1] || 0);
+  const footerDist = Number(docXml.match(/<w:pgMar[^>]*w:footer="(\d+)"/)?.[1] || 0);
+  assert.ok(Math.abs(headerDist - 294) <= 10, `pgMar header distance should stay near 294, got ${headerDist}`);
+  assert.ok(Math.abs(footerDist - 1014) <= 10, `pgMar footer distance should stay near 1014, got ${footerDist}`);
+
+  const pageBreakCount = (docXml.match(/<w:br\s+w:type="page"/g) || []).length;
+  assert.equal(pageBreakCount, 1, `Expected exactly 1 explicit page break (from pageBreakBefore), got ${pageBreakCount}`);
+});
+
+test('OOXML Fidelity #4: <w:tabs> preserved on <li> & table cells, and leading tab preserved when explicit <w:tabs> has no firstLine', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="2">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="2"><w:abstractNumId w:val="2"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr><w:tabs><w:tab w:val="left" w:pos="2835"/></w:tabs></w:pPr>
+            <w:r><w:tab/><w:t>Baris diawali tab eksplisit tanpa firstLine indent sama sekali sehingga tidak boleh dihapus.</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr>
+              <w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>
+              <w:tabs><w:tab w:val="right" w:leader="dot" w:pos="8505"/></w:tabs>
+            </w:pPr>
+            <w:r><w:t>List dengan tab stop kanan</w:t><w:tab/><w:t>99</w:t></w:r>
+          </w:p>
+          <w:tbl>
+            <w:tblGrid><w:gridCol w:w="5000"/><w:gridCol w:w="4000"/></w:tblGrid>
+            <w:tr>
+              <w:tc>
+                <w:p>
+                  <w:pPr><w:tabs><w:tab w:val="left" w:pos="1701"/></w:tabs></w:pPr>
+                  <w:r><w:t>LabelSel</w:t><w:tab/><w:t>NilaiSel</w:t></w:r>
+                </w:p>
+              </w:tc>
+              <w:tc><w:p><w:r><w:t>KolomB</w:t></w:r></w:p></w:tc>
+            </w:tr>
+          </w:tbl>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiTabStopsListTabel.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+
+  const leadTabP = paras.find((p) => getParagraphPlainText(p).includes('Baris diawali tab eksplisit')) || '';
+  assert.ok(/<w:tabs>[\s\S]*?<w:tab[^>]*w:pos="283\d"/.test(leadTabP), `Explicit tab stop ~2835 must survive on paragraph: ${leadTabP}`);
+  assert.ok(/<w:tab\/>/.test(leadTabP), `Leading <w:tab/> must not be stripped when explicit <w:tabs> has no firstLine: ${leadTabP}`);
+
+  const listTabP = paras.find((p) => getParagraphPlainText(p).includes('List dengan tab stop kanan')) || '';
+  assert.ok(
+    /<w:tabs>[\s\S]*?<w:tab\b[^>]*w:val="right"[^>]*>/.test(listTabP) &&
+      /<w:tabs>[\s\S]*?<w:tab\b[^>]*w:leader="dot"[^>]*>/.test(listTabP) &&
+      /<w:tabs>[\s\S]*?<w:tab\b[^>]*w:pos="850\d"[^>]*>/.test(listTabP),
+    `List item must preserve right dot-leader tab stop ~8505: ${listTabP}`
+  );
+  assert.ok(/<w:tab\/>/.test(listTabP), 'List item must emit real <w:tab/> run');
+
+  const cellTabP = paras.find((p) => getParagraphPlainText(p).includes('LabelSel')) || '';
+  assert.ok(/<w:tabs>[\s\S]*?<w:tab[^>]*w:pos="170\d"/.test(cellTabP), `Table cell paragraph must preserve tab stop ~1701: ${cellTabP}`);
+});
+
+test('OOXML Fidelity #5: negative <w:tblInd> keeps gridSum width and <w:cantSplit/> is emitted only when explicit or in <thead>', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:tbl>
+            <w:tblPr>
+              <w:tblW w:w="0" w:type="auto"/>
+              <w:tblInd w:w="-668" w:type="dxa"/>
+            </w:tblPr>
+            <w:tblGrid>
+              <w:gridCol w:w="5151"/>
+              <w:gridCol w:w="5151"/>
+            </w:tblGrid>
+            <w:tr>
+              <w:trPr><w:tblHeader/></w:trPr>
+              <w:tc><w:p><w:r><w:t>Header Kiri</w:t></w:r></w:p></w:tc>
+              <w:tc><w:p><w:r><w:t>Header Kanan</w:t></w:r></w:p></w:tc>
+            </w:tr>
+            <w:tr>
+              <w:tc><w:p><w:r><w:t>Baris pendek tanpa cantSplit</w:t></w:r></w:p></w:tc>
+              <w:tc><w:p><w:r><w:t>OK</w:t></w:r></w:p></w:tc>
+            </w:tr>
+            <w:tr>
+              <w:trPr><w:cantSplit/></w:trPr>
+              <w:tc><w:p><w:r><w:t>Baris dengan cantSplit eksplisit</w:t></w:r></w:p></w:tc>
+              <w:tc><w:p><w:r><w:t>KEEP</w:t></w:r></w:p></w:tc>
+            </w:tr>
+          </w:tbl>
+          <w:sectPr>
+            <w:pgSz w:w="11906" w:h="16838"/>
+            <w:pgMar w:top="1440" w:right="1134" w:bottom="1440" w:left="1134"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiTabelNegatifDanCantSplit.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const tblIndVal = Number(docXml.match(/<w:tblInd[^>]*w:w="(-?\d+)"/)?.[1] || 0);
+  assert.ok(tblIndVal <= -655 && tblIndVal >= -680, `Negative <w:tblInd> (-668) must be preserved, got ${tblIndVal}`);
+
+  const tblWVal = Number(docXml.match(/<w:tblW[^>]*w:w="(\d+)"/)?.[1] || 0);
+  assert.ok(Math.abs(tblWVal - 10302) <= 10, `Table with negative tblInd must preserve gridSum width ~10302, got ${tblWVal}`);
+
+  const trBlocks = docXml.match(/<w:tr\b[\s\S]*?<\/w:tr>/g) || [];
+  assert.equal(trBlocks.length, 3, 'Expected 3 table rows');
+  assert.ok(/<w:cantSplit\s*\/>/.test(trBlocks[0]), '<thead> header row keeps <w:cantSplit/>');
+  assert.equal(
+    /<w:cantSplit\s*\/>/.test(trBlocks[1]),
+    false,
+    'Short body row without original <w:cantSplit/> must NOT get synthetic <w:cantSplit/>'
+  );
+  assert.ok(/<w:cantSplit\s*\/>/.test(trBlocks[2]), 'Row with explicit original <w:cantSplit/> must keep <w:cantSplit/>');
+});
+
+test('Stress-Test Fix #1: imported DOCX keeps exact top-to-bottom order (Title before Abstrak) & emits zero synthetic section titles', async () => {
+  const inputDocx = await makeMultiSectionDocx();
+  async function makeMultiSectionDocx(): Promise<ArrayBuffer> {
+    return buildMinimalDocxArrayBuffer({
+      'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+        <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+          <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+        </w:styles>`,
+      'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+          <w:body>
+            <w:p><w:r><w:b/><w:t>JUDUL ARTIKEL ASLI DI ATAS ABSTRAK</w:t></w:r></w:p>
+            <w:p><w:r><w:t>Nama Penulis Artikel</w:t></w:r></w:p>
+            <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>ABSTRAK</w:t></w:r></w:p>
+            <w:p>
+              <w:pPr><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:cols w:num="1"/></w:sectPr></w:pPr>
+              <w:r><w:t>Ringkasan abstrak penelitian ini berada tepat di bawah judul.</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Paragraf isi dua kolom pertama pada naskah.</w:t></w:r></w:p>
+            <w:p>
+              <w:pPr><w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="11906" w:h="16838"/><w:cols w:num="2" w:space="450"/></w:sectPr></w:pPr>
+              <w:r><w:t>Paragraf isi dua kolom kedua pada naskah.</w:t></w:r>
+            </w:p>
+            <w:p><w:r><w:t>Penutup satu kolom di bagian bawah dokumen.</w:t></w:r></w:p>
+            <w:sectPr><w:type w:val="continuous"/><w:pgSz w:w="11906" w:h="16838"/><w:cols w:num="1"/></w:sectPr>
+          </w:body>
+        </w:document>`,
+    });
+  }
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'ArtikelJurnal2Kolom.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const idxTitle = docXml.indexOf('JUDUL ARTIKEL ASLI DI ATAS ABSTRAK');
+  const idxAbstrak = docXml.indexOf('ABSTRAK');
+  const idxTwoCol = docXml.indexOf('Paragraf isi dua kolom pertama');
+  const idxClosing = docXml.indexOf('Penutup satu kolom di bagian bawah dokumen');
+
+  assert.ok(idxTitle > 0, 'Original title must be present in exported XML');
+  assert.ok(idxAbstrak > idxTitle, 'ABSTRAK must stay BELOW the title (never hoisted to top)');
+  assert.ok(idxTwoCol > idxAbstrak, '2-column body must stay below ABSTRAK');
+  assert.ok(idxClosing > idxTwoCol, '1-column closing must stay at the bottom');
+
+  assert.equal(docXml.includes('ISI DOKUMEN (2 KOLOM)'), false, 'Must NEVER inject synthetic "ISI DOKUMEN (2 KOLOM)" title into exported XML');
+  assert.equal(docXml.includes('KOP &amp; HEADER DOKUMEN'), false, 'Must NEVER inject synthetic "KOP & HEADER DOKUMEN" title');
+  assert.equal(docXml.includes('(1 KOLOM)'), false, 'Must NEVER inject synthetic "BAGIAN N (1 KOLOM)" title');
+});
+
+test('Stress-Test Fix #2: imported Daftar Isi is preserved verbatim (not overwritten) and unnumbered headings get zero synthetic 1.1/1. prefixes', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+        <w:style w:type="paragraph" w:styleId="Heading1">
+          <w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="Heading2">
+          <w:name w:val="heading 2"/><w:pPr><w:outlineLvl w:val="1"/><w:numPr><w:ilvl w:val="1"/><w:numId w:val="7"/></w:numPr></w:pPr>
+        </w:style>
+      </w:styles>`,
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="7">
+          <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="none"/><w:lvlText w:val=""/></w:lvl>
+          <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="none"/><w:lvlText w:val=""/></w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="7"><w:abstractNumId w:val="7"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DAFTAR ISI</w:t></w:r></w:p>
+          <w:p>
+            <w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="8505"/></w:tabs></w:pPr>
+            <w:r><w:t>BAB I PENDAHULUAN</w:t><w:tab/><w:t>7</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="8505"/></w:tabs></w:pPr>
+            <w:r><w:t>BAB II PEMBAHASAN</w:t><w:tab/><w:t>15</w:t></w:r>
+          </w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB I PENDAHULUAN</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Latar Belakang Tanpa Nomor</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Isi bab pertama.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>BAB II PEMBAHASAN</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Analisis Data Tanpa Nomor</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Isi bab kedua.</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'DokumenDenganTocAsli.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const tocBab1 = paras.find((p) => getParagraphPlainText(p).includes('BAB I PENDAHULUAN') && getParagraphPlainText(p).includes('7'));
+  const tocBab2 = paras.find((p) => getParagraphPlainText(p).includes('BAB II PEMBAHASAN') && getParagraphPlainText(p).includes('15'));
+  assert.ok(tocBab1, 'Original TOC row "BAB I PENDAHULUAN ... 7" must be preserved verbatim');
+  assert.ok(tocBab2, 'Original TOC row "BAB II PEMBAHASAN ... 15" must be preserved verbatim');
+
+  const sub1 = paras.find((p) => getParagraphPlainText(p).includes('Latar Belakang Tanpa Nomor')) || '';
+  const sub2 = paras.find((p) => getParagraphPlainText(p).includes('Analisis Data Tanpa Nomor')) || '';
+  assert.equal(getParagraphPlainText(sub1).trim(), 'Latar Belakang Tanpa Nomor', 'Unnumbered subheading must NOT receive synthetic prefix (e.g. 1.1 or 1.)');
+  assert.equal(getParagraphPlainText(sub2).trim(), 'Analisis Data Tanpa Nomor', 'Unnumbered subheading must NOT receive synthetic prefix (e.g. 2.1 or 2.)');
+});
+
+test('Stress-Test Fix #3: tables inside <w:txbxContent> and floating <w:tblpPr> survive export, and isolated "1." is never stripped', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document
+        xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">
+        <w:body>
+          <w:p><w:r><w:t>1. Pertanyaan nomor satu yang berdiri sendiri sebelum tabel.</w:t></w:r></w:p>
+          <w:p>
+            <w:r>
+              <w:drawing>
+                <wp:anchor>
+                  <wps:txbx>
+                    <w:txbxContent>
+                      <w:p><w:r><w:t>Judul Kotak Teks</w:t></w:r></w:p>
+                      <w:tbl>
+                        <w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>
+                        <w:tr>
+                          <w:tc><w:p><w:r><w:t>SelDalamTextBoxA</w:t></w:r></w:p></w:tc>
+                          <w:tc><w:p><w:r><w:t>SelDalamTextBoxB</w:t></w:r></w:p></w:tc>
+                        </w:tr>
+                      </w:tbl>
+                    </w:txbxContent>
+                  </wps:txbx>
+                </wp:anchor>
+              </w:drawing>
+            </w:r>
+          </w:p>
+          <w:tbl>
+            <w:tblPr>
+              <w:tblpPr w:horzAnchor="margin" w:vertAnchor="text"/>
+              <w:tblW w:w="8000" w:type="dxa"/>
+            </w:tblPr>
+            <w:tblGrid><w:gridCol w:w="4000"/><w:gridCol w:w="4000"/></w:tblGrid>
+            <w:tr>
+              <w:tc><w:p><w:r><w:t>SelFloatingTbl1</w:t></w:r></w:p></w:tc>
+              <w:tc><w:p><w:r><w:t>SelFloatingTbl2</w:t></w:r></w:p></w:tc>
+            </w:tr>
+          </w:tbl>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiTextBoxTableDanItemSatu.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.ok(
+    docXml.includes('1. Pertanyaan nomor satu yang berdiri sendiri sebelum tabel.'),
+    'Isolated manual "1." paragraph must keep its "1." prefix intact'
+  );
+  const tblBlocks = docXml.match(/<w:tbl\b[\s\S]*?<\/w:tbl>/g) || [];
+  assert.equal(tblBlocks.length, 2, `Both textbox table and floating table must export as <w:tbl>, got ${tblBlocks.length}`);
+  assert.ok(tblBlocks.some((t) => t.includes('SelDalamTextBoxA') && t.includes('SelDalamTextBoxB')), 'Table inside <w:txbxContent> must survive export');
+  assert.ok(tblBlocks.some((t) => t.includes('SelFloatingTbl1') && t.includes('SelFloatingTbl2')), 'Floating <w:tblpPr> table must survive export');
+});
+
+test('Stress-Test Fix #4: repeated leading tabs combined with <w:ind> and <w:tabs> are normalized without triple-tab stacking', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr>
+              <w:ind w:firstLine="720"/>
+              <w:tabs><w:tab w:val="left" w:pos="1440"/></w:tabs>
+            </w:pPr>
+            <w:r><w:tab/><w:tab/><w:tab/><w:t>Paragraf firstLine dengan tab awal ganda.</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr>
+              <w:ind w:left="720"/>
+              <w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs>
+            </w:pPr>
+            <w:r><w:tab/><w:tab/><w:tab/><w:t>Paragraf left indent dengan tab duplikat.</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr>
+              <w:ind w:left="720"/>
+              <w:tabs><w:tab w:val="left" w:pos="2835"/></w:tabs>
+            </w:pPr>
+            <w:r><w:tab/><w:tab/><w:tab/><w:t>Paragraf left indent dengan tab stop jauh.</w:t></w:r>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiLeadingTabsGanda.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const pA = paras.find((p) => getParagraphPlainText(p).includes('Paragraf firstLine dengan tab awal ganda')) || '';
+  const pB = paras.find((p) => getParagraphPlainText(p).includes('Paragraf left indent dengan tab duplikat')) || '';
+  const pC = paras.find((p) => getParagraphPlainText(p).includes('Paragraf left indent dengan tab stop jauh')) || '';
+
+  assert.equal((pA.match(/<w:tab\/>/g) || []).length, 0, 'Paragraph with w:firstLine must strip redundant leading tabs');
+  assert.equal((pB.match(/<w:tab\/>/g) || []).length, 0, 'Paragraph with w:left and no tab stop past w:left must strip duplicate leading tabs');
+  assert.equal((pC.match(/<w:tab\/>/g) || []).length, 1, 'Paragraph with w:left and 1 tab stop past w:left must collapse triple leading tabs to at most 1');
+});

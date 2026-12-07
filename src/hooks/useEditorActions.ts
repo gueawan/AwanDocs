@@ -1394,6 +1394,21 @@ export function useEditorActions(params: UseEditorActionsParams) {
   };
 
   const handleRefreshAutoIndexes = () => {
+    setDoc((prev) => {
+      const hasPreservedToc = prev.sections.some(
+        (s) => s.kind === 'daftar_isi' && (s.manualOverride || s.headingInContent || s.contentHtml.trim().length > 0)
+      );
+      if (!hasPreservedToc) return prev;
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        sections: prev.sections.map((s) =>
+          s.kind === 'daftar_isi'
+            ? { ...s, manualOverride: false, headingInContent: false, contentHtml: '' }
+            : s
+        ),
+      };
+    });
     setSyncToken((t) => t + 1);
     showToast(
       `Indeks diperbarui: ${tocEntries.length} Daftar Isi, ${figures.length} Gambar, ${tables.length} Tabel.`

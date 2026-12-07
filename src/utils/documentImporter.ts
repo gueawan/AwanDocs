@@ -83,6 +83,8 @@ interface ParsedSectionPr {
   heightTwips: number;
   orientation: PageOrientation;
   marginsCm: { top: number; right: number; bottom: number; left: number };
+  headerDistanceCm?: number;
+  footerDistanceCm?: number;
   columns: number;
   columnSpaceTwips: number;
   columnSep: boolean;
@@ -170,13 +172,14 @@ function normalizeParagraphFirstLineHtml(el: HTMLElement, sectionKind?: DocSecti
     el.classList.contains('drop-cap') ||
     el.classList.contains('table-caption') ||
     el.classList.contains('bib-hanging');
+  const hasExplicitTabStops = Boolean(el.getAttribute('data-tab-stops'));
   const styleTextIndent = (el.style?.textIndent || '').trim();
   const hasExplicitPositiveIndent =
     /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(?:cm|mm|pt|in|px|em|rem)\s*$/i.test(styleTextIndent) &&
     parseFloat(styleTextIndent) > 0;
   const align = (el.style?.textAlign || '').trim().toLowerCase();
   const usesAcademicFirstLine =
-    hasExplicitPositiveIndent || (!hasNoIndentClass && align !== 'center' && align !== 'right');
+    hasExplicitPositiveIndent || (!hasNoIndentClass && !hasExplicitTabStops && align !== 'center' && align !== 'right');
 
   if (!usesAcademicFirstLine) {
     return el.outerHTML;
@@ -518,6 +521,12 @@ function parseSectPrElement(sectPr: Element): ParsedSectionPr {
   const right = Number(getAttr(pgMar, 'right')) || 1440;
   const bottom = Number(getAttr(pgMar, 'bottom')) || 1440;
   const left = Number(getAttr(pgMar, 'left')) || 1440;
+  const headerRaw = getAttr(pgMar, 'header');
+  const footerRaw = getAttr(pgMar, 'footer');
+  const headerTwips =
+    headerRaw !== null && !Number.isNaN(Number(headerRaw)) ? Math.max(0, Number(headerRaw)) : undefined;
+  const footerTwips =
+    footerRaw !== null && !Number.isNaN(Number(footerRaw)) ? Math.max(0, Number(footerRaw)) : undefined;
 
   const cols = firstChild(sectPr, 'cols');
   const colNum = Math.max(1, Number(getAttr(cols, 'num')) || 1);
@@ -570,6 +579,8 @@ function parseSectPrElement(sectPr: Element): ParsedSectionPr {
       bottom: clamp(twipsToCm(bottom), 0.5, 8),
       left: clamp(twipsToCm(left), 0.5, 8),
     },
+    headerDistanceCm: headerTwips !== undefined ? clamp(twipsToCm(headerTwips), 0, 5) : undefined,
+    footerDistanceCm: footerTwips !== undefined ? clamp(twipsToCm(footerTwips), 0, 5) : undefined,
     columns: colNum,
     columnSpaceTwips: colSpace,
     columnSep,
@@ -699,8 +710,10 @@ function parseStylesXml(xml: string | null, theme?: ParsedThemeInfo): {
     const jc = getAttr(firstChild(pPr, 'jc'), 'val') || undefined;
 
     const ind = firstChild(pPr, 'ind');
-    const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
-    const indRight = getAttr(ind, 'right') !== null ? Number(getAttr(ind, 'right')) : undefined;
+    const indLeftRaw = getAttr(ind, 'left') ?? getAttr(ind, 'start');
+    const indRightRaw = getAttr(ind, 'right') ?? getAttr(ind, 'end');
+    const indLeft = indLeftRaw !== null ? Number(indLeftRaw) : undefined;
+    const indRight = indRightRaw !== null ? Number(indRightRaw) : undefined;
     const indFirstLine = getAttr(ind, 'firstLine') !== null ? Number(getAttr(ind, 'firstLine')) : undefined;
     const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
 
@@ -880,11 +893,14 @@ function parseNumberingXml(xml: string | null): Map<string, Map<number, Numberin
 
   const parseLvlEl = (lvlEl: Element): NumberingLevelDef => {
     const numFmt = getAttr(firstChild(lvlEl, 'numFmt'), 'val') || 'decimal';
-    const lvlText = getAttr(firstChild(lvlEl, 'lvlText'), 'val') || '%1.';
+    const lvlTextRaw = getAttr(firstChild(lvlEl, 'lvlText'), 'val');
+    const lvlText =
+      lvlTextRaw !== null ? lvlTextRaw : numFmt === 'none' || numFmt === 'bullet' ? '' : '%1.';
     const start = Number(getAttr(firstChild(lvlEl, 'start'), 'val') || 1);
     const pStyle = getAttr(firstChild(lvlEl, 'pStyle'), 'val') || undefined;
     const ind = firstChild(firstChild(lvlEl, 'pPr'), 'ind');
-    const indLeft = getAttr(ind, 'left') !== null ? Number(getAttr(ind, 'left')) : undefined;
+    const indLeftRaw = getAttr(ind, 'left') ?? getAttr(ind, 'start');
+    const indLeft = indLeftRaw !== null ? Number(indLeftRaw) : undefined;
     const indHanging = getAttr(ind, 'hanging') !== null ? Number(getAttr(ind, 'hanging')) : undefined;
     return { numFmt, lvlText, start, pStyle, indLeft, indHanging };
   };
@@ -1035,6 +1051,8 @@ function toUpperRoman(num: number): string {
 
 function formatNumValue(val: number, fmt: string): string {
   switch (fmt) {
+    case 'none':
+      return '';
     case 'upperRoman':
       return toUpperRoman(val);
     case 'lowerRoman':
@@ -1310,6 +1328,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     return imgHtml;
   };
 
+  let renderTableFn: (tblEl: Element) => string = () => '';
+
   const renderRun = (
     runEl: Element,
     inheritedBold?: boolean,
@@ -1374,27 +1394,54 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         case 'pict': {
           const txbxList = findDescendants(child, 'txbxContent');
           if (txbxList.length > 0 && pendingTextBoxes) {
-            const seenBoxText = new Set<string>();
+            const seenBoxSig = new Set<string>();
             for (const tb of txbxList) {
               const boxParts: string[] = [];
               const boxPlainParts: string[] = [];
-              for (const tp of childElements(tb, 'p')) {
-                const { html: tbHtml } = renderParagraphInline(tp);
-                const tbPlain = stripHtml(tbHtml).trim();
-                if (tbPlain) {
-                  boxParts.push(`<p class="no-indent">${tbHtml}</p>`);
-                  boxPlainParts.push(tbPlain);
+              let hasTableInBox = false;
+              const processBoxNode = (node: Element) => {
+                if (node.localName === 'tbl') {
+                  const tblHtml = renderTableFn(node);
+                  if (tblHtml) {
+                    hasTableInBox = true;
+                    boxParts.push(tblHtml);
+                    const tblPlain = stripHtml(tblHtml).trim();
+                    if (tblPlain) boxPlainParts.push(tblPlain);
+                  }
+                  return;
                 }
+                if (node.localName === 'sdt') {
+                  if (isHeaderFooterOrPageNumberSdt(node)) return;
+                  const sdtContent = firstChild(node, 'sdtContent');
+                  for (const inner of childElements(sdtContent)) processBoxNode(inner);
+                  return;
+                }
+                if (node.localName === 'p') {
+                  const { html: tbHtml } = renderParagraphInline(node);
+                  const tbPlain = stripHtml(tbHtml).trim();
+                  if (tbPlain || tbHtml.includes('<img')) {
+                    boxParts.push(`<p class="no-indent">${tbHtml}</p>`);
+                    if (tbPlain) boxPlainParts.push(tbPlain);
+                  }
+                }
+              };
+              for (const tbChild of childElements(tb)) {
+                processBoxNode(tbChild);
               }
               const joinedPlain = boxPlainParts.join(' ').trim();
-              // Strictly ignore empty textboxes or floating page-number frames (e.g. "i", "ii", "1").
+              const sig = hasTableInBox ? `tbl:${joinedPlain}:${boxParts.length}` : joinedPlain;
+              // Strictly ignore empty textboxes or floating page-number frames (e.g. "i", "ii", "1"),
+              // while always preserving textboxes that contain real tables or text.
               if (
-                joinedPlain &&
-                !isStandalonePageNumberText(joinedPlain) &&
-                !seenBoxText.has(joinedPlain)
+                (hasTableInBox || (joinedPlain && !isStandalonePageNumberText(joinedPlain))) &&
+                !seenBoxSig.has(sig)
               ) {
-                seenBoxText.add(joinedPlain);
-                pendingTextBoxes.push(`<aside class="academic-textbox">${boxParts.join('')}</aside>`);
+                seenBoxSig.add(sig);
+                if (hasTableInBox && boxParts.every((part) => part.startsWith('<table'))) {
+                  for (const tblPart of boxParts) pendingTextBoxes.push(tblPart);
+                } else {
+                  pendingTextBoxes.push(`<aside class="academic-textbox">${boxParts.join('')}</aside>`);
+                }
               }
             }
           }
@@ -1608,12 +1655,12 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   const resolveMultiLevelLabel = (numId: string, ilvl: number): string | null => {
     const levels = numberingMap.get(numId);
     const lvlDef = levels?.get(ilvl);
-    if (!levels || !lvlDef || lvlDef.numFmt === 'bullet') {
+    if (!levels || !lvlDef || lvlDef.numFmt === 'bullet' || !lvlDef.lvlText.trim()) {
       return null;
     }
     // Word sometimes stores static literal labels like "2.2", "2.3", "2.4" with numFmt="none".
     if (lvlDef.numFmt === 'none') {
-      const staticLabel = (lvlDef.lvlText || '').trim();
+      const staticLabel = lvlDef.lvlText.trim();
       return /^\d+(?:\.\d+)+\.?$/.test(staticLabel) ? staticLabel : null;
     }
     let counters = multiLevelCounters.get(numId);
@@ -1634,16 +1681,194 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       .replace(/%([1-9])/g, (_, rawIdx: string) => {
         const targetLvl = Number(rawIdx) - 1;
         const targetDef = levels.get(targetLvl);
-        const val = counters![targetLvl] ?? targetDef?.start ?? 1;
-        return formatNumValue(val, targetDef?.numFmt || 'decimal');
+        if (!targetDef || targetDef.numFmt === 'none') return '';
+        const val = counters![targetLvl] ?? targetDef.start ?? 1;
+        return formatNumValue(val, targetDef.numFmt || 'decimal');
       })
       .replace(/%[1-9]/g, '')
+      .replace(/^\.+/, '')
       .trim();
     return resolved || null;
   };
 
   const stripLeadingParagraphTabs = (rawHtml: string): { html: string; hadLeadingTab: boolean } =>
     stripLeadingIndentArtifactsFromHtml(rawHtml, { stripLeadingSpaces: true });
+
+  const countLeadingTabsInHtml = (rawHtml: string): number => {
+    let cursor = rawHtml;
+    let count = 0;
+    for (let i = 0; i < 16; i++) {
+      cursor = cursor.replace(/^(?:<(?:span|b|strong|i|em|u|font)[^>]*>\s*<\/(?:span|b|strong|i|em|u|font)>)+/i, '');
+      const m = cursor.match(/^((?:<(?:span|b|strong|i|em|u|font)[^>]*>\s*)*)([\t\u2003]|&emsp;)/i);
+      if (!m) break;
+      count += 1;
+      cursor = cursor.slice(m[0].length);
+      cursor = m[1] + cursor;
+    }
+    return count;
+  };
+
+  const normalizeLeadingTabsWithIndent = (
+    rawHtml: string,
+    strippedHtml: string,
+    opts: {
+      hasFirstLine: boolean;
+      hasHanging: boolean;
+      indLeft?: number;
+      effectiveTabs?: ParsedTabStop[];
+      convertsToAcademicIndent?: boolean;
+    }
+  ): string => {
+    if (opts.hasFirstLine || opts.hasHanging || opts.convertsToAcademicIndent) {
+      return strippedHtml;
+    }
+    const leadingTabs = countLeadingTabsInHtml(rawHtml);
+    if (leadingTabs === 0) return rawHtml;
+
+    const nonClearTabs = (opts.effectiveTabs || []).filter((t) => t.val !== 'clear');
+    if (opts.indLeft && opts.indLeft > 0) {
+      const stopsAfterLeft = nonClearTabs.filter((t) => t.posTwips > opts.indLeft!);
+      if (stopsAfterLeft.length === 0) {
+        // Leading tabs merely duplicate w:ind left indentation — strip them to avoid double indent.
+        return strippedHtml;
+      }
+      if (leadingTabs > 1) {
+        return `\t${strippedHtml}`;
+      }
+      return rawHtml;
+    }
+
+    if (nonClearTabs.length > 0) {
+      const maxAllowed = Math.max(1, nonClearTabs.length);
+      if (leadingTabs > maxAllowed) {
+        return `${'\t'.repeat(maxAllowed)}${strippedHtml}`;
+      }
+      return rawHtml;
+    }
+
+    if (leadingTabs > 1) {
+      return `\t${strippedHtml}`;
+    }
+    return rawHtml;
+  };
+
+  // OOXML ECMA-376 default paragraph after-spacing is 0 when omitted from docDefaults and Normal.
+  const effectiveDefaultAfterPt =
+    styleInfo.defaultAfterPt !== undefined ? clamp(styleInfo.defaultAfterPt, 0, 24) : 0;
+
+  // When docDefaults/Normal omit w:line, infer the dominant body auto line-spacing before rendering paragraphs.
+  let inferredBodyLineSpacing: number | undefined;
+  if (styleInfo.defaultLineSpacing === undefined) {
+    const autoLineCounts = new Map<number, number>();
+    const scanLineSpacing = (el: Element) => {
+      if (el.localName === 'sdt') {
+        if (isHeaderFooterOrPageNumberSdt(el)) return;
+        const sdtContent = firstChild(el, 'sdtContent');
+        for (const inner of childElements(sdtContent)) scanLineSpacing(inner);
+        return;
+      }
+      if (el.localName !== 'p') return;
+      const pPr = firstChild(el, 'pPr');
+      const pStyleId = getAttr(firstChild(pPr, 'pStyle'), 'val') || undefined;
+      const stDef = resolveStyle(pStyleId, styleInfo.styles);
+      const spEl = firstChild(pPr, 'spacing');
+      const lineRaw = getAttr(spEl, 'line');
+      const lineVal = lineRaw !== null ? Number(lineRaw) : stDef?.lineSpacing;
+      const rule = (getAttr(spEl, 'lineRule') || stDef?.lineRule || 'auto').toLowerCase();
+      if (lineVal && lineVal > 0 && rule === 'auto') {
+        autoLineCounts.set(lineVal, (autoLineCounts.get(lineVal) || 0) + 1);
+      }
+    };
+    for (const child of bodyChildren) scanLineSpacing(child);
+    if (autoLineCounts.size > 0) {
+      const [dominantTwips] = Array.from(autoLineCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+      inferredBodyLineSpacing = clamp(Math.round((dominantTwips / 240) * 100) / 100, 1, 2.5);
+    }
+  }
+  const effectiveDefaultLineSpacing = styleInfo.defaultLineSpacing ?? inferredBodyLineSpacing;
+  const baseDefaultHalfPt = (styleInfo.defaultSizePt || 12) * 2;
+
+  const buildSpacingCssForParagraph = (
+    pPr: Element | null | undefined,
+    styleDef?: ParsedStyleDef
+  ): string[] => {
+    const css: string[] = [];
+    const spEl = firstChild(pPr, 'spacing');
+    const directBeforeRaw = getAttr(spEl, 'before');
+    const directAfterRaw = getAttr(spEl, 'after');
+    const directLineRaw = getAttr(spEl, 'line');
+    const directLineRule = (getAttr(spEl, 'lineRule') || styleDef?.lineRule || 'auto').toLowerCase();
+
+    const beforeTwips =
+      directBeforeRaw !== null ? Number(directBeforeRaw) : styleDef?.spacingBefore;
+    const afterTwips =
+      directAfterRaw !== null ? Number(directAfterRaw) : styleDef?.spacingAfter;
+    const lineVal =
+      directLineRaw !== null ? Number(directLineRaw) : styleDef?.lineSpacing;
+
+    if (beforeTwips !== undefined && !Number.isNaN(beforeTwips) && beforeTwips >= 0) {
+      const beforePt = Math.round((beforeTwips / 20) * 10) / 10;
+      if (directBeforeRaw !== null || beforePt !== (styleInfo.defaultBeforePt ?? 0)) {
+        css.push(`margin-top:${beforePt}pt`);
+      }
+    }
+    if (afterTwips !== undefined && !Number.isNaN(afterTwips) && afterTwips >= 0) {
+      const afterPt = Math.round((afterTwips / 20) * 10) / 10;
+      if (directAfterRaw !== null || afterPt !== effectiveDefaultAfterPt) {
+        css.push(`margin-bottom:${afterPt}pt`);
+      }
+    }
+    if (lineVal && lineVal > 0) {
+      if (directLineRule === 'exact' || directLineRule === 'atleast') {
+        // 0.05pt granularity preserves exact 1-twip (1/20 pt) OOXML values on roundtrip.
+        const linePt = clamp(Math.round((lineVal / 20) * 20) / 20, 1, 200);
+        css.push(`line-height:${linePt}pt`);
+      } else {
+        const lh = clamp(Math.round((lineVal / 240) * 100) / 100, 1, 3);
+        if (
+          directLineRaw !== null ||
+          Math.abs(lh - (effectiveDefaultLineSpacing || 1.5)) >= 0.05
+        ) {
+          css.push(`line-height:${lh}`);
+        }
+      }
+    }
+    return css;
+  };
+
+  const extractEffectiveIndent = (
+    pPr: Element | null | undefined,
+    styleDef?: ParsedStyleDef,
+    numLevelDef?: NumberingLevelDef
+  ): {
+    indLeft?: number;
+    indRight?: number;
+    indFirstLine?: number;
+    indHanging?: number;
+  } => {
+    const indEl = firstChild(pPr, 'ind');
+    const leftRaw = getAttr(indEl, 'left') ?? getAttr(indEl, 'start');
+    const rightRaw = getAttr(indEl, 'right') ?? getAttr(indEl, 'end');
+    const firstLineRaw = getAttr(indEl, 'firstLine');
+    const hangingRaw = getAttr(indEl, 'hanging');
+
+    const indLeft =
+      leftRaw !== null
+        ? Number(leftRaw)
+        : styleDef?.indLeft !== undefined
+          ? styleDef.indLeft
+          : numLevelDef?.indLeft;
+    const indRight = rightRaw !== null ? Number(rightRaw) : styleDef?.indRight;
+    const indFirstLine = firstLineRaw !== null ? Number(firstLineRaw) : styleDef?.indFirstLine;
+    const indHanging =
+      hangingRaw !== null
+        ? Number(hangingRaw)
+        : styleDef?.indHanging !== undefined
+          ? styleDef.indHanging
+          : numLevelDef?.indHanging;
+
+    return { indLeft, indRight, indFirstLine, indHanging };
+  };
 
   const parseCellMarginsCss = (marEl: Element | null | undefined): string[] => {
     if (!marEl) return [];
@@ -1727,7 +1952,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     if (tblIndEl) {
       const indW = Number(getAttr(tblIndEl, 'w')) || 0;
       const indType = (getAttr(tblIndEl, 'type') || 'dxa').toLowerCase();
-      if (indType === 'dxa' && indW > 20) {
+      if (indType === 'dxa' && indW !== 0) {
         tableStyles.push(`margin-left:${twipsToCm(indW)}cm`);
       }
     }
@@ -1782,6 +2007,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
 
     const matrix: CellInfo[][] = [];
     const headerRowFlags: boolean[] = [];
+    const rowCantSplitFlags: boolean[] = [];
     const rowHeightsPt: Array<number | undefined> = [];
 
     for (let rIdx = 0; rIdx < trEls.length; rIdx++) {
@@ -1789,6 +2015,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       const trPr = firstChild(trEl, 'trPr');
       const isHeaderRow = Boolean(firstChild(trPr, 'tblHeader'));
       headerRowFlags.push(isHeaderRow);
+      const cantSplitEl = firstChild(trPr, 'cantSplit');
+      rowCantSplitFlags.push(Boolean(cantSplitEl && isToggleOn(cantSplitEl)));
       const trHeightEl = firstChild(trPr, 'trHeight');
       const trHeightTwips = Number(getAttr(trHeightEl, 'val')) || 0;
       rowHeightsPt.push(trHeightTwips > 0 ? Math.round((trHeightTwips / 20) * 10) / 10 : undefined);
@@ -1835,18 +2063,70 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
 
         const cellParas = childElements(tcEl, 'p');
         let firstAlign: string | undefined;
-        const cellHtmlParts: string[] = [];
+        const cellParaEntries: Array<{
+          html: string;
+          hasRichMeta: boolean;
+          pHtml: string;
+        }> = [];
         for (const cp of cellParas) {
           const cpPr = firstChild(cp, 'pPr');
           const styleId = getAttr(firstChild(cpPr, 'pStyle'), 'val') || undefined;
           const styleDef = resolveStyle(styleId, styleInfo.styles);
           const jc = mapJcToCss(getAttr(firstChild(cpPr, 'jc'), 'val') || styleDef?.jc);
           if (!firstAlign && jc) firstAlign = jc;
-          const { html } = renderParagraphInline(cp, styleDef);
-          if (html.trim()) {
-            cellHtmlParts.push(html);
+          const cpTabs = parseTabsElement(cpPr) || styleDef?.tabs;
+          const cpTabStopsSerialized = serializeTabStopsAttr(cpTabs);
+          const cpTabStopsAttr = cpTabStopsSerialized ? ` data-tab-stops="${cpTabStopsSerialized}"` : '';
+          const { indLeft: cpIndLeft, indRight: cpIndRight, indFirstLine: cpIndFirstLine, indHanging: cpIndHanging } =
+            extractEffectiveIndent(cpPr, styleDef);
+          const { html: cpRawHtml } = renderParagraphInline(cp, styleDef);
+          const hasExplicitFirstLine = Boolean(cpIndFirstLine && cpIndFirstLine > 0);
+          const cpHtml =
+            hasExplicitFirstLine
+              ? stripLeadingParagraphTabs(cpRawHtml).html
+              : cpRawHtml;
+          if (!cpHtml.trim()) continue;
+
+          const cpStyles: string[] = [];
+          if (jc) cpStyles.push(`text-align:${jc}`);
+          if (styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12 && Math.abs(styleDef.sizeHalfPt - baseDefaultHalfPt) >= 1) {
+            cpStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
           }
+          if (
+            styleDef?.font &&
+            styleInfo.defaultFont &&
+            styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+          ) {
+            cpStyles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+          }
+          if (styleDef?.colorHex && styleDef.colorHex !== '000000') {
+            cpStyles.push(`color:#${styleDef.colorHex}`);
+          }
+          cpStyles.push(...buildSpacingCssForParagraph(cpPr, styleDef));
+          if (cpIndHanging && cpIndHanging > 0) {
+            const leftCm = twipsToCm(Math.max(cpIndLeft || cpIndHanging, cpIndHanging));
+            cpStyles.push(`margin-left:${leftCm}cm`, `text-indent:-${twipsToCm(cpIndHanging)}cm`);
+          } else {
+            if (cpIndLeft && cpIndLeft > 0) cpStyles.push(`margin-left:${twipsToCm(cpIndLeft)}cm`);
+            if (cpIndFirstLine && cpIndFirstLine > 0) cpStyles.push(`text-indent:${twipsToCm(cpIndFirstLine)}cm`);
+          }
+          if (cpIndRight && cpIndRight > 0) cpStyles.push(`margin-right:${twipsToCm(cpIndRight)}cm`);
+
+          const cpClasses = ['no-indent'];
+          if (cpTabStopsSerialized || /\t|\u2003|&emsp;/.test(cpHtml)) {
+            cpClasses.push('tab-preserved');
+          }
+          const hasRichMeta = Boolean(cpTabStopsSerialized || cpStyles.length > 0);
+          const cpStyleAttr = cpStyles.length > 0 ? ` style="${cpStyles.join(';')}"` : '';
+          const pHtml = `<p class="${cpClasses.join(' ')}"${cpStyleAttr}${cpTabStopsAttr}>${cpHtml}</p>`;
+          cellParaEntries.push({ html: cpHtml, hasRichMeta, pHtml });
         }
+
+        const useWrappedCellParas =
+          cellParaEntries.length > 1 || cellParaEntries.some((entry) => entry.hasRichMeta);
+        const cellInnerHtml = useWrappedCellParas
+          ? cellParaEntries.map((entry) => entry.pHtml).join('')
+          : cellParaEntries[0]?.html || '';
 
         const isContinuation = vMergeEl !== null && vMergeVal !== 'restart';
         if (isContinuation && rIdx > 0) {
@@ -1878,7 +2158,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           textAlign: firstAlign,
           borderCss,
           paddingCss,
-          innerHtml: cellHtmlParts.length > 1 ? cellHtmlParts.join('<br/>') : cellHtmlParts[0] || '',
+          innerHtml: cellInnerHtml,
         });
 
         colCursor += gridSpan;
@@ -1887,7 +2167,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       matrix.push(rowCells);
     }
 
-    const renderRowHtml = (cells: CellInfo[], heightPt?: number) => {
+    const renderRowHtml = (cells: CellInfo[], heightPt?: number, cantSplit?: boolean) => {
       const cellsHtml = cells
         .filter((c) => !c.skip)
         .map((c) => {
@@ -1906,14 +2186,17 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           return `<${c.tag}${attrStr}>${c.innerHtml}</${c.tag}>`;
         })
         .join('');
-      const trStyle = heightPt && heightPt > 0 ? ` style="height:${heightPt}pt"` : '';
-      return `<tr${trStyle}>${cellsHtml}</tr>`;
+      const trAttrs: string[] = [];
+      if (heightPt && heightPt > 0) trAttrs.push(`style="height:${heightPt}pt"`);
+      if (cantSplit) trAttrs.push('data-cant-split="true"');
+      const trAttrStr = trAttrs.length > 0 ? ` ${trAttrs.join(' ')}` : '';
+      return `<tr${trAttrStr}>${cellsHtml}</tr>`;
     };
 
     const headRows: string[] = [];
     const bodyRows: string[] = [];
     matrix.forEach((cells, idx) => {
-      const rowHtml = renderRowHtml(cells, rowHeightsPt[idx]);
+      const rowHtml = renderRowHtml(cells, rowHeightsPt[idx], rowCantSplitFlags[idx]);
       if (headerRowFlags[idx]) headRows.push(rowHtml);
       else bodyRows.push(rowHtml);
     });
@@ -1922,8 +2205,10 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     const theadHtml = headRows.length > 0 ? `<thead>${headRows.join('')}</thead>` : '';
     const tbodyHtml = bodyRows.length > 0 ? `<tbody>${bodyRows.join('')}</tbody>` : '';
     const tableStyleAttr = tableStyles.length > 0 ? ` style="${tableStyles.join(';')}"` : '';
-    return `<table class="${tableClass}"${tableStyleAttr}>${colgroupHtml}${theadHtml}${tbodyHtml}</table>`;
+    const gridWidthAttr = totalGridWidth > 0 ? ` data-grid-width-twips="${totalGridWidth}"` : '';
+    return `<table class="${tableClass}"${gridWidthAttr}${tableStyleAttr}>${colgroupHtml}${theadHtml}${tbodyHtml}</table>`;
   };
+  renderTableFn = renderTable;
 
   // Partition body blocks into Word sections so 1-col <-> 2-col transitions are preserved cleanly.
   const sectionBuckets: Array<{ pr: ParsedSectionPr; blocks: string[] }> = sectionsPr.map((pr) => ({
@@ -1938,16 +2223,36 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     ilvl: number;
     typeAttr?: string;
     start?: number;
+    leftCm?: number;
+    hangingCm?: number;
     lastManualNum?: number;
+    singleItemFallbackHtml?: string;
     items: string[];
   } | null = null;
 
   const flushOpenList = (bucketIdx: number) => {
     if (!openList) return;
+    if (
+      openList.numId === 'manual-ol' &&
+      openList.items.length === 1 &&
+      openList.singleItemFallbackHtml
+    ) {
+      sectionBuckets[bucketIdx]?.blocks.push(openList.singleItemFallbackHtml);
+      openList = null;
+      return;
+    }
     const attrs: string[] = [];
     if (openList.tag === 'ol' && openList.typeAttr) attrs.push(`type="${openList.typeAttr}"`);
     if (openList.tag === 'ol' && openList.start && openList.start > 1) attrs.push(`start="${openList.start}"`);
-    if (openList.ilvl > 0) attrs.push(`data-list-level="${openList.ilvl}"`);
+    if (openList.ilvl > 0 || openList.leftCm !== undefined || openList.hangingCm !== undefined) {
+      attrs.push(`data-list-level="${openList.ilvl}"`);
+    }
+    if (openList.leftCm !== undefined && openList.leftCm > 0) {
+      attrs.push(`data-list-left-cm="${openList.leftCm}"`);
+    }
+    if (openList.hangingCm !== undefined && openList.hangingCm > 0) {
+      attrs.push(`data-list-hanging-cm="${openList.hangingCm}"`);
+    }
     const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
     const html = `<${openList.tag}${attrStr}>${openList.items.join('')}</${openList.tag}>`;
     sectionBuckets[bucketIdx]?.blocks.push(html);
@@ -1960,6 +2265,13 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       if (isHeaderFooterOrPageNumberSdt(el)) return;
       const sdtContent = firstChild(el, 'sdtContent');
       for (const inner of childElements(sdtContent)) {
+        processBodyChild(inner);
+      }
+      return;
+    }
+
+    if (el.localName === 'ins' || el.localName === 'customXml' || el.localName === 'smartTag') {
+      for (const inner of childElements(el)) {
         processBodyChild(inner);
       }
       return;
@@ -2005,49 +2317,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       sectionBuckets[activeSectionIdx]?.blocks.push('<hr class="page-break-marker"/>');
     }
 
-    const spEl = firstChild(pPr, 'spacing');
-    const directBeforeRaw = getAttr(spEl, 'before');
-    const directAfterRaw = getAttr(spEl, 'after');
-    const directLineRaw = getAttr(spEl, 'line');
-    const directLineRule = (getAttr(spEl, 'lineRule') || styleDef?.lineRule || 'auto').toLowerCase();
-
-    const buildSpacingCss = (): string[] => {
-      const css: string[] = [];
-      const beforeTwips =
-        directBeforeRaw !== null ? Number(directBeforeRaw) : styleDef?.spacingBefore;
-      const afterTwips =
-        directAfterRaw !== null ? Number(directAfterRaw) : styleDef?.spacingAfter;
-      const lineVal =
-        directLineRaw !== null ? Number(directLineRaw) : styleDef?.lineSpacing;
-
-      if (beforeTwips !== undefined && !Number.isNaN(beforeTwips) && beforeTwips >= 0) {
-        const beforePt = Math.round((beforeTwips / 20) * 10) / 10;
-        if (directBeforeRaw !== null || beforePt !== (styleInfo.defaultBeforePt ?? 0)) {
-          css.push(`margin-top:${beforePt}pt`);
-        }
-      }
-      if (afterTwips !== undefined && !Number.isNaN(afterTwips) && afterTwips >= 0) {
-        const afterPt = Math.round((afterTwips / 20) * 10) / 10;
-        if (directAfterRaw !== null || afterPt !== (styleInfo.defaultAfterPt ?? 6)) {
-          css.push(`margin-bottom:${afterPt}pt`);
-        }
-      }
-      if (lineVal && lineVal > 0) {
-        if (directLineRule === 'exact' || directLineRule === 'atleast') {
-          const linePt = clamp(Math.round((lineVal / 20) * 10) / 10, 8, 72);
-          css.push(`line-height:${linePt}pt`);
-        } else {
-          const lh = clamp(Math.round((lineVal / 240) * 100) / 100, 1, 3);
-          if (
-            directLineRaw !== null ||
-            Math.abs(lh - (styleInfo.defaultLineSpacing || 1.5)) >= 0.05
-          ) {
-            css.push(`line-height:${lh}`);
-          }
-        }
-      }
-      return css;
-    };
+    const buildSpacingCss = (): string[] => buildSpacingCssForParagraph(pPr, styleDef);
 
     const pShdEl = firstChild(pPr, 'shd');
     const pShadingHex =
@@ -2060,6 +2330,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     const effectiveBorderCss =
       directBorderCss.length > 0 ? directBorderCss : styleDef?.borderCss || [];
     const effectiveTabs = parseTabsElement(pPr) || styleDef?.tabs;
+    const hasExplicitTabs = Boolean(effectiveTabs && effectiveTabs.length > 0);
     const tabStopsSerialized = serializeTabStopsAttr(effectiveTabs);
     const tabStopsAttr = tabStopsSerialized ? ` data-tab-stops="${tabStopsSerialized}"` : '';
 
@@ -2090,19 +2361,35 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             : styleDef?.ilvl || 0;
       const numLevelsForId =
         effectiveNumId && effectiveNumId !== '0' ? numberingMap.get(effectiveNumId) : undefined;
-      const numLevelDef = numLevelsForId?.get(effectiveIlvl) ?? numLevelsForId?.get(0);
+      const numLevelDef = numLevelsForId?.get(effectiveIlvl);
 
       const jc = mapJcToCss(getAttr(firstChild(pPr, 'jc'), 'val') || styleDef?.jc);
+      const { indLeft, indRight, indFirstLine, indHanging } = extractEffectiveIndent(
+        pPr,
+        styleDef,
+        numLevelDef
+      );
+      const hasXmlHanging = Boolean(indHanging && indHanging > 0);
+      const hasXmlFirstLine = Boolean(indFirstLine && indFirstLine > 0);
+      const preserveLeadingTabForExplicitTabs = hasExplicitTabs && !hasXmlFirstLine;
 
       if (headingLevel > 0) {
         flushOpenList(activeSectionIdx);
-        let headingContent = inlineHtml;
+        let headingContent = normalizeLeadingTabsWithIndent(rawInlineHtml, inlineHtml, {
+          hasFirstLine: hasXmlFirstLine,
+          hasHanging: hasXmlHanging,
+          indLeft,
+          effectiveTabs,
+        });
         if (numLevelDef && numLevelDef.numFmt !== 'bullet' && effectiveNumId) {
           const formatted = resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
-          const alreadyHasBabLabel = /^(BAB|CHAPTER)\s+[IVXLCDM0-9]+\b/i.test(plainText);
+          const alreadyHasHeadingPrefix =
+            /^(?:BAB|CHAPTER)\s+[IVXLCDM0-9]+\b|^\d+(?:\.\d+)*[.)]?\s+|^[A-Z][.)]\s+|^[IVXLCDM]+\.\s+/i.test(
+              plainText
+            );
           if (
             formatted &&
-            !alreadyHasBabLabel &&
+            !alreadyHasHeadingPrefix &&
             !plainText.toUpperCase().startsWith(formatted.toUpperCase())
           ) {
             headingContent = `${escapeHtml(formatted)} ${headingContent}`;
@@ -2114,8 +2401,10 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         const headingColorHex = styleDef?.colorHex || '000000';
         headingStyles.push(`color:#${headingColorHex}`);
         if (jc) headingStyles.push(`text-align:${jc}`);
-        if (styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12) {
-          headingStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+        const effectiveHeadingHalfPt =
+          styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12 ? styleDef.sizeHalfPt : baseDefaultHalfPt;
+        if (effectiveHeadingHalfPt >= 12) {
+          headingStyles.push(`font-size:${effectiveHeadingHalfPt / 2}pt`);
         }
         if (
           styleDef?.font &&
@@ -2131,6 +2420,14 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           headingStyles.push(...effectiveBorderCss);
         }
         headingStyles.push(...buildSpacingCss());
+        if (hasXmlHanging) {
+          const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+          headingStyles.push(`margin-left:${leftCm}cm`, `text-indent:-${twipsToCm(indHanging!)}cm`);
+        } else {
+          if (indLeft && indLeft > 0) headingStyles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          if (hasXmlFirstLine) headingStyles.push(`text-indent:${twipsToCm(indFirstLine!)}cm`);
+        }
+        if (indRight && indRight > 0) headingStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
         const hStyleAttr = headingStyles.length > 0 ? ` style="${headingStyles.join(';')}"` : '';
         sectionBuckets[activeSectionIdx]?.blocks.push(
           `<${hTag}${hStyleAttr}${tabStopsAttr}>${headingContent}</${hTag}>`
@@ -2147,28 +2444,53 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           flushOpenList(activeSectionIdx);
           const formatted = resolveMultiLevelLabel(effectiveNumId, effectiveIlvl);
           const prefix = formatted ? `${escapeHtml(formatted)} ` : '';
+          const itemContent = preserveLeadingTabForExplicitTabs ? rawInlineHtml : inlineHtml;
           const isShortSubHeading = plainText.length <= 120 && effectiveIlvl <= 2;
           if (isShortSubHeading && /^\d+\.\d+/.test(formatted || '')) {
             const subStyles = [`color:#${styleDef?.colorHex || '000000'}`];
             if (jc) subStyles.push(`text-align:${jc}`);
-            if (styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12) {
-              subStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+            const subHalfPt =
+              styleDef?.sizeHalfPt && styleDef.sizeHalfPt >= 12 ? styleDef.sizeHalfPt : baseDefaultHalfPt;
+            if (subHalfPt >= 12) {
+              subStyles.push(`font-size:${subHalfPt / 2}pt`);
             }
             subStyles.push(...buildSpacingCss());
+            if (hasXmlHanging) {
+              const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+              subStyles.push(`margin-left:${leftCm}cm`, `text-indent:-${twipsToCm(indHanging!)}cm`);
+            } else {
+              if (indLeft && indLeft > 0) subStyles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+              if (hasXmlFirstLine) subStyles.push(`text-indent:${twipsToCm(indFirstLine!)}cm`);
+            }
+            if (indRight && indRight > 0) subStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
             sectionBuckets[activeSectionIdx]?.blocks.push(
-              `<h2 style="${subStyles.join(';')}"${tabStopsAttr}>${prefix}${inlineHtml}</h2>`
+              `<h2 style="${subStyles.join(';')}"${tabStopsAttr}>${prefix}${itemContent}</h2>`
             );
           } else {
-            const padCm = effectiveIlvl > 0 ? effectiveIlvl * 0.75 : 0;
             const pStyles: string[] = [];
-            if (padCm > 0) pStyles.push(`margin-left:${padCm}cm`);
+            if (hasXmlHanging) {
+              const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+              pStyles.push(`margin-left:${leftCm}cm`, `text-indent:-${twipsToCm(indHanging!)}cm`);
+            } else if (indLeft && indLeft > 0) {
+              pStyles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+            } else if (effectiveIlvl > 0) {
+              pStyles.push(`margin-left:${effectiveIlvl * 0.75}cm`);
+            }
+            if (indRight && indRight > 0) pStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
             if (jc) pStyles.push(`text-align:${jc}`);
+            if (
+              styleDef?.sizeHalfPt &&
+              styleDef.sizeHalfPt >= 12 &&
+              Math.abs(styleDef.sizeHalfPt - baseDefaultHalfPt) >= 1
+            ) {
+              pStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+            }
             if (pShadingHex && pShadingHex !== 'FFFFFF') pStyles.push(`background-color:#${pShadingHex}`);
             if (effectiveBorderCss.length > 0) pStyles.push(...effectiveBorderCss);
             pStyles.push(...buildSpacingCss());
             const styleStr = pStyles.length > 0 ? ` style="${pStyles.join(';')}"` : '';
             sectionBuckets[activeSectionIdx]?.blocks.push(
-              `<p class="no-indent"${styleStr}${tabStopsAttr}><strong>${prefix}</strong>${inlineHtml}</p>`
+              `<p class="no-indent"${styleStr}${tabStopsAttr}><strong>${prefix}</strong>${itemContent}</p>`
             );
           }
         } else {
@@ -2189,12 +2511,17 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
                     ? 'I'
                     : undefined;
 
+          const effectiveLeftCm = indLeft && indLeft > 0 ? twipsToCm(indLeft) : undefined;
+          const effectiveHangingCm = indHanging && indHanging > 0 ? twipsToCm(indHanging) : undefined;
+
           if (
             !openList ||
             openList.tag !== listTag ||
             openList.numId !== effectiveNumId ||
             openList.ilvl !== effectiveIlvl ||
-            openList.typeAttr !== typeAttr
+            openList.typeAttr !== typeAttr ||
+            openList.leftCm !== effectiveLeftCm ||
+            openList.hangingCm !== effectiveHangingCm
           ) {
             flushOpenList(activeSectionIdx);
             openList = {
@@ -2208,26 +2535,134 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
                   : !isBullet && numLevelDef.start > 1
                     ? numLevelDef.start
                     : undefined,
+              leftCm: effectiveLeftCm,
+              hangingCm: effectiveHangingCm,
               items: [],
             };
           }
           const liStyles: string[] = [];
-          const levelIndentLeftCm =
-            numLevelDef.indLeft && numLevelDef.indLeft > 100
-              ? twipsToCm(numLevelDef.indLeft)
-              : effectiveIlvl > 0
-                ? effectiveIlvl * 0.75
-                : 0;
-          if (levelIndentLeftCm > 0 && effectiveIlvl > 0) {
-            liStyles.push(`margin-left:${levelIndentLeftCm}cm`);
+          if (effectiveLeftCm !== undefined && effectiveLeftCm > 0) {
+            liStyles.push(`margin-left:${effectiveLeftCm}cm`);
+          } else if (effectiveIlvl > 0) {
+            liStyles.push(`margin-left:${effectiveIlvl * 0.75}cm`);
+          }
+          if (effectiveHangingCm !== undefined && effectiveHangingCm > 0) {
+            liStyles.push(`text-indent:-${effectiveHangingCm}cm`);
+          }
+          if (indRight && indRight > 0) {
+            liStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
           }
           if (jc) liStyles.push(`text-align:${jc}`);
-          const padStyle = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
-          openList.items.push(`<li${padStyle}>${inlineHtml}</li>`);
+          if (
+            styleDef?.sizeHalfPt &&
+            styleDef.sizeHalfPt >= 12 &&
+            Math.abs(styleDef.sizeHalfPt - baseDefaultHalfPt) >= 1
+          ) {
+            liStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+          }
+          if (
+            styleDef?.font &&
+            styleInfo.defaultFont &&
+            styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+          ) {
+            liStyles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+          }
+          if (styleDef?.colorHex && styleDef.colorHex !== '000000') {
+            liStyles.push(`color:#${styleDef.colorHex}`);
+          }
+          liStyles.push(...buildSpacingCss());
+          const liContent = normalizeLeadingTabsWithIndent(rawInlineHtml, inlineHtml, {
+            hasFirstLine: hasXmlFirstLine,
+            hasHanging: hasXmlHanging,
+            indLeft,
+            effectiveTabs,
+          });
+          const liStyleAttr = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
+          openList.items.push(`<li${liStyleAttr}${tabStopsAttr}>${liContent}</li>`);
         }
       } else {
+        const buildPlainParagraphHtml = (): string => {
+          const classes: string[] = [];
+          const styles: string[] = [];
+          const effectiveJc = jc || mapJcToCss(styleInfo.defaultJc);
+          if (effectiveJc) styles.push(`text-align:${effectiveJc}`);
+          const effectiveColor = styleDef?.colorHex || styleInfo.defaultColorHex;
+          if (effectiveColor && effectiveColor !== '000000') {
+            styles.push(`color:#${effectiveColor}`);
+          }
+          if (
+            styleDef?.font &&
+            styleInfo.defaultFont &&
+            styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+          ) {
+            styles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+          }
+          if (
+            styleDef?.sizeHalfPt &&
+            styleDef.sizeHalfPt >= 12 &&
+            Math.abs(styleDef.sizeHalfPt - baseDefaultHalfPt) >= 1
+          ) {
+            styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+          }
+          if (pShadingHex && pShadingHex !== 'FFFFFF') {
+            styles.push(`background-color:#${pShadingHex}`);
+          }
+          if (effectiveBorderCss.length > 0) {
+            styles.push(...effectiveBorderCss);
+          }
+          styles.push(...buildSpacingCss());
+
+          const convertsLeadingTabToAcademicIndent =
+            !hasXmlHanging &&
+            !hasXmlFirstLine &&
+            !hasExplicitTabs &&
+            hadLeadingTab &&
+            effectiveJc !== 'center' &&
+            effectiveJc !== 'right' &&
+            !isTocStyle &&
+            !isTocEntryLine(plainText) &&
+            plainText.length > 45;
+
+          if (hasXmlHanging) {
+            classes.push('no-indent', 'bib-hanging');
+            const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+            const hangCm = twipsToCm(indHanging!);
+            styles.push(`margin-left:${leftCm}cm`);
+            styles.push(`text-indent:-${hangCm}cm`);
+          } else if (hasXmlFirstLine) {
+            const flCm = twipsToCm(indFirstLine!);
+            styles.push(`text-indent:${flCm}cm`);
+            if (indLeft && indLeft > 0) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          } else if (convertsLeadingTabToAcademicIndent) {
+            // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
+            if (indLeft && indLeft > 0) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          } else {
+            classes.push('no-indent');
+            if (indLeft && indLeft > 0) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          }
+
+          if (indRight && indRight > 0) {
+            styles.push(`margin-right:${twipsToCm(indRight)}cm`);
+          }
+
+          const paragraphHtml = normalizeLeadingTabsWithIndent(rawInlineHtml, inlineHtml, {
+            hasFirstLine: hasXmlFirstLine,
+            hasHanging: hasXmlHanging,
+            indLeft,
+            effectiveTabs,
+            convertsToAcademicIndent: convertsLeadingTabToAcademicIndent,
+          });
+          const hasInternalTab = /\t|\u2003|&emsp;/.test(paragraphHtml);
+          if (hasInternalTab || tabStopsSerialized) {
+            classes.push('tab-preserved');
+          }
+          const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
+          const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
+          return `<p${classAttr}${styleAttr}${tabStopsAttr}>${paragraphHtml}</p>`;
+        };
+
         // Detect manual bullet or numbered list paragraphs (not headings/TOC) and group them cleanly into <ul>/<ol>.
-        // Never strip a manual number (2., 3., ...) from an isolated paragraph that does not belong to an active <ol> sequence.
+        // Never strip a manual number (1., 2., 3., ...) from an isolated paragraph that is not part of a 2+ item sequence.
         const rawManualList =
           !isTocStyle && !isTocEntryLine(plainText) && jc !== 'center' && jc !== 'right'
             ? extractLeadingManualListMarker(plainText, inlineHtml)
@@ -2250,6 +2685,9 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
               openList.lastManualNum !== undefined &&
               manualList.startNum === openList.lastManualNum + 1);
 
+          const effectiveLeftCm = indLeft && indLeft > 0 ? twipsToCm(indLeft) : undefined;
+          const effectiveHangingCm = indHanging && indHanging > 0 ? twipsToCm(indHanging) : undefined;
+
           if (
             !openList ||
             openList.tag !== manualList.kind ||
@@ -2265,101 +2703,34 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
                 manualList.kind === 'ol' && manualList.startNum && manualList.startNum > 1
                   ? manualList.startNum
                   : undefined,
+              leftCm: effectiveLeftCm,
+              hangingCm: effectiveHangingCm,
               lastManualNum: manualList.startNum,
+              singleItemFallbackHtml:
+                manualList.kind === 'ol' && manualList.startNum === 1
+                  ? buildPlainParagraphHtml()
+                  : undefined,
               items: [],
             };
           } else {
             openList.lastManualNum = manualList.startNum;
           }
-          const liStyle = jc ? ` style="text-align:${jc}"` : '';
-          openList.items.push(`<li${liStyle}>${manualList.contentHtml}</li>`);
-        } else {
-          flushOpenList(activeSectionIdx);
-          const indEl = firstChild(pPr, 'ind');
-          const indLeft = getAttr(indEl, 'left') !== null ? Number(getAttr(indEl, 'left')) : styleDef?.indLeft;
-          const indRight = getAttr(indEl, 'right') !== null ? Number(getAttr(indEl, 'right')) : styleDef?.indRight;
-          const indFirstLine =
-            getAttr(indEl, 'firstLine') !== null ? Number(getAttr(indEl, 'firstLine')) : styleDef?.indFirstLine;
-          const indHanging =
-            getAttr(indEl, 'hanging') !== null ? Number(getAttr(indEl, 'hanging')) : styleDef?.indHanging;
-
-          const classes: string[] = [];
-          const styles: string[] = [];
-          const effectiveJc = jc || mapJcToCss(styleInfo.defaultJc);
-          if (effectiveJc) styles.push(`text-align:${effectiveJc}`);
-          const effectiveColor = styleDef?.colorHex || styleInfo.defaultColorHex;
-          if (effectiveColor && effectiveColor !== '000000') {
-            styles.push(`color:#${effectiveColor}`);
-          }
-          if (
-            styleDef?.font &&
-            styleInfo.defaultFont &&
-            styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
-          ) {
-            styles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
-          }
+          const liStyles: string[] = [];
+          if (jc) liStyles.push(`text-align:${jc}`);
           if (
             styleDef?.sizeHalfPt &&
             styleDef.sizeHalfPt >= 12 &&
-            Math.abs(styleDef.sizeHalfPt - (styleInfo.defaultSizePt || 12) * 2) >= 1
+            Math.abs(styleDef.sizeHalfPt - baseDefaultHalfPt) >= 1
           ) {
-            styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+            liStyles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
           }
-          if (pShadingHex && pShadingHex !== 'FFFFFF') {
-            styles.push(`background-color:#${pShadingHex}`);
-          }
-          if (effectiveBorderCss.length > 0) {
-            styles.push(...effectiveBorderCss);
-          }
-          styles.push(...buildSpacingCss());
-
-          const hasXmlHanging = Boolean(indHanging && indHanging > 100);
-          const hasXmlFirstLine = Boolean(indFirstLine && indFirstLine > 100);
-          const convertsLeadingTabToAcademicIndent =
-            !hasXmlHanging &&
-            !hasXmlFirstLine &&
-            hadLeadingTab &&
-            effectiveJc !== 'center' &&
-            effectiveJc !== 'right' &&
-            !isTocStyle &&
-            !isTocEntryLine(plainText) &&
-            plainText.length > 45;
-
-          if (hasXmlHanging) {
-            classes.push('no-indent', 'bib-hanging');
-            const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
-            const hangCm = twipsToCm(indHanging!);
-            styles.push(`margin-left:${leftCm}cm`);
-            styles.push(`text-indent:-${hangCm}cm`);
-          } else if (hasXmlFirstLine) {
-            const flCm = twipsToCm(indFirstLine!);
-            if (Math.abs(flCm - 1.27) > 0.12) {
-              styles.push(`text-indent:${flCm}cm`);
-            }
-            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-          } else if (convertsLeadingTabToAcademicIndent) {
-            // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
-            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-          } else {
-            classes.push('no-indent');
-            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-          }
-
-          if (indRight && indRight > 100) {
-            styles.push(`margin-right:${twipsToCm(indRight)}cm`);
-          }
-
-          const paragraphHtml =
-            hasXmlHanging || hasXmlFirstLine || convertsLeadingTabToAcademicIndent ? inlineHtml : rawInlineHtml;
-          const hasInternalTab = /\t|\u2003|&emsp;/.test(paragraphHtml);
-          if (hasInternalTab || tabStopsSerialized) {
-            classes.push('tab-preserved');
-          }
-          const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
-          const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
-          sectionBuckets[activeSectionIdx]?.blocks.push(
-            `<p${classAttr}${styleAttr}${tabStopsAttr}>${paragraphHtml}</p>`
-          );
+          if (indRight && indRight > 0) liStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
+          liStyles.push(...buildSpacingCss());
+          const liStyleAttr = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
+          openList.items.push(`<li${liStyleAttr}${tabStopsAttr}>${manualList.contentHtml}</li>`);
+        } else {
+          flushOpenList(activeSectionIdx);
+          sectionBuckets[activeSectionIdx]?.blocks.push(buildPlainParagraphHtml());
         }
       }
     } else if (!hasPageBreak && !hadSuppressedPageField && textBoxes.length === 0) {
@@ -2392,7 +2763,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   }
   flushOpenList(activeSectionIdx);
 
-  // Assemble HTML across Word sections, preserving 1-col -> 2-col -> 1-col layout regions.
+  // Assemble HTML across Word sections, preserving 1-col -> 2-col -> 1-col layout regions and explicit nextPage section breaks.
   const hasTwoColSection = sectionsPr.some((s) => s.columns >= 2);
   const hasOneColSection = sectionsPr.some((s) => s.columns === 1);
   const hasMultiColumnTransition = hasTwoColSection && hasOneColSection;
@@ -2412,6 +2783,16 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
         assembledHtmlParts.push(`<div class="column-span-all">${chunkHtml}</div>`);
       }
     } else {
+      if (
+        assembledHtmlParts.length > 0 &&
+        bucket.pr.sectionType !== 'continuous' &&
+        !/<hr[^>]*class=["'][^"']*page-break-marker[^"']*["'][^>]*>\s*$/i.test(
+          assembledHtmlParts[assembledHtmlParts.length - 1]
+        ) &&
+        !/^\s*<hr[^>]*class=["'][^"']*page-break-marker[^"']*["'][^>]*>/i.test(chunkHtml)
+      ) {
+        assembledHtmlParts.push('<hr class="page-break-marker" data-break-origin="section-nextpage"/>');
+      }
       assembledHtmlParts.push(chunkHtml);
     }
   }
@@ -2437,24 +2818,24 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     paperSize: inferPaperSize(primarySection.widthTwips, primarySection.heightTwips),
     orientation: primarySection.orientation,
     margins: primarySection.marginsCm,
+    headerDistanceCm: primarySection.headerDistanceCm,
+    footerDistanceCm: primarySection.footerDistanceCm,
     columns: (maxCols >= 3 ? 3 : hasTwoColSection ? 2 : 1) as ColumnLayout,
     pageNumberingScheme,
     pageBorder: primarySection.pageBorder,
     showLineNumbers: sectionsPr.some((s) => s.hasLineNumbers),
+    paragraphSpacingAfterPt: effectiveDefaultAfterPt,
   };
 
   if (dominantFont) pageSetup.defaultFontFamily = dominantFont;
   if (styleInfo.defaultSizePt) {
     pageSetup.defaultFontSizePt = clamp(Math.round(styleInfo.defaultSizePt * 2) / 2, 9, 16);
   }
-  if (styleInfo.defaultLineSpacing) {
-    pageSetup.defaultLineSpacing = clamp(styleInfo.defaultLineSpacing, 1, 2.5);
+  if (effectiveDefaultLineSpacing !== undefined) {
+    pageSetup.defaultLineSpacing = clamp(effectiveDefaultLineSpacing, 1, 2.5);
   }
   if (styleInfo.defaultBeforePt !== undefined) {
     pageSetup.paragraphSpacingBeforePt = clamp(styleInfo.defaultBeforePt, 0, 24);
-  }
-  if (styleInfo.defaultAfterPt !== undefined) {
-    pageSetup.paragraphSpacingAfterPt = clamp(styleInfo.defaultAfterPt, 0, 24);
   }
 
   return {
@@ -2547,8 +2928,11 @@ function isSyntheticPlaceholderCover(sec: DocSection): boolean {
   return hasSyntheticMarker;
 }
 
-export function deduplicateImportedFrontMatter(sections: DocSection[]): DocSection[] {
-  if (sections.length <= 1) return sections;
+export function deduplicateImportedFrontMatter(
+  sections: DocSection[],
+  preserveExactOrder = false
+): DocSection[] {
+  if (preserveExactOrder || sections.length <= 1) return sections;
   let cleaned = [...sections];
 
   // 1. Reclassify authentic cover blocks that were captured as an untitled initial body section or standalone "MAKALAH" bab.
@@ -2765,8 +3149,8 @@ export function splitHtmlIntoSections(
       (el.classList.contains('empty-spacer') || Boolean(el.querySelector('br')));
 
     if (isEmptySpacer) {
-      // Preserve intentional vertical blank spacer lines inside active sections (Cover, Pengesahan, signatures, body).
-      if (currentSection && currentSection.kind !== 'daftar_isi') {
+      // Preserve intentional vertical blank spacer lines inside active sections (including imported Daftar Isi).
+      if (currentSection && (isWordImport || currentSection.kind !== 'daftar_isi')) {
         const spacerStyle = el.getAttribute('style');
         const styleAttr = spacerStyle ? ` style="${spacerStyle}"` : '';
         currentSection.contentHtml += `<p class="no-indent empty-spacer"${styleAttr}><br/></p>`;
@@ -2774,9 +3158,10 @@ export function splitHtmlIntoSections(
       continue;
     }
 
-    if (!plainText && !el.querySelector('img, table, hr') && tag !== 'hr') continue;
+    if (!plainText && !el.querySelector('img, table, hr') && tag !== 'hr' && tag !== 'table') continue;
 
     // Leading 1-column Kop / Exam Header block becomes its own dedicated top bab section.
+    // Always keep headingInContent: true so synthetic sidebar labels never print into the document or DOCX export.
     if (tag === 'div' && el.classList.contains('exam-header-block')) {
       babCounter += 1;
       currentSection = {
@@ -2785,6 +3170,8 @@ export function splitHtmlIntoSections(
         kind: 'bab',
         region: 'body',
         contentHtml: el.outerHTML,
+        headingInContent: true,
+        preserveOriginalStyle: isWordImport || undefined,
         removable: true,
       };
       currentBabId = currentSection.id;
@@ -2800,6 +3187,8 @@ export function splitHtmlIntoSections(
         kind: 'bab',
         region: 'body',
         contentHtml: el.outerHTML,
+        headingInContent: true,
+        preserveOriginalStyle: isWordImport || undefined,
         removable: true,
       };
       currentBabId = currentSection.id;
@@ -2812,7 +3201,9 @@ export function splitHtmlIntoSections(
       let originalHeadingText = extractHeadingTextWithLineBreaks(el) || plainText;
       const headingStyleCss = el.getAttribute('style') || undefined;
       if (isTocEntryLine(plainText) || plainText.length > 120) {
-        if (!isTocEntryLine(plainText)) {
+        if (isWordImport && currentSection?.kind === 'daftar_isi') {
+          currentSection.contentHtml += el.outerHTML;
+        } else if (!isTocEntryLine(plainText)) {
           const target = ensureBodySection();
           const { html: cleanBodyHtml } = stripLeadingIndentArtifactsFromHtml(el.innerHTML, {
             stripLeadingSpaces: true,
@@ -2865,11 +3256,21 @@ export function splitHtmlIntoSections(
         continue;
       }
 
-      // While inside DAFTAR ISI, ignore stray TOC lines (even a BAB II/III/IV TOC entry without page number) until we reach BAB I / CHAPTER 1 or another front/back section.
+      // While inside DAFTAR ISI on non-Word imports, ignore stray TOC lines until BAB I / front section.
+      // For imported Word (.docx), keep the original TOC rows verbatim inside daftar_isi unless a real non-TOC heading starts.
       if (
+        !isWordImport &&
         currentSection?.kind === 'daftar_isi' &&
         !/^(BAB\s+(?:I|1)\b|CHAPTER\s+(?:I|1)\b|DAFTAR GAMBAR|DAFTAR TABEL|KATA PENGANTAR|ABSTRAK|ABSTRACT|MAKALAH|SKRIPSI)/i.test(upper)
       ) {
+        continue;
+      }
+      if (
+        isWordImport &&
+        currentSection?.kind === 'daftar_isi' &&
+        isTocEntryLine(plainText)
+      ) {
+        currentSection.contentHtml += el.outerHTML;
         continue;
       }
 
@@ -2913,15 +3314,18 @@ export function splitHtmlIntoSections(
         ? { preserveOriginalStyle: true, headingInContent: true, headingStyleCss }
         : {};
       const tocPreserveProps = isWordImport
-        ? { preserveOriginalStyle: true, headingStyleCss }
+        ? { preserveOriginalStyle: true, headingInContent: true, manualOverride: true, headingStyleCss }
         : {};
+      // For imported Word documents, if body content already appeared before Abstrak/Kata Pengantar/etc., keep it in body so it never jumps above the title.
+      const hasBodySectionAlready = sections.some((s) => s.region === 'body');
+      const frontRegion: DocSection['region'] = isWordImport && hasBodySectionAlready ? 'body' : 'front';
 
       if (/^LEMBAR PERSETUJUAN$/i.test(upper)) {
         currentSection = {
           id: `persetujuan-import-${sections.length}`,
           title: isWordImport ? originalHeadingText : 'LEMBAR PERSETUJUAN',
           kind: 'persetujuan',
-          region: 'front',
+          region: frontRegion,
           contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
@@ -2936,7 +3340,7 @@ export function splitHtmlIntoSections(
           id: `pengesahan-import-${sections.length}`,
           title: isWordImport ? originalHeadingText : 'LEMBAR PENGESAHAN',
           kind: 'pengesahan',
-          region: 'front',
+          region: frontRegion,
           contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
@@ -2949,10 +3353,10 @@ export function splitHtmlIntoSections(
       if (/^DAFTAR ISI$/i.test(upper)) {
         currentSection = {
           id: `daftar-isi-import-${sections.length}`,
-          title: 'DAFTAR ISI',
+          title: isWordImport ? originalHeadingText : 'DAFTAR ISI',
           kind: 'daftar_isi',
-          region: 'front',
-          contentHtml: '',
+          region: frontRegion,
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
           ...tocPreserveProps,
         };
@@ -2963,10 +3367,10 @@ export function splitHtmlIntoSections(
       if (/^DAFTAR GAMBAR$/i.test(upper)) {
         currentSection = {
           id: `daftar-gambar-import-${sections.length}`,
-          title: 'DAFTAR GAMBAR',
+          title: isWordImport ? originalHeadingText : 'DAFTAR GAMBAR',
           kind: 'daftar_gambar',
-          region: 'front',
-          contentHtml: '',
+          region: frontRegion,
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
           ...tocPreserveProps,
         };
@@ -2977,10 +3381,10 @@ export function splitHtmlIntoSections(
       if (/^DAFTAR TABEL$/i.test(upper)) {
         currentSection = {
           id: `daftar-tabel-import-${sections.length}`,
-          title: 'DAFTAR TABEL',
+          title: isWordImport ? originalHeadingText : 'DAFTAR TABEL',
           kind: 'daftar_tabel',
-          region: 'front',
-          contentHtml: '',
+          region: frontRegion,
+          contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
           ...tocPreserveProps,
         };
@@ -2993,7 +3397,7 @@ export function splitHtmlIntoSections(
           id: `abstrak-import-${sections.length}`,
           title: isWordImport ? originalHeadingText : 'ABSTRAK',
           kind: 'abstrak',
-          region: 'front',
+          region: frontRegion,
           contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
           ...stylePreserveProps,
@@ -3007,7 +3411,7 @@ export function splitHtmlIntoSections(
           id: `abstract-import-${sections.length}`,
           title: isWordImport ? originalHeadingText : 'ABSTRACT',
           kind: 'abstract',
-          region: 'front',
+          region: frontRegion,
           contentHtml: isWordImport ? initialHeadingHtml : '',
           removable: true,
           ...stylePreserveProps,
@@ -3021,7 +3425,7 @@ export function splitHtmlIntoSections(
           id: `kata-pengantar-import-${sections.length}`,
           title: isWordImport ? originalHeadingText : 'KATA PENGANTAR',
           kind: 'kata_pengantar',
-          region: 'front',
+          region: frontRegion,
           contentHtml: isWordImport ? initialHeadingHtml : '',
           manualOverride: true,
           removable: true,
@@ -3105,6 +3509,7 @@ export function splitHtmlIntoSections(
     }
 
     // If current section is an exam-header-block and a 2-col body element follows, attach it as a child subbab.
+    // Always keep headingInContent: true so the sidebar label "ISI DOKUMEN (2 KOLOM)" never renders or exports as document text.
     if (currentSection && /exam-header-block/i.test(currentSection.contentHtml) && currentBabId) {
       subCounter += 1;
       currentSection = {
@@ -3114,6 +3519,8 @@ export function splitHtmlIntoSections(
         region: 'body',
         parentId: currentBabId,
         contentHtml: '',
+        headingInContent: true,
+        preserveOriginalStyle: isWordImport || undefined,
         removable: true,
       };
       sections.push(currentSection);
@@ -3133,15 +3540,16 @@ export function splitHtmlIntoSections(
   if (sections.length === 0) {
     sections.push({
       id: 'bab-import-1',
-      title: fallbackTitle.toUpperCase(),
+      title: isWordImport ? fallbackTitle : fallbackTitle.toUpperCase(),
       kind: 'bab',
       region: 'body',
       contentHtml: '<p><br/></p>',
+      ...(isWordImport ? { preserveOriginalStyle: true, headingInContent: true } : {}),
       removable: true,
     });
   }
 
-  return deduplicateImportedFrontMatter(sections);
+  return deduplicateImportedFrontMatter(sections, isWordImport);
 }
 
 function buildDocumentFromParsedSections(
@@ -3151,8 +3559,8 @@ function buildDocumentFromParsedSections(
   openXmlMeta?: OpenXmlMetadata
 ): AwanDocument {
   const base = createDocumentFromTemplate('kosong');
-  // Preserve exact 1:1 imported structure without ever injecting dummy Cover, Kata Pengantar, or Daftar Isi.
-  const sections = deduplicateImportedFrontMatter(parsedSections);
+  // Preserve exact 1:1 imported top-to-bottom order without reordering or injecting dummy Cover/TOC/front sections.
+  const sections = deduplicateImportedFrontMatter(parsedSections, Boolean(openXmlMeta));
   const looksLikeAcademic =
     sections.some((s) => s.region === 'front') ||
     openXmlMeta?.pageSetup.pageNumberingScheme === 'academic';
