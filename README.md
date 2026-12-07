@@ -31,8 +31,8 @@
 
 > **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (HP) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk HP dijadwalkan pada pembaruan mendatang.
 
-### Kenapa dibikin ?: 
-ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasik jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
+### Kenapa dibikin ?
+ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasil jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
 
 ### Kompatibilitas 2 Arah dengan Microsoft Word
 
@@ -215,7 +215,7 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 
 > **Device Support Note:** AwanDocs is currently designed for **Tablets and Computers/Laptops (screen width >= 768px)** to keep A4 rulers, margins, and document layout accurate. Smaller mobile viewports (`< 768px`) display a dedicated notice screen with a quick copy-link action; responsive mobile phone support is planned for a future update.
 
-### Why I made it ? :
+### Why I made it ? 
 Honestly, I built this because I felt like apps like Microsoft Word, Google Docs, and WPS Office are still missing something—templates. Specifically, stuff like papers, theses, lab reports, and so on. Sure, they have built-in templates, but hardly anyone actually uses them. That’s basically why I created Awandocs, to fix that.
 
 
