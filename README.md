@@ -29,6 +29,8 @@
 
 **AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
+> **Kenapa dibikin ?:** ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasik jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
+
 > **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (HP) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk HP dijadwalkan pada pembaruan mendatang.
 
 ### Kompatibilitas 2 Arah dengan Microsoft Word
@@ -62,6 +64,7 @@
 - **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, persamaan OMML (`<m:oMath>`), internal bookmark link (`<w:hyperlink w:anchor>`), serta format kaya (*bold/italic*) di dalam catatan kaki (*footnote*) belum 1:1.
 - **Batasan `.doc` & `.pdf`:** Impor `.doc` biner lawas berfokus pada ekstraksi teks dan struktur dasar (paragraf, heading, tabel sederhana); `.pdf` hasil scan/gambar tanpa lapisan teks belum didukung karena belum tersedia OCR.
 - **Bug Pengalih Bahasa UI (ID ↔ EN):** Opsi ganti bahasa Indonesia/Inggris sudah tersedia di menu, namun saat memilih Bahasa Inggris, antarmuka aplikasi saat ini masih tetap tampil dalam Bahasa Indonesia (belum terhubung penuh ke sistem i18n). Perbaikan lokalisasi antarmuka penuh dijadwalkan pada pembaruan berikutnya.
+- **Bug itu aslinya gak beberapa aja, pasti banyak:** web ini tuh baru rilis pasti bugnya gak sedkit, maka dari itu pelan-pelan gue perbaiki bug dan keterbatasannya, ditambah web ini tuh gak bakal jadi 100 persen sempurna dan perfect, karna produk yang udah kita kenal aja kayak Microsoft Word, WPS office, Google Docs masih sering update untuk mencoba menyempurnakan, begitupun web ini.
 
 #### Roadmap
 - Migrasi inti editor dari `contentEditable`/`execCommand` ke arsitektur AST berbasis **TipTap / ProseMirror**.
@@ -209,6 +212,8 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 
 **AwanDocs** is a web-based academic document editor that runs **100% client-side in the browser with no backend server**. Documents stay locally in your browser's IndexedDB, supporting structured authoring from ready-to-use templates (theses, papers, reports, CVs, invoices, exams) as well as importing and converting **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, and **`.pdf`** files.
 
+> **Why I made it ? :** Honestly, I built this because I felt like apps like Microsoft Word, Google Docs, and WPS Office are still missing something—templates. Specifically, stuff like papers, theses, lab reports, and so on. Sure, they have built-in templates, but hardly anyone actually uses them. That’s basically why I created Awandocs, to fix that.
+
 > **Device Support Note:** AwanDocs is currently designed for **Tablets and Computers/Laptops (screen width >= 768px)** to keep A4 rulers, margins, and document layout accurate. Smaller mobile viewports (`< 768px`) display a dedicated notice screen with a quick copy-link action; responsive mobile phone support is planned for a future update.
 
 ### Two-Way Microsoft Word Compatibility
@@ -242,6 +247,7 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 - **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, OMML math equations (`<m:oMath>`), internal bookmark links (`<w:hyperlink w:anchor>`), and rich inline formatting (*bold/italic*) inside footnotes are not yet 1:1.
 - **`.doc` & `.pdf` Boundaries:** Legacy binary `.doc` import focuses on clean text and core structure (paragraphs, headings, simple tables); scanned/image-only `.pdf` files without a text layer are not yet supported (no built-in OCR).
 - **UI Language Switcher Bug (ID ↔ EN):** The Indonesian/English language option is available in the menu, but selecting English currently keeps the application interface in Indonesian (full UI i18n wiring is not yet completed). Full UI localization is planned for an upcoming update.
+- **There aren't just a few bugs—there are definitely a ton:** Because the site just went live, running into bugs is inevitable, so I'm working through the fixes and limitations bit by bit. Also, it's never going to be 100% flawless. Even household names like Microsoft Word, WPS Office, and Google Docs are constantly updating to refine things—and this project is no different
 
 #### Roadmap
 - Migrate the editing core from `contentEditable`/`execCommand` to an AST-based editor using **TipTap / ProseMirror**.
