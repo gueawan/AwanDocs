@@ -67,7 +67,7 @@
 - Migrasi inti editor dari `contentEditable`/`execCommand` ke arsitektur AST berbasis **TipTap / ProseMirror**.
 - Penyelesaian lokalisasi antarmuka penuh (**ID ↔ EN** i18n) untuk seluruh menu Ribbon, modal, dan notifikasi.
 - Peningkatan dukungan *rich footnotes* (format kaya di dalam catatan kaki), *internal bookmark links*, serta posisi *floating anchor* (`<wp:anchor>`).
-- Dukungan antarmuka responsif untuk perangkat **HP (`< 768px`)**.
+- Dukungan antarmuka responsif untuk perangkat **Ponsel (`< 768px`)**.
 
 ### Catatan Jujur Soal AI
 
