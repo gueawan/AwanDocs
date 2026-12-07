@@ -1,25 +1,32 @@
 import React from 'react';
 import {
+  AlignHorizontalJustifyCenter,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ChevronDown,
   Columns2,
-  Columns3,
+  FileSpreadsheet,
+  Group,
   Hash,
   Layers,
+  LayoutGrid,
+  MoveHorizontal,
   RectangleHorizontal,
   RectangleVertical,
   RotateCw,
+  Ruler,
   SeparatorHorizontal,
   SlidersHorizontal,
-  Square,
+  WrapText,
 } from 'lucide-react';
-import type { ColumnLayout, PaperSizeKind } from '../../types/document';
 import {
-  RibbonTabRuntimeProps,
-  RibbonGroup,
   BigBtn,
-  MiniBtn,
-  StackBtn,
-  SimpleBtn,
   clampNum,
+  RibbonGroup,
+  RibbonTabRuntimeProps,
+  SimpleBtn,
+  SimpleDivider,
+  StackBtn,
 } from './RibbonControls';
 
 export const LayoutTab: React.FC<RibbonTabRuntimeProps> = ({
@@ -29,107 +36,299 @@ export const LayoutTab: React.FC<RibbonTabRuntimeProps> = ({
   togglePopover,
 }) => {
   const {
-    disabledFormatting = false,
     pageSetup,
     onUpdatePageSetup,
     onOpenPageSetupModal,
-    selectionPaneOpen = false,
+    onOpenParagraphModal,
+    onArrangeMedia,
+    selectionPaneOpen,
     onToggleSelectionPane,
   } = ribbonProps;
 
-  if (isClassic) {
+  if (!isClassic) {
     return (
-                <>
-                  <RibbonGroup label="Penataan Halaman">
-                    <BigBtn title="Pilih Preset atau Kustomisasi Margin" label="Margin" hasChevron active={openPopover === 'margins'} icon={<SlidersHorizontal className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={(e) => togglePopover('margins', e.currentTarget)} />
-                    <div className="flex flex-col justify-between h-[62px]">
-                      <div className="flex items-center gap-1 h-7">
-                        <MiniBtn title="Orientasi Portrait" className="w-7 px-0" active={pageSetup.orientation === 'portrait'} onClick={() => onUpdatePageSetup({ orientation: 'portrait' })}>
-                          <RectangleVertical className="w-3.5 h-3.5" />
-                        </MiniBtn>
-                        <MiniBtn title="Orientasi Landscape" className="w-7 px-0" active={pageSetup.orientation === 'landscape'} onClick={() => onUpdatePageSetup({ orientation: 'landscape' })}>
-                          <RectangleHorizontal className="w-3.5 h-3.5" />
-                        </MiniBtn>
-                        <select
-                          aria-label="Ukuran Kertas"
-                          value={pageSetup.paperSize}
-                          onChange={(e) => onUpdatePageSetup({ paperSize: e.target.value as PaperSizeKind })}
-                          className="h-7 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-semibold cursor-pointer"
-                        >
-                          <option value="A4">A4</option>
-                          <option value="F4">F4</option>
-                          <option value="Letter">Letter</option>
-                          <option value="Legal">Legal</option>
-                        </select>
-                      </div>
-                      <div className="flex items-center justify-between gap-1 h-7 w-full">
-                        {(
-                          [
-                            { id: 1 as ColumnLayout, label: '1K', Icon: Square },
-                            { id: 2 as ColumnLayout, label: '2K', Icon: Columns2 },
-                            { id: 3 as ColumnLayout, label: '3K', Icon: Columns3 },
-                          ]
-                        ).map(({ id, label, Icon }) => (
-                          <MiniBtn key={id} title={`Layout ${id} Kolom`} className="flex-1" active={(pageSetup.columns || 1) === id} onClick={() => onUpdatePageSetup({ columns: id })}>
-                            <Icon className="w-3 h-3" />
-                            <span className="text-[10px]">{label}</span>
-                          </MiniBtn>
-                        ))}
-                      </div>
-                    </div>
-                    <BigBtn title="Sisipkan Breaks (Page, Column, Section)" label="Breaks" hasChevron disabled={disabledFormatting} active={openPopover === 'breaks'} icon={<SeparatorHorizontal className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={(e) => togglePopover('breaks', e.currentTarget)} />
-                    <div className="flex flex-col justify-between h-[62px]">
-                      <StackBtn title="Nomor Baris di Margin Kiri" label="No. Baris" active={Boolean(pageSetup.showLineNumbers)} icon={<Hash className="w-3 h-3" />} onClick={() => onUpdatePageSetup({ showLineNumbers: !pageSetup.showLineNumbers })} />
-                      <StackBtn title="Pemenggalan Kata (Hyphenation)" label="Hyphenation" active={Boolean(pageSetup.hyphenation)} icon={<span className="font-mono text-[9.5px] font-bold">a-b</span>} onClick={() => onUpdatePageSetup({ hyphenation: !pageSetup.hyphenation })} />
-                      <StackBtn title="Dialog Page Setup Lengkap" label="Kustom..." icon={<SlidersHorizontal className="w-3 h-3 text-[var(--m3-primary)]" />} onClick={onOpenPageSetupModal} />
-                    </div>
-                  </RibbonGroup>
-
-                  <RibbonGroup label="Paragraf (Indent & Spasi)">
-                    <div className="flex flex-col justify-center gap-1.5 py-0.5 text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)]">
-                      <div className="flex items-center gap-1">
-                        <label htmlFor="c-ind-l" className="w-9">Kiri</label>
-                        <input id="c-ind-l" type="number" min={0} max={6} step={0.5} value={pageSetup.paragraphIndentLeftCm ?? 0} onChange={(e) => onUpdatePageSetup({ paragraphIndentLeftCm: clampNum(e.target.value, 0, 6) })} className="w-12 h-[24px] rounded-md bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] px-1 font-mono text-[11px] text-[var(--m3-on-surface)]" />
-                        <span className="text-[9.5px]">cm</span>
-                        <label htmlFor="c-sp-b" className="w-9 ml-1">Sblm</label>
-                        <input id="c-sp-b" type="number" min={0} max={48} step={2} value={pageSetup.paragraphSpacingBeforePt ?? 0} onChange={(e) => onUpdatePageSetup({ paragraphSpacingBeforePt: clampNum(e.target.value, 0, 48) })} className="w-12 h-[24px] rounded-md bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] px-1 font-mono text-[11px] text-[var(--m3-on-surface)]" />
-                        <span className="text-[9.5px]">pt</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <label htmlFor="c-ind-r" className="w-9">Kanan</label>
-                        <input id="c-ind-r" type="number" min={0} max={6} step={0.5} value={pageSetup.paragraphIndentRightCm ?? 0} onChange={(e) => onUpdatePageSetup({ paragraphIndentRightCm: clampNum(e.target.value, 0, 6) })} className="w-12 h-[24px] rounded-md bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] px-1 font-mono text-[11px] text-[var(--m3-on-surface)]" />
-                        <span className="text-[9.5px]">cm</span>
-                        <label htmlFor="c-sp-a" className="w-9 ml-1">Ssdh</label>
-                        <input id="c-sp-a" type="number" min={0} max={48} step={2} value={pageSetup.paragraphSpacingAfterPt ?? 6} onChange={(e) => onUpdatePageSetup({ paragraphSpacingAfterPt: clampNum(e.target.value, 0, 48) })} className="w-12 h-[24px] rounded-md bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] px-1 font-mono text-[11px] text-[var(--m3-on-surface)]" />
-                        <span className="text-[9.5px]">pt</span>
-                      </div>
-                    </div>
-                  </RibbonGroup>
-
-                  <RibbonGroup label="Susun (Arrange)">
-                    <BigBtn title="Susun Objek (Wrap, Layer, Align, Rotate)" label="Arrange" hasChevron active={openPopover === 'arrangeMenu'} icon={<RotateCw className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={(e) => togglePopover('arrangeMenu', e.currentTarget)} />
-                    {onToggleSelectionPane && (
-                      <BigBtn title="Selection Pane (Layer Objek Visual)" label="Selection" active={selectionPaneOpen} icon={<Layers className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={onToggleSelectionPane} />
-                    )}
-                  </RibbonGroup>
-                </>
+      <>
+        <SimpleBtn
+          title="Atur Margin Halaman"
+          active={openPopover === 'margins'}
+          onClick={(e) => togglePopover('margins', e.currentTarget)}
+        >
+          <Ruler className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Margin</span>
+          <ChevronDown className="w-3 h-3 opacity-70" />
+        </SimpleBtn>
+        <SimpleBtn
+          title="Orientasi Halaman (Portrait / Landscape)"
+          active={openPopover === 'pageOrientation'}
+          onClick={(e) => togglePopover('pageOrientation', e.currentTarget)}
+        >
+          {pageSetup.orientation === 'landscape' ? (
+            <RectangleHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          ) : (
+            <RectangleVertical className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          )}
+          <span>Orientasi</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title="Ukuran Kertas (A4, F4, Letter, Legal, B5)"
+          active={openPopover === 'pageSize'}
+          onClick={(e) => togglePopover('pageSize', e.currentTarget)}
+        >
+          <FileSpreadsheet className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{pageSetup.paperSize}</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title="Tata Letak Kolom"
+          active={openPopover === 'pageColumns'}
+          onClick={(e) => togglePopover('pageColumns', e.currentTarget)}
+        >
+          <Columns2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Kolom</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title="Pemisah Halaman, Kolom & Bagian"
+          active={openPopover === 'breaks'}
+          onClick={(e) => togglePopover('breaks', e.currentTarget)}
+        >
+          <SeparatorHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Breaks</span>
+        </SimpleBtn>
+        <SimpleDivider />
+        <SimpleBtn
+          title="Bungkus Teks Objek"
+          active={openPopover === 'objWrap'}
+          onClick={(e) => togglePopover('objWrap', e.currentTarget)}
+        >
+          <WrapText className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Wrap</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title="Panel Seleksi Objek"
+          active={Boolean(selectionPaneOpen)}
+          onClick={() => onToggleSelectionPane?.()}
+        >
+          <Layers className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Seleksi</span>
+        </SimpleBtn>
+        <SimpleBtn title="Pengaturan Halaman Kustom" onClick={onOpenPageSetupModal}>
+          <SlidersHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Setup</span>
+        </SimpleBtn>
+      </>
     );
   }
 
   return (
-                <>
-                  <SimpleBtn title="Margin" active={openPopover === 'margins'} onClick={(e) => togglePopover('margins', e.currentTarget)}><SlidersHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" /><span>Margin</span></SimpleBtn>
-                  <SimpleBtn title="Portrait" active={pageSetup.orientation === 'portrait'} onClick={() => onUpdatePageSetup({ orientation: 'portrait' })}><RectangleVertical className="w-3.5 h-3.5" /></SimpleBtn>
-                  <SimpleBtn title="Landscape" active={pageSetup.orientation === 'landscape'} onClick={() => onUpdatePageSetup({ orientation: 'landscape' })}><RectangleHorizontal className="w-3.5 h-3.5" /></SimpleBtn>
-                  <select aria-label="Ukuran Kertas" value={pageSetup.paperSize} onChange={(e) => onUpdatePageSetup({ paperSize: e.target.value as PaperSizeKind })} className="h-7 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-semibold cursor-pointer">
-                    <option value="A4">A4</option><option value="F4">F4</option><option value="Letter">Letter</option><option value="Legal">Legal</option>
-                  </select>
-                  {([1, 2, 3] as ColumnLayout[]).map((col) => (
-                    <SimpleBtn key={col} title={`${col} Kolom`} active={(pageSetup.columns || 1) === col} onClick={() => onUpdatePageSetup({ columns: col })}><span>{col}K</span></SimpleBtn>
-                  ))}
-                  <SimpleBtn title="Breaks" disabled={disabledFormatting} active={openPopover === 'breaks'} onClick={(e) => togglePopover('breaks', e.currentTarget)}><SeparatorHorizontal className="w-3.5 h-3.5" /><span>Breaks</span></SimpleBtn>
-                  <SimpleBtn title="Arrange" active={openPopover === 'arrangeMenu'} onClick={(e) => togglePopover('arrangeMenu', e.currentTarget)}><RotateCw className="w-3.5 h-3.5" /><span>Arrange</span></SimpleBtn>
-                  {onToggleSelectionPane && <SimpleBtn title="Selection Pane" active={selectionPaneOpen} onClick={onToggleSelectionPane}><Layers className="w-3.5 h-3.5" /></SimpleBtn>}
-                </>
+    <>
+      <RibbonGroup
+        label="Penataan Halaman"
+        onDialogLaunch={onOpenPageSetupModal}
+        dialogLaunchTitle="Buka Dialog Pengaturan Halaman (Page Setup)"
+      >
+        <BigBtn
+          title="Margin Halaman (Normal, Sempit, Sedang, Lebar, Skripsi 4-4-3-3, Kustom)"
+          label="Margin"
+          hasChevron
+          active={openPopover === 'margins'}
+          icon={<Ruler className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('margins', e.currentTarget)}
+        />
+        <BigBtn
+          title="Orientasi Kertas (Portrait / Landscape)"
+          label="Orientasi"
+          hasChevron
+          active={openPopover === 'pageOrientation'}
+          icon={
+            pageSetup.orientation === 'landscape' ? (
+              <RectangleHorizontal className="w-5 h-5 text-[var(--m3-primary)]" />
+            ) : (
+              <RectangleVertical className="w-5 h-5 text-[var(--m3-primary)]" />
+            )
+          }
+          onClick={(e) => togglePopover('pageOrientation', e.currentTarget)}
+        />
+        <BigBtn
+          title="Ukuran Kertas (A4, F4/Folio, Letter, Legal, B5, Kustom)"
+          label="Ukuran"
+          hasChevron
+          active={openPopover === 'pageSize'}
+          icon={<FileSpreadsheet className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('pageSize', e.currentTarget)}
+        />
+        <BigBtn
+          title="Kolom Teks (1, 2, 3, Kiri 1:2, Kanan 2:1)"
+          label="Kolom"
+          hasChevron
+          active={openPopover === 'pageColumns'}
+          icon={<Columns2 className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('pageColumns', e.currentTarget)}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Pemisah Halaman, Kolom & Section Breaks"
+            label="Pemisah"
+            hasChevron
+            active={openPopover === 'breaks'}
+            icon={<SeparatorHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('breaks', e.currentTarget)}
+          />
+          <StackBtn
+            title="Nomor Baris Margin Kiri (Tidak Ada, Berkelanjutan, Ulangi Tiap Halaman)"
+            label="Nomor Baris"
+            hasChevron
+            active={Boolean(pageSetup.showLineNumbers) || openPopover === 'lineNumbers'}
+            icon={<Hash className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('lineNumbers', e.currentTarget)}
+          />
+          <StackBtn
+            title="Pemenggalan Kata Otomatis (Hyphenation)"
+            label="Pemenggalan"
+            hasChevron
+            active={Boolean(pageSetup.hyphenation) || openPopover === 'hyphenationMenu'}
+            icon={<MoveHorizontal className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('hyphenationMenu', e.currentTarget)}
+          />
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup
+        label="Paragraf"
+        onDialogLaunch={() => (onOpenParagraphModal ? onOpenParagraphModal() : onOpenPageSetupModal())}
+        dialogLaunchTitle="Buka Dialog Paragraf Detail"
+      >
+        <div className="flex items-center gap-2.5 text-[11px] font-medium text-[var(--m3-on-surface)]">
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center justify-between gap-1.5">
+              <span className="text-[var(--m3-on-surface-variant)] text-[10.5px]">Kiri (cm)</span>
+              <input
+                type="number"
+                step={0.2}
+                min={0}
+                max={6}
+                aria-label="Indentasi Kiri (cm)"
+                value={pageSetup.paragraphIndentLeftCm ?? 0}
+                onChange={(e) =>
+                  onUpdatePageSetup({ paragraphIndentLeftCm: clampNum(e.target.value, 0, 6) })
+                }
+                className="h-6 w-14 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-mono tabular-nums"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-1.5">
+              <span className="text-[var(--m3-on-surface-variant)] text-[10.5px]">Kanan (cm)</span>
+              <input
+                type="number"
+                step={0.2}
+                min={0}
+                max={6}
+                aria-label="Indentasi Kanan (cm)"
+                value={pageSetup.paragraphIndentRightCm ?? 0}
+                onChange={(e) =>
+                  onUpdatePageSetup({ paragraphIndentRightCm: clampNum(e.target.value, 0, 6) })
+                }
+                className="h-6 w-14 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-mono tabular-nums"
+              />
+            </label>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center justify-between gap-1.5">
+              <span className="text-[var(--m3-on-surface-variant)] text-[10.5px]">Sblm (pt)</span>
+              <input
+                type="number"
+                step={2}
+                min={0}
+                max={36}
+                aria-label="Spasi Sebelum Paragraf (pt)"
+                value={pageSetup.paragraphSpacingBeforePt ?? 0}
+                onChange={(e) =>
+                  onUpdatePageSetup({ paragraphSpacingBeforePt: clampNum(e.target.value, 0, 36) })
+                }
+                className="h-6 w-14 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-mono tabular-nums"
+              />
+            </label>
+            <label className="flex items-center justify-between gap-1.5">
+              <span className="text-[var(--m3-on-surface-variant)] text-[10.5px]">Ssdh (pt)</span>
+              <input
+                type="number"
+                step={2}
+                min={0}
+                max={36}
+                aria-label="Spasi Sesudah Paragraf (pt)"
+                value={pageSetup.paragraphSpacingAfterPt ?? 6}
+                onChange={(e) =>
+                  onUpdatePageSetup({ paragraphSpacingAfterPt: clampNum(e.target.value, 0, 36) })
+                }
+                className="h-6 w-14 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-outline-variant)] px-1.5 text-[11px] font-mono tabular-nums"
+              />
+            </label>
+          </div>
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Atur Objek">
+        <BigBtn
+          title="Posisi Objek di Halaman (Grid 9 Posisi + Sejajar Teks)"
+          label="Posisi"
+          hasChevron
+          active={openPopover === 'objPosition'}
+          icon={<LayoutGrid className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('objPosition', e.currentTarget)}
+        />
+        <BigBtn
+          title="Bungkus Teks Objek (Sejajar, Square, Tight, Belakang, Depan)"
+          label="Bungkus"
+          hasChevron
+          active={openPopover === 'objWrap'}
+          icon={<WrapText className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('objWrap', e.currentTarget)}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Majukan Objek ke Lapisan Lebih Depan (Bring Forward)"
+            label="Majukan"
+            icon={<ArrowUpFromLine className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={() => onArrangeMedia?.('forward')}
+          />
+          <StackBtn
+            title="Mundurkan Objek ke Lapisan Lebih Belakang (Send Backward)"
+            label="Mundurkan"
+            icon={<ArrowDownToLine className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={() => onArrangeMedia?.('backward')}
+          />
+          <StackBtn
+            title="Panel Seleksi (Daftar Layer Objek Visual)"
+            label="Panel Seleksi"
+            active={Boolean(selectionPaneOpen)}
+            icon={<Layers className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={() => onToggleSelectionPane?.()}
+          />
+        </div>
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Ratakan Objek (Kiri, Tengah, Kanan, Atas, Tengah Vertikal, Bawah)"
+            label="Ratakan"
+            hasChevron
+            active={openPopover === 'objAlign'}
+            icon={<AlignHorizontalJustifyCenter className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('objAlign', e.currentTarget)}
+          />
+          <StackBtn
+            title="Kelompokkan / Pisahkan Objek (Group / Ungroup)"
+            label="Grup"
+            hasChevron
+            active={openPopover === 'objGroup'}
+            icon={<Group className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('objGroup', e.currentTarget)}
+          />
+          <StackBtn
+            title="Putar & Balik Objek (90° Kanan/Kiri, Balik Vertikal/Horizontal)"
+            label="Putar"
+            hasChevron
+            active={openPopover === 'objRotate'}
+            icon={<RotateCw className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('objRotate', e.currentTarget)}
+          />
+        </div>
+      </RibbonGroup>
+    </>
   );
 };

@@ -69,7 +69,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label="Page Setup dan Tata Letak Halaman"
@@ -104,8 +104,8 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
             {/* Paper Size */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {(['A4', 'F4', 'Letter', 'Legal'] as PaperSizeKind[]).map((sizeKey) => {
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {(['A4', 'F4', 'Letter', 'Legal', 'B5'] as PaperSizeKind[]).map((sizeKey) => {
                 const info = PAPER_SIZES_MM[sizeKey];
                 const active = draft.paperSize === sizeKey;
                 return (

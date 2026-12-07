@@ -234,3 +234,84 @@ export async function initDocumentStorage(
     migrated,
   };
 }
+
+const PINNED_DOCS_KEY = 'awandocs_pinned_doc_ids_v1';
+
+export function getPinnedDocumentIds(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(PINNED_DOCS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function togglePinDocumentId(id: string): string[] {
+  const current = getPinnedDocumentIds();
+  const next = current.includes(id) ? current.filter((x) => x !== id) : [id, ...current];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(PINNED_DOCS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  return next;
+}
+
+export async function estimateStorageUsage(): Promise<{
+  docCount: number;
+  usedBytes: number;
+  quotaBytes: number | null;
+}> {
+  const docs = await getAllDocumentsFromIndexedDB();
+  const serializedBytes = docs.reduce((sum, d) => {
+    try {
+      return sum + new Blob([JSON.stringify(d)]).size;
+    } catch {
+      return sum;
+    }
+  }, 0);
+  let quotaBytes: number | null = null;
+  try {
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      if (typeof est.quota === 'number') quotaBytes = est.quota;
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    docCount: docs.length,
+    usedBytes: serializedBytes,
+    quotaBytes,
+  };
+}
+
+export async function clearAllLocalDocumentData(): Promise<void> {
+  if (hasIndexedDb()) {
+    const db = await openDocumentsDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        reject(tx.error || new Error('Gagal menghapus IndexedDB.'));
+      };
+    });
+  }
+  if (typeof window !== 'undefined') {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith('awandocs_')) keysToRemove.push(k);
+    }
+    keysToRemove.forEach((k) => window.localStorage.removeItem(k));
+  }
+}

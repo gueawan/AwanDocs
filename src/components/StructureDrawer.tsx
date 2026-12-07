@@ -24,6 +24,7 @@ interface StructureDrawerProps {
   pageMap: Record<string, PageNumberInfo>;
   progress: SectionProgressSummary;
   onSelectSection: (id: string) => void;
+  onRenameSection?: (id: string, newTitle: string) => void;
   onOpenAddModal: () => void;
   onReorderSection: (id: string, dir: 'up' | 'down') => void;
   onDeleteSection: (id: string) => void;
@@ -57,11 +58,31 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
   pageMap,
   progress,
   onSelectSection,
+  onRenameSection,
   onOpenAddModal,
   onReorderSection,
   onDeleteSection,
 }) => {
   const [collapsedBabs, setCollapsedBabs] = useState<Record<string, boolean>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingDraft, setEditingDraft] = useState<string>('');
+
+  const startInlineRename = (id: string, currentTitle: string) => {
+    if (!onRenameSection) return;
+    setEditingId(id);
+    setEditingDraft(currentTitle);
+  };
+
+  const commitInlineRename = () => {
+    if (editingId && onRenameSection) {
+      const cleaned = editingDraft.replace(/\s+/g, ' ').trim();
+      if (cleaned) {
+        onRenameSection(editingId, cleaned);
+      }
+    }
+    setEditingId(null);
+    setEditingDraft('');
+  };
 
   const toggleBab = (babId: string) => {
     setCollapsedBabs((prev) => ({ ...prev, [babId]: !prev[babId] }));
@@ -77,13 +98,13 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
       {/* Solid dark scrim on mobile/tablet (zero blur) */}
       <div
         onClick={onCloseMobile}
-        className="no-print fixed inset-0 bg-black/40 z-30 lg:hidden"
+        className="no-print m3-backdrop-animate fixed inset-0 bg-black/40 z-30 lg:hidden"
         aria-hidden="true"
       />
 
       <aside
         aria-label="Struktur Dokumen"
-        className="no-print fixed lg:static inset-y-0 left-0 z-40 lg:z-10 w-[288px] max-w-[85vw] shrink-0 bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
+        className="no-print m3-slide-in-left fixed lg:static inset-y-0 left-0 z-40 lg:z-10 w-[288px] max-w-[85vw] shrink-0 bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
       >
         {/* Drawer Header + Completion Progress Bar */}
         <div className="px-4 pt-3.5 pb-3 bg-[var(--m3-surface-container-low)] border-b border-[var(--m3-outline-variant)] space-y-2">
@@ -168,25 +189,50 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                     </span>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectSection(section.id);
-                      onCloseMobile();
-                    }}
-                    className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 text-left py-0.5 pl-1 text-[12px] leading-snug truncate cursor-pointer ${
-                      isActive
-                        ? 'font-bold text-[var(--m3-on-secondary-container)]'
-                        : !isFilled
-                        ? 'font-normal text-[var(--m3-on-surface-variant)]'
-                        : section.kind === 'bab'
-                        ? 'font-semibold text-[var(--m3-on-surface)]'
-                        : 'font-medium text-[var(--m3-on-surface)]'
-                    }`}
-                    title={section.title}
-                  >
-                    {section.title}
-                  </button>
+                  {editingId === section.id ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      aria-label={`Ubah nama ${section.title}`}
+                      value={editingDraft}
+                      onChange={(e) => setEditingDraft(e.target.value)}
+                      onBlur={commitInlineRename}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          commitInlineRename();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setEditingId(null);
+                        }
+                      }}
+                      className="flex-1 min-w-0 h-7 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-primary)] px-1.5 text-[12px] font-semibold focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/40"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectSection(section.id);
+                        onCloseMobile();
+                      }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        startInlineRename(section.id, section.title);
+                      }}
+                      className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 text-left py-0.5 pl-1 text-[12px] leading-snug truncate cursor-pointer ${
+                        isActive
+                          ? 'font-bold text-[var(--m3-on-secondary-container)]'
+                          : !isFilled
+                          ? 'font-normal text-[var(--m3-on-surface-variant)]'
+                          : section.kind === 'bab'
+                          ? 'font-semibold text-[var(--m3-on-surface)]'
+                          : 'font-medium text-[var(--m3-on-surface)]'
+                      }`}
+                      title={`${section.title} (Klik ganda untuk mengganti nama)`}
+                    >
+                      {section.title}
+                    </button>
+                  )}
 
                   <div className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 shrink-0">
                     {canReorder && (
@@ -260,24 +306,49 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                 className="absolute -left-3 top-1/2 w-3 h-px bg-[var(--m3-outline-variant)]"
                               />
 
-                              <button
-                                type="button"
-                                tabIndex={isCollapsed ? -1 : 0}
-                                onClick={() => {
-                                  onSelectSection(child.id);
-                                  onCloseMobile();
-                                }}
-                                className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 text-left py-0.5 text-[11.5px] leading-snug truncate cursor-pointer ${
-                                  childActive
-                                    ? 'font-semibold text-[var(--m3-on-secondary-container)]'
-                                    : childFilled
-                                    ? 'font-medium text-[var(--m3-on-surface)]'
-                                    : 'font-normal text-[var(--m3-on-surface-variant)]'
-                                }`}
-                                title={child.title}
-                              >
-                                {child.title}
-                              </button>
+                              {editingId === child.id ? (
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  aria-label={`Ubah nama ${child.title}`}
+                                  value={editingDraft}
+                                  onChange={(e) => setEditingDraft(e.target.value)}
+                                  onBlur={commitInlineRename}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      commitInlineRename();
+                                    } else if (e.key === 'Escape') {
+                                      e.preventDefault();
+                                      setEditingId(null);
+                                    }
+                                  }}
+                                  className="flex-1 min-w-0 h-6 rounded-md bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border border-[var(--m3-primary)] px-1.5 text-[11.5px] font-semibold focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/40"
+                                />
+                              ) : (
+                                <button
+                                  type="button"
+                                  tabIndex={isCollapsed ? -1 : 0}
+                                  onClick={() => {
+                                    onSelectSection(child.id);
+                                    onCloseMobile();
+                                  }}
+                                  onDoubleClick={(e) => {
+                                    e.stopPropagation();
+                                    startInlineRename(child.id, child.title);
+                                  }}
+                                  className={`flex-1 min-w-0 min-h-[44px] sm:min-h-0 text-left py-0.5 text-[11.5px] leading-snug truncate cursor-pointer ${
+                                    childActive
+                                      ? 'font-semibold text-[var(--m3-on-secondary-container)]'
+                                      : childFilled
+                                      ? 'font-medium text-[var(--m3-on-surface)]'
+                                      : 'font-normal text-[var(--m3-on-surface-variant)]'
+                                  }`}
+                                  title={`${child.title} (Klik ganda untuk mengganti nama)`}
+                                >
+                                  {child.title}
+                                </button>
+                              )}
 
                               <div className="hidden group-hover:flex group-focus-within:flex items-center gap-0.5 shrink-0">
                                 <button

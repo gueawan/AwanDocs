@@ -106,6 +106,7 @@ export const PAPER_SIZES_MM: Record<PaperSizeKind, PaperDimensionMm> = {
   F4: { label: 'F4 / Folio (21,5 × 33 cm)', widthMm: 215, heightMm: 330 },
   Letter: { label: 'Letter (21,59 × 27,94 cm)', widthMm: 215.9, heightMm: 279.4 },
   Legal: { label: 'Legal (21,59 × 35,56 cm)', widthMm: 215.9, heightMm: 355.6 },
+  B5: { label: 'B5 (17,6 × 25 cm)', widthMm: 176, heightMm: 250 },
 };
 
 export function formatCmFromMm(mm: number): string {
@@ -1223,4 +1224,65 @@ export function getFontCssStack(fontFamily: string): string {
     (f) => f.value.toLowerCase() === (fontFamily || '').toLowerCase()
   );
   return found ? found.cssStack : `'${fontFamily || 'Times New Roman'}', 'Newsreader', Times, serif`;
+}
+
+/**
+ * Parses BibTeX (.bib) or RIS (.ris) citation text into BibliographyItem payloads.
+ */
+export function parseBibTexOrRis(raw: string): Array<Omit<BibliographyItem, 'id'>> {
+  const text = raw.trim();
+  if (!text) return [];
+  const results: Array<Omit<BibliographyItem, 'id'>> = [];
+
+  if (/^TY\s*-/m.test(text)) {
+    const blocks = text.split(/\nER\s*-[^\n]*/i);
+    for (const block of blocks) {
+      if (!block.trim()) continue;
+      const authors: string[] = [];
+      let title = '';
+      let year = '';
+      let publisher = '';
+      for (const line of block.split(/\r?\n/)) {
+        const m = line.match(/^([A-Z0-9]{2})\s*-\s*(.+)$/);
+        if (!m) continue;
+        const [, tag, val] = m;
+        const cleanVal = val.trim();
+        if (tag === 'AU' || tag === 'A1') authors.push(cleanVal);
+        else if ((tag === 'TI' || tag === 'T1') && !title) title = cleanVal;
+        else if ((tag === 'PY' || tag === 'Y1') && !year) year = cleanVal.slice(0, 4);
+        else if ((tag === 'PB' || tag === 'JO' || tag === 'T2') && !publisher) publisher = cleanVal;
+      }
+      if (title || authors.length > 0) {
+        results.push({
+          author: authors.join('; ') || 'Anonim',
+          year: year || String(new Date().getFullYear()),
+          title: title || 'Tanpa Judul',
+          publisher: publisher || 'Sumber Akademik',
+        });
+      }
+    }
+    return results;
+  }
+
+  const entries = text.split(/(?=@\w+\s*\{)/g).filter((b) => b.trim().startsWith('@'));
+  for (const entry of entries) {
+    const readField = (name: string): string => {
+      const re = new RegExp(`\\b${name}\\s*=\\s*(?:\\{([\\s\\S]*?)\\}|"([\\s\\S]*?)"|(\\d{4}))`, 'i');
+      const m = entry.match(re);
+      return (m?.[1] || m?.[2] || m?.[3] || '').replace(/\s+/g, ' ').replace(/[{}]/g, '').trim();
+    };
+    const title = readField('title');
+    const author = readField('author');
+    const year = readField('year') || String(new Date().getFullYear());
+    const publisher = readField('publisher') || readField('journal') || readField('booktitle') || 'Sumber Akademik';
+    if (title || author) {
+      results.push({
+        author: author || 'Anonim',
+        year,
+        title: title || 'Tanpa Judul',
+        publisher,
+      });
+    }
+  }
+  return results;
 }

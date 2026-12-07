@@ -872,3 +872,500 @@ export function createDocumentFromTemplate(kind: TemplateKind): AwanDocument {
     mailMergeRecipients: DEFAULT_MAIL_MERGE_RECIPIENTS.map((r) => ({ ...r })),
   };
 }
+
+/* ============================================================================
+   BACKSTAGE FULL TEMPLATE GALLERY (19 Siap Pakai across 6 Categories)
+   ============================================================================ */
+export type TemplateCategory =
+  | 'Semua'
+  | 'Akademik'
+  | 'Surat'
+  | 'CV & Lamaran'
+  | 'Bisnis'
+  | 'Brosur & Flyer'
+  | 'Kalender & Jadwal';
+
+export type GalleryTemplateId =
+  | 'kosong'
+  | 'kosong_tunggal'
+  | 'panduan_cepat'
+  | 'makalah'
+  | 'laporan'
+  | 'skripsi'
+  | 'proposal'
+  | 'soal_ujian'
+  | 'daftar_isi_pertama'
+  | 'cv_modern'
+  | 'cv_kreatif'
+  | 'surat_lamaran'
+  | 'surat_resmi'
+  | 'surat_undangan'
+  | 'surat_permohonan'
+  | 'notulensi_rapat'
+  | 'invoice_bisnis'
+  | 'brosur_acara'
+  | 'kalender_bulanan';
+
+export interface GalleryTemplateInfo {
+  id: GalleryTemplateId;
+  name: string;
+  subtitle: string;
+  category: Exclude<TemplateCategory, 'Semua'>;
+  accentHex: string;
+  badge?: string;
+  quickHome?: boolean;
+  isBlankHero?: boolean;
+}
+
+export const TEMPLATE_CATEGORIES: TemplateCategory[] = [
+  'Semua',
+  'Akademik',
+  'Surat',
+  'CV & Lamaran',
+  'Bisnis',
+  'Brosur & Flyer',
+  'Kalender & Jadwal',
+];
+
+export const TEMPLATE_GALLERY: GalleryTemplateInfo[] = [
+  {
+    id: 'kosong',
+    name: 'Dokumen Kosong',
+    subtitle: 'Kanvas A4 bersih siap ketik',
+    category: 'Akademik',
+    accentHex: '#0B57D0',
+    quickHome: true,
+    isBlankHero: true,
+  },
+  {
+    id: 'kosong_tunggal',
+    name: 'Spasi Tunggal (Kosong)',
+    subtitle: 'Dokumen kosong rapat 1.0 tanpa jarak paragraf',
+    category: 'Akademik',
+    accentHex: '#334155',
+    isBlankHero: true,
+  },
+  {
+    id: 'panduan_cepat',
+    name: 'Panduan Cepat AwanDocs',
+    subtitle: 'Tur singkat fitur editor, Ribbon, dan ekspor .docx',
+    category: 'Bisnis',
+    accentHex: '#0B57D0',
+    badge: 'Tur',
+    quickHome: true,
+  },
+  {
+    id: 'makalah',
+    name: 'Makalah Ilmiah',
+    subtitle: 'Cover + Metadata Otomatis + 3 Bab + Pustaka',
+    category: 'Akademik',
+    accentHex: '#0B57D0',
+    badge: 'Populer',
+    quickHome: true,
+  },
+  {
+    id: 'skripsi',
+    name: 'Skripsi / Tugas Akhir',
+    subtitle: 'Format 4-4-3-3 cm + 8 Halaman Depan + 5 Bab',
+    category: 'Akademik',
+    accentHex: '#1D4ED8',
+    badge: 'Lengkap',
+  },
+  {
+    id: 'proposal',
+    name: 'Proposal Penelitian / Kegiatan',
+    subtitle: 'Cover, Persetujuan, Daftar Isi & 3 Bab Inti',
+    category: 'Akademik',
+    accentHex: '#2563EB',
+  },
+  {
+    id: 'laporan',
+    name: 'Laporan Praktikum',
+    subtitle: 'Metode, Hasil Pengamatan, Tabel Analisis & Penutup',
+    category: 'Akademik',
+    accentHex: '#0F766E',
+  },
+  {
+    id: 'soal_ujian',
+    name: 'Naskah Soal Ujian (2 Kolom)',
+    subtitle: 'Kop 1 kolom + Butir soal 2 kolom siap cetak F4',
+    category: 'Akademik',
+    accentHex: '#475569',
+  },
+  {
+    id: 'daftar_isi_pertama',
+    name: 'Dokumen Daftar Isi Cepat',
+    subtitle: 'Struktur bab & daftar isi otomatis siap isi',
+    category: 'Akademik',
+    accentHex: '#0284C7',
+    quickHome: true,
+  },
+  {
+    id: 'cv_modern',
+    name: 'CV Modern ATS-Friendly',
+    subtitle: 'Tata letak bersih terbaca sistem rekrutmen ATS',
+    category: 'CV & Lamaran',
+    accentHex: '#0B57D0',
+    badge: 'ATS',
+    quickHome: true,
+  },
+  {
+    id: 'cv_kreatif',
+    name: 'CV Kreatif Minimalis',
+    subtitle: 'Aksen warna elegan untuk portofolio & desain',
+    category: 'CV & Lamaran',
+    accentHex: '#6750A4',
+  },
+  {
+    id: 'surat_lamaran',
+    name: 'Surat Lamaran Kerja',
+    subtitle: 'Format formal Indonesia rapi beserta daftar lampiran',
+    category: 'CV & Lamaran',
+    accentHex: '#146C2E',
+  },
+  {
+    id: 'surat_resmi',
+    name: 'Surat Resmi / Instansi (Kop)',
+    subtitle: 'Kop surat bergaris ganda, nomor, perihal & stempel',
+    category: 'Surat',
+    accentHex: '#1E3A8A',
+  },
+  {
+    id: 'surat_undangan',
+    name: 'Surat Undangan / Edaran',
+    subtitle: 'Undangan rapat atau acara lengkap blok waktu & tempat',
+    category: 'Surat',
+    accentHex: '#0F766E',
+  },
+  {
+    id: 'surat_permohonan',
+    name: 'Surat Permohonan / Izin',
+    subtitle: 'Template izin penelitian, magang, atau peminjaman',
+    category: 'Surat',
+    accentHex: '#9C4146',
+  },
+  {
+    id: 'notulensi_rapat',
+    name: 'Notulensi Rapat (MoM)',
+    subtitle: 'Agenda, daftar hadir, keputusan & tabel tindak lanjut',
+    category: 'Bisnis',
+    accentHex: '#0B57D0',
+  },
+  {
+    id: 'invoice_bisnis',
+    name: 'Invoice / Faktur Bisnis',
+    subtitle: 'Rincian tagihan, subtotal, pajak & info transfer',
+    category: 'Bisnis',
+    accentHex: '#146C2E',
+  },
+  {
+    id: 'brosur_acara',
+    name: 'Brosur / Flyer Acara',
+    subtitle: 'Layout 2 kolom promosi seminar, workshop, atau lomba',
+    category: 'Brosur & Flyer',
+    accentHex: '#EA580C',
+  },
+  {
+    id: 'kalender_bulanan',
+    name: 'Kalender Bulanan (Jadwal)',
+    subtitle: 'Grid kalender 7 hari + kolom catatan target bulanan',
+    category: 'Kalender & Jadwal',
+    accentHex: '#7C3AED',
+  },
+];
+
+function buildSinglePageCustomDoc(options: {
+  title: string;
+  sectionTitle: string;
+  contentHtml: string;
+  authorName?: string;
+  pageSetupPatch?: Partial<PageSetupConfig>;
+}): AwanDocument {
+  const now = new Date().toISOString();
+  return {
+    id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    templateKind: 'kosong',
+    updatedAt: now,
+    metadata: createBaseMetadata({
+      projectTitle: options.title,
+      documentTitle: options.title.toUpperCase(),
+      documentType: 'DOKUMEN',
+      purposeStatement: '',
+      ...(options.authorName ? { authorName: options.authorName } : {}),
+    }),
+    pageSetup: createBasePageSetup({
+      margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 },
+      pageNumberingScheme: 'arabic',
+      defaultLineSpacing: 1.15,
+      defaultFontFamily: 'Calibri',
+      defaultFontSizePt: 11,
+      ...(options.pageSetupPatch || {}),
+    }),
+    citationStyle: 'APA',
+    headerText: '',
+    footerText: '',
+    sections: [
+      {
+        id: 'sec-main',
+        title: options.sectionTitle,
+        kind: 'bab',
+        region: 'body',
+        contentHtml: options.contentHtml,
+        removable: false,
+      },
+    ],
+    bibliography: [],
+    comments: [],
+    trackChangesEnabled: false,
+    mailMergeRecipients: DEFAULT_MAIL_MERGE_RECIPIENTS.map((r) => ({ ...r })),
+  };
+}
+
+export function createDocumentFromGalleryTemplate(
+  templateId: GalleryTemplateId,
+  authorName?: string
+): AwanDocument {
+  const cleanAuthor = authorName?.trim() || 'Raka Pratama Putra';
+  const baseKinds: TemplateKind[] = ['skripsi', 'proposal', 'makalah', 'laporan', 'soal_ujian', 'kosong'];
+  if ((baseKinds as string[]).includes(templateId)) {
+    const doc = createDocumentFromTemplate(templateId as TemplateKind);
+    if (authorName?.trim()) {
+      doc.metadata.authorName = authorName.trim();
+    }
+    return doc;
+  }
+
+  switch (templateId) {
+    case 'kosong_tunggal':
+      return buildSinglePageCustomDoc({
+        title: 'Dokumen Spasi Tunggal',
+        sectionTitle: 'HALAMAN UTAMA',
+        authorName: cleanAuthor,
+        pageSetupPatch: {
+          defaultLineSpacing: 1.0,
+          paragraphSpacingBeforePt: 0,
+          paragraphSpacingAfterPt: 0,
+          defaultFontFamily: 'Times New Roman',
+          defaultFontSizePt: 12,
+        },
+        contentHtml: '<p class="no-indent">Mulai mengetik dengan spasi tunggal rapat di sini...</p>',
+      });
+
+    case 'panduan_cepat':
+      return buildSinglePageCustomDoc({
+        title: 'Panduan Cepat AwanDocs',
+        sectionTitle: 'SELAMAT DATANG DI AWANDOCS',
+        authorName: cleanAuthor,
+        contentHtml: `<aside class="academic-textbox"><p class="no-indent"><strong>Halo, ${cleanAuthor}!</strong> Dokumen ini adalah tur singkat agar Anda bisa langsung memanfaatkan fitur AwanDocs setara Microsoft Word langsung dari browser.</p></aside>
+<h2>1. Struktur Otomatis &amp; Ribbon 10 Tab</h2>
+<p class="no-indent">Gunakan <strong>Panel Struktur Dokumen</strong> di sisi kiri untuk menambah Bab/Sub-bab, sementara <strong>Daftar Isi, Daftar Gambar, dan Daftar Tabel</strong> terhitung otomatis.</p>
+<h2>2. Format Akademik &amp; Ekspor .DOCX</h2>
+<p class="no-indent">Semua dokumen tersimpan otomatis di <strong>IndexedDB lokal browser</strong> Anda. Klik <strong>Ekspor → Microsoft Word (.docx)</strong> kapan saja untuk membuka dokumen di MS Word tanpa merusak margin 4-4-3-3 cm.</p>
+<h2>3. Pintasan Keyboard Penting</h2>
+<table class="academic-table"><thead><tr><th>Pintasan</th><th>Fungsi</th></tr></thead><tbody><tr><td><code>Ctrl + B / I / U</code></td><td>Tebal, Miring, Garis Bawah</td></tr><tr><td><code>Ctrl + Shift + V</code></td><td>Tempel Teks Polos (Smart Paste)</td></tr><tr><td><code>Alt + Q</code></td><td>Cari Cepat Alat atau Teks</td></tr><tr><td><code>Ctrl + Z / Y</code></td><td>Undo &amp; Redo Riwayat Suntingan</td></tr></tbody></table><p><br/></p>`,
+      });
+
+    case 'daftar_isi_pertama': {
+      const now = new Date().toISOString();
+      return {
+        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        templateKind: 'makalah',
+        updatedAt: now,
+        metadata: createBaseMetadata({
+          projectTitle: 'Dokumen Daftar Isi Cepat',
+          documentTitle: 'DOKUMEN TERSTRUKTUR DENGAN DAFTAR ISI OTOMATIS',
+          documentType: 'DOKUMEN',
+          authorName: cleanAuthor,
+        }),
+        pageSetup: createBasePageSetup({ margins: { top: 3, left: 3, bottom: 3, right: 3 } }),
+        citationStyle: 'APA',
+        headerText: '',
+        footerText: '',
+        sections: [
+          { id: 'sec-toc', title: 'DAFTAR ISI', kind: 'daftar_isi', region: 'front', contentHtml: '' },
+          { id: 'sec-b1', title: 'BAB I PENDAHULUAN', kind: 'bab', region: 'body', contentHtml: '<p>Tuliskan ringkasan latar belakang dan tujuan dokumen Anda di sini.</p>' },
+          { id: 'sec-b1-1', title: '1.1 Tujuan Dokumen', kind: 'subbab', region: 'body', parentId: 'sec-b1', contentHtml: '<p>Jelaskan target utama yang ingin dicapai pada bagian ini.</p>' },
+          { id: 'sec-b2', title: 'BAB II PEMBAHASAN UTAMA', kind: 'bab', region: 'body', contentHtml: '<p>Uraikan pokok bahasan utama secara terstruktur. Nomor halaman pada Daftar Isi akan otomatis diperbarui.</p>' },
+          { id: 'sec-b3', title: 'BAB III KESIMPULAN', kind: 'bab', region: 'body', contentHtml: '<p>Rangkum poin penting dan rekomendasi tindak lanjut di sini.</p>' },
+        ],
+        bibliography: [],
+        comments: [],
+        trackChangesEnabled: false,
+        mailMergeRecipients: DEFAULT_MAIL_MERGE_RECIPIENTS.map((r) => ({ ...r })),
+      };
+    }
+
+    case 'cv_modern':
+      return buildSinglePageCustomDoc({
+        title: `CV ATS - ${cleanAuthor}`,
+        sectionTitle: cleanAuthor.toUpperCase(),
+        authorName: cleanAuthor,
+        pageSetupPatch: { margins: { top: 2, left: 2, bottom: 2, right: 2 }, defaultFontFamily: 'Calibri', defaultFontSizePt: 11 },
+        contentHtml: `<p class="no-indent" style="text-align:center;color:#334155;">Yogyakarta, Indonesia · email@domain.com · +62 812-3456-7890 · linkedin.com/in/username</p>
+<hr/>
+<h2>RINGKASAN PROFESIONAL</h2>
+<p class="no-indent">Lulusan Teknik Informatika dengan pengalaman membangun aplikasi web modern menggunakan React, TypeScript, dan integrasi API. Terbiasa bekerja kolaboratif, disiplin tenggat waktu, serta berorientasi pada kualitas produk.</p>
+<h2>PENGALAMAN KERJA &amp; PROYEK</h2>
+<p class="no-indent"><strong>Frontend Developer Intern · PT Teknologi Nusantara</strong> (Jan 2025 - Jun 2025)</p>
+<ul><li>Mengembangkan modul antarmuka dashboard analitik yang meningkatkan kecepatan muat halaman sebesar 35%.</li><li>Berkolaborasi dengan tim desain UI/UX dalam menjaga konsistensi komponen dan aksesibilitas.</li></ul>
+<h2>PENDIDIKAN</h2>
+<p class="no-indent"><strong>S1 Teknik Informatika · Universitas Nusantara Teknologi</strong> (2022 - 2026) · IPK 3.85/4.00</p>
+<h2>KEAHLIAN UTAMA</h2>
+<p class="no-indent"><strong>Teknis:</strong> TypeScript, React, Tailwind CSS, Node.js, SQL, Git · <strong>Bahasa:</strong> Indonesia (Aktif), Inggris (Menengah-Atas)</p>`,
+      });
+
+    case 'cv_kreatif':
+      return buildSinglePageCustomDoc({
+        title: `CV Kreatif - ${cleanAuthor}`,
+        sectionTitle: cleanAuthor.toUpperCase(),
+        authorName: cleanAuthor,
+        pageSetupPatch: {
+          margins: { top: 2, left: 2, bottom: 2, right: 2 },
+          defaultFontFamily: 'Plus Jakarta Sans',
+          defaultFontSizePt: 10.5,
+          docAccentColor: 'violet',
+        },
+        contentHtml: `<aside class="academic-textbox"><p class="no-indent"><strong>UI/UX Designer &amp; Creative Technologist</strong><br/>Portofolio: portfolio.id · email@domain.com · @username · Jakarta / Remote</p></aside>
+<h2>TENTANG SAYA</h2>
+<p class="no-indent">Merancang produk digital yang ramah pengguna, bersih secara visual, dan siap masuk produksi. Fokus pada sistem desain, riset pengguna, serta prototipe interaktif.</p>
+<h2>SOROTAN PORTOFOLIO</h2>
+<table class="academic-table"><thead><tr><th>Proyek</th><th>Peran</th><th>Dampak</th></tr></thead><tbody><tr><td>Redesign Aplikasi Akademik</td><td>Lead UI Designer</td><td>Skor SUS naik dari 64 ke 86</td></tr><tr><td>Design System Korporat</td><td>System Architect</td><td>Mempercepat implementasi 2x lipat</td></tr></tbody></table>
+<h2>PENGHARGAAN &amp; SERTIFIKASI</h2>
+<ul><li>Juara 1 Kompetisi Desain Antarmuka Mahasiswa Nasional 2025</li><li>Google UX Design Professional Certificate</li></ul>`,
+      });
+
+    case 'surat_lamaran':
+      return buildSinglePageCustomDoc({
+        title: `Surat Lamaran Kerja - ${cleanAuthor}`,
+        sectionTitle: 'SURAT LAMARAN KERJA',
+        authorName: cleanAuthor,
+        pageSetupPatch: { defaultFontFamily: 'Times New Roman', defaultFontSizePt: 12, defaultLineSpacing: 1.35 },
+        contentHtml: `<p class="no-indent" style="text-align:right;">Yogyakarta, 15 Juni 2026</p>
+<p class="no-indent"><strong>Perihal:</strong> Lamaran Pekerjaan Posisi Software Engineer<br/><strong>Lampiran:</strong> 1 (satu) berkas</p>
+<p class="no-indent">Kepada Yth.<br/><strong>Manajer HRD PT Inovasi Digital Nusantara</strong><br/>Jl. Jenderal Sudirman Kav. 45, Jakarta</p>
+<p class="no-indent">Dengan hormat,</p>
+<p>Berdasarkan informasi lowongan kerja yang saya peroleh melalui laman resmi perusahaan, saya bermaksud mengajukan lamaran untuk menempati posisi <strong>Software Engineer</strong>. Saya merupakan lulusan Sarjana Teknik Informatika yang memiliki minat kuat pada pengembangan aplikasi web modern dan arsitektur perangkat lunak.</p>
+<p class="no-indent">Sebagai bahan pertimbangan, bersama surat ini saya lampirkan:</p>
+<ol><li>Daftar Riwayat Hidup (CV) terbaru;</li><li>Salinan Ijazah dan Transkrip Nilai;</li><li>Portofolio proyek dan sertifikat kompetensi pendukung.</li></ol>
+<p>Besar harapan saya untuk dapat diberikan kesempatan mengikuti tahap wawancara agar dapat menjelaskan kompetensi saya secara langsung. Atas perhatian Bapak/Ibu, saya ucapkan terima kasih.</p>
+<p class="no-indent" style="margin-top:24pt;">Hormat saya,</p>
+<p class="no-indent" style="margin-top:44pt;"><strong>${cleanAuthor}</strong><br/>+62 812-3456-7890 · email@domain.com</p>`,
+      });
+
+    case 'surat_resmi':
+      return buildSinglePageCustomDoc({
+        title: 'Surat Resmi Instansi',
+        sectionTitle: 'SURAT RESMI',
+        authorName: cleanAuthor,
+        pageSetupPatch: { defaultFontFamily: 'Times New Roman', defaultFontSizePt: 12, defaultLineSpacing: 1.25 },
+        contentHtml: `<div class="exam-kop"><p style="font-size:13pt;font-weight:bold;">LEMBAGA PENGEMBANGAN TEKNOLOGI INFORMASI</p><p style="font-size:14pt;font-weight:bold;">UNIVERSITAS NUSANTARA TEKNOLOGI</p><p style="font-size:10pt;">Jl. Kaliurang Km. 12, Yogyakarta 55581 · Telp. (0274) 555123 · info@kampus.ac.id</p></div>
+<p class="no-indent" style="text-align:right;">Yogyakarta, 15 Juni 2026</p>
+<p class="no-indent">Nomor : 042/LPTI/VI/2026<br/>Lampiran : -<br/>Perihal : <strong>Pemberitahuan Pelaksanaan Kegiatan</strong></p>
+<p class="no-indent">Kepada Yth.<br/><strong>Kepala Bagian Akademik &amp; Kemahasiswaan</strong><br/>di Tempat</p>
+<p class="no-indent">Dengan hormat,</p>
+<p>Sehubungan dengan agenda peningkatan layanan sistem informasi akademik semester mendatang, dengan ini kami menyampaikan pemberitahuan resmi mengenai jadwal koordinasi lintas unit yang akan dilaksanakan pada minggu depan.</p>
+<p>Demikian surat ini kami sampaikan. Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.</p>
+<div style="margin-top:28pt;margin-left:auto;width:220px;"><p class="no-indent">Kepala Lembaga,</p><p class="no-indent" style="margin-top:48pt;"><strong><u>Dr. Hendra Wijaya, M.Kom.</u></strong><br/>NIP. 197804122005011002</p></div>`,
+      });
+
+    case 'surat_undangan':
+      return buildSinglePageCustomDoc({
+        title: 'Surat Undangan Rapat',
+        sectionTitle: 'SURAT UNDANGAN',
+        authorName: cleanAuthor,
+        pageSetupPatch: { defaultFontFamily: 'Times New Roman', defaultFontSizePt: 12, defaultLineSpacing: 1.3 },
+        contentHtml: `<div class="exam-kop"><p style="font-size:13pt;font-weight:bold;">PANITIA SEMINAR NASIONAL INFORMATIKA 2026</p><p style="font-size:10pt;">Sekretariat: Gedung A Lantai 2 · panitia@kampus.ac.id</p></div>
+<p class="no-indent">Nomor : 015/PAN-SEMNAS/VI/2026<br/>Perihal : <strong>Undangan Rapat Koordinasi Akhir</strong></p>
+<p class="no-indent">Kepada Yth.<br/><strong>{{Nama}}</strong><br/>{{Prodi}}</p>
+<p>Dengan hormat, mengharap kehadiran Saudara/i pada rapat koordinasi persiapan akhir acara yang akan diselenggarakan pada:</p>
+<table class="academic-table"><tbody><tr><td><strong>Hari / Tanggal</strong></td><td>Rabu, 24 Juni 2026</td></tr><tr><td><strong>Waktu</strong></td><td>09.00 - 11.30 WIB</td></tr><tr><td><strong>Tempat</strong></td><td>Ruang Sidang Utama Gedung A</td></tr><tr><td><strong>Agenda</strong></td><td>Finalisasi susunan acara, teknis publikasi, dan gladi bersih</td></tr></tbody></table>
+<p>Mengingat pentingnya agenda rapat, kehadiran Saudara/i tepat waktu sangat kami harapkan. Terima kasih.</p>
+<p class="no-indent" style="margin-top:24pt;">Ketua Panitia,<br/><br/><br/><strong>${cleanAuthor}</strong></p>`,
+      });
+
+    case 'surat_permohonan':
+      return buildSinglePageCustomDoc({
+        title: 'Surat Permohonan Izin',
+        sectionTitle: 'SURAT PERMOHONAN IZIN',
+        authorName: cleanAuthor,
+        pageSetupPatch: { defaultFontFamily: 'Times New Roman', defaultFontSizePt: 12, defaultLineSpacing: 1.35 },
+        contentHtml: `<p class="no-indent" style="text-align:right;">Yogyakarta, 15 Juni 2026</p>
+<p class="no-indent">Perihal : <strong>Permohonan Izin Penelitian &amp; Pengambilan Data</strong></p>
+<p class="no-indent">Kepada Yth.<br/><strong>Pimpinan Instansi / Kepala Bagian Terkait</strong><br/>di Tempat</p>
+<p class="no-indent">Dengan hormat,</p>
+<p>Saya yang bertanda tangan di bawah ini:</p>
+<table class="academic-table"><tbody><tr><td>Nama</td><td>${cleanAuthor}</td></tr><tr><td>NIM / Identitas</td><td>210411100142</td></tr><tr><td>Program Studi</td><td>Teknik Informatika</td></tr><tr><td>Keperluan</td><td>Pengambilan data penelitian tugas akhir</td></tr></tbody></table>
+<p>Dengan ini mengajukan permohonan izin untuk melakukan observasi dan wawancara pada unit kerja yang Bapak/Ibu pimpin pada tanggal 20 - 30 Juni 2026. Seluruh data yang diperoleh hanya akan digunakan untuk kepentingan akademik dan dijaga kerahasiaannya.</p>
+<p>Atas izin dan bantuan yang diberikan, saya mengucapkan terima kasih.</p>
+<p class="no-indent" style="margin-top:24pt;">Pemohon,<br/><br/><br/><strong>${cleanAuthor}</strong></p>`,
+      });
+
+    case 'notulensi_rapat':
+      return buildSinglePageCustomDoc({
+        title: 'Notulensi Rapat (Minutes of Meeting)',
+        sectionTitle: 'NOTULENSI RAPAT (MINUTES OF MEETING)',
+        authorName: cleanAuthor,
+        contentHtml: `<table class="academic-table"><thead><tr><th>Topik Rapat</th><th>Tanggal &amp; Waktu</th><th>Notulis</th></tr></thead><tbody><tr><td>Evaluasi Sprint &amp; Rencana Rilis Produk</td><td>15 Juni 2026 · 10.00 WIB</td><td>${cleanAuthor}</td></tr></tbody></table>
+<h2>1. Daftar Peserta</h2>
+<p class="no-indent">Hadir: Tim Produk, Tim Engineering (5 orang), Tim QA (2 orang).</p>
+<h2>2. Ringkasan Pembahasan &amp; Keputusan</h2>
+<ul><li>Seluruh fitur utama versi rilis telah melewati tahap pengujian fungsional.</li><li>Prioritas minggu depan difokuskan pada optimasi performa mobile dan dokumentasi pengguna.</li></ul>
+<h2>3. Daftar Tindak Lanjut (Action Items)</h2>
+<table class="academic-table"><thead><tr><th>No</th><th>Tugas</th><th>Penanggung Jawab</th><th>Tenggat</th><th>Status</th></tr></thead><tbody><tr><td>1</td><td>Finalisasi catatan rilis &amp; panduan</td><td>${cleanAuthor}</td><td>18 Jun 2026</td><td>Berjalan</td></tr><tr><td>2</td><td>Verifikasi ekspor dokumen di MS Word</td><td>Tim QA</td><td>19 Jun 2026</td><td>Menunggu</td></tr></tbody></table>`,
+      });
+
+    case 'invoice_bisnis':
+      return buildSinglePageCustomDoc({
+        title: 'Invoice / Faktur Bisnis #INV-2026-001',
+        sectionTitle: 'INVOICE / FAKTUR TAGIHAN',
+        authorName: cleanAuthor,
+        pageSetupPatch: { docAccentColor: 'emerald', margins: { top: 2, left: 2.2, bottom: 2, right: 2.2 } },
+        contentHtml: `<aside class="academic-textbox"><p class="no-indent"><strong>STUDIO DIGITAL NUSANTARA</strong><br/>No. Invoice: <strong>INV-2026-001</strong> · Tanggal: 15 Juni 2026 · Jatuh Tempo: 29 Juni 2026</p></aside>
+<p class="no-indent"><strong>Ditagihkan Kepada:</strong><br/>PT Klien Sejahtera Bersama<br/>Jl. Merdeka No. 18, Bandung</p>
+<table class="academic-table"><thead><tr><th>Deskripsi Layanan / Produk</th><th>Qty</th><th>Harga Satuan</th><th>Total</th></tr></thead><tbody><tr><td>Perancangan UI/UX Aplikasi Web</td><td>1 Paket</td><td>Rp 4.500.000</td><td>Rp 4.500.000</td></tr><tr><td>Pengembangan Frontend &amp; Integrasi</td><td>1 Paket</td><td>Rp 6.000.000</td><td>Rp 6.000.000</td></tr><tr><td><strong>Subtotal</strong></td><td></td><td></td><td><strong>Rp 10.500.000</strong></td></tr><tr><td>PPN (11%)</td><td></td><td></td><td>Rp 1.155.000</td></tr><tr><td><strong>TOTAL TAGIHAN</strong></td><td></td><td></td><td><strong>Rp 11.655.000</strong></td></tr></tbody></table>
+<p class="no-indent"><strong>Informasi Pembayaran:</strong> Transfer ke Bank BCA No. Rek 123-456-7890 a.n. ${cleanAuthor}. Mohon sertakan nomor invoice pada berita transfer.</p>`,
+      });
+
+    case 'brosur_acara':
+      return buildSinglePageCustomDoc({
+        title: 'Brosur / Flyer Seminar Nasional',
+        sectionTitle: 'SEMINAR & WORKSHOP TEKNOLOGI 2026',
+        authorName: cleanAuthor,
+        pageSetupPatch: {
+          columns: 2,
+          columnPreset: '2',
+          margins: { top: 2, left: 2, bottom: 2, right: 2 },
+          docAccentColor: 'maroon',
+          pageBorder: 'double',
+        },
+        contentHtml: `<div class="column-span-all"><aside class="academic-textbox"><p class="no-indent" style="text-align:center;"><strong>MEMBANGUN PRODUK DIGITAL BERDAYA SAING GLOBAL</strong><br/>Sabtu, 27 Juni 2026 · 08.30 - 15.00 WIB · Auditorium Utama &amp; Live Zoom</p></aside></div>
+<h2>MENGAPA WAJIB IKUT?</h2>
+<p class="no-indent">Pelajari langsung praktik terbaik arsitektur web, desain antarmuka modern, dan studi kasus nyata dari praktisi industri teknologi.</p>
+<ul><li>E-Sertifikat resmi ber-SKP;</li><li>Modul praktik &amp; kode sumber siap pakai;</li><li>Sesi konsultasi karier dan portofolio.</li></ul>
+<h2>NARASUMBER &amp; JADWAL</h2>
+<p class="no-indent"><strong>Sesi 1 (09.00):</strong> Tren Web Modern &amp; Performa Browser.<br/><strong>Sesi 2 (11.00):</strong> Workshop Desain Sistem Interaktif.<br/><strong>Sesi 3 (13.30):</strong> Diskusi Panel &amp; Tanya Jawab.</p>
+<h2>PENDAFTARAN</h2>
+<p class="no-indent">Daftar gratis melalui <strong>event.kampus.ac.id</strong> sebelum 24 Juni 2026. Narahubung: ${cleanAuthor} (+62 812-3456-7890).</p>`,
+      });
+
+    case 'kalender_bulanan':
+      return buildSinglePageCustomDoc({
+        title: 'Kalender Bulanan - Juni 2026',
+        sectionTitle: 'KALENDER & JADWAL · JUNI 2026',
+        authorName: cleanAuthor,
+        pageSetupPatch: {
+          orientation: 'landscape',
+          margins: { top: 1.8, left: 1.8, bottom: 1.8, right: 1.8 },
+          docAccentColor: 'violet',
+        },
+        contentHtml: `<table class="academic-table"><thead><tr><th>Senin</th><th>Selasa</th><th>Rabu</th><th>Kamis</th><th>Jumat</th><th>Sabtu</th><th>Minggu</th></tr></thead><tbody>
+<tr><td><strong>1</strong><br/>Mulai bulan baru</td><td><strong>2</strong><br/>Rapat tim</td><td><strong>3</strong></td><td><strong>4</strong></td><td><strong>5</strong><br/>Review mingguan</td><td><strong>6</strong></td><td><strong>7</strong></td></tr>
+<tr><td><strong>8</strong></td><td><strong>9</strong></td><td><strong>10</strong><br/>Bimbingan</td><td><strong>11</strong></td><td><strong>12</strong></td><td><strong>13</strong></td><td><strong>14</strong></td></tr>
+<tr><td><strong>15</strong><br/>Target Bab III</td><td><strong>16</strong></td><td><strong>17</strong></td><td><strong>18</strong></td><td><strong>19</strong><br/>Pengumpulan draf</td><td><strong>20</strong></td><td><strong>21</strong></td></tr>
+<tr><td><strong>22</strong></td><td><strong>23</strong></td><td><strong>24</strong><br/>Koordinasi</td><td><strong>25</strong></td><td><strong>26</strong></td><td><strong>27</strong><br/>Seminar</td><td><strong>28</strong></td></tr>
+<tr><td><strong>29</strong></td><td><strong>30</strong><br/>Evaluasi bulanan</td><td></td><td></td><td></td><td></td><td></td></tr>
+</tbody></table>
+<p class="no-indent"><strong>Catatan Prioritas Bulan Ini:</strong> Selesaikan revisi dokumen utama, cadangkan berkas .docx, dan perbarui jadwal agenda minggu depan.</p>`,
+      });
+  }
+}

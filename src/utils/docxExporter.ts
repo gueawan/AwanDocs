@@ -44,8 +44,9 @@ import {
 import fileSaver from 'file-saver';
 const saveAs =
   (fileSaver as unknown as { saveAs?: typeof fileSaver }).saveAs ?? fileSaver;
-import { AwanDocument, DocSection, PageBorderStyle } from '../types/document';
+import { AwanDocument, DocSection, MailMergeRecipient, PageBorderConfig, PageBorderStyle } from '../types/document';
 import {
+  applyMailMergeToHtml,
   computePageNumbers,
   DOC_ACCENT_HEX,
   documentToMarkdown,
@@ -77,6 +78,9 @@ interface DocxRenderContext {
   paraAfterTwips: number;
   paraIndentLeftTwips: number;
   paraIndentRightTwips: number;
+  paraFirstLineTwips: number;
+  paraHangingTwips: number;
+  tabStops?: Array<{ type: (typeof TabStopType)[keyof typeof TabStopType]; position: number }>;
   contentWidthTwips: number;
   revisionAuthor: string;
   revisionDate: string;
@@ -200,18 +204,30 @@ function parseDataUrlImage(
   return null;
 }
 
-function buildPageBorders(borderStyle: PageBorderStyle, accentHex: string) {
-  if (!borderStyle || borderStyle === 'none') return undefined;
+function buildPageBorders(
+  borderStyle: PageBorderStyle,
+  accentHex: string,
+  customCfg?: PageBorderConfig
+) {
+  const effectiveStyle =
+    customCfg && customCfg.boxType !== 'none' ? customCfg.lineStyle : borderStyle;
+  if (!effectiveStyle || effectiveStyle === 'none') return undefined;
   const styleMap = {
     single: BorderStyle.SINGLE,
     double: BorderStyle.DOUBLE,
     dashed: BorderStyle.DASHED,
   } as const;
+  const resolvedColor = (customCfg?.colorHex || `#${accentHex}`).replace('#', '');
+  const resolvedSize = customCfg?.widthPx
+    ? Math.max(4, Math.min(36, Math.round(customCfg.widthPx * 6)))
+    : effectiveStyle === 'double'
+      ? 12
+      : 8;
   const bdr = {
-    style: styleMap[borderStyle],
-    size: borderStyle === 'double' ? 12 : 8,
+    style: styleMap[effectiveStyle],
+    size: resolvedSize,
     space: 24,
-    color: accentHex,
+    color: resolvedColor,
   };
   return {
     pageBorders: {
@@ -261,7 +277,7 @@ function buildPagePropsFromSetup(doc: AwanDocument) {
       footer: 720,
       gutter: 0,
     },
-    borders: buildPageBorders(doc.pageSetup.pageBorder, accentHex),
+    borders: buildPageBorders(doc.pageSetup.pageBorder, accentHex, doc.pageSetup.pageBorderConfig),
   };
 }
 
@@ -926,7 +942,11 @@ function extractParagraphIndent(
     explicitAlign !== 'center' &&
     explicitAlign !== 'right'
   ) {
-    firstLine = mmToTwips(12.7);
+    if (ctx.paraHangingTwips > 0) {
+      hanging = ctx.paraHangingTwips;
+    } else if (ctx.paraFirstLineTwips > 0) {
+      firstLine = ctx.paraFirstLineTwips;
+    }
   }
 
   const effectiveLeft = hanging && (!left || left < hanging) ? hanging : left;
@@ -1534,6 +1554,7 @@ function htmlToDocxBlocks(
             after: isTableCaption ? 80 : isNoSpacing ? 0 : (marginBottomTwips ?? ctx.paraAfterTwips),
           },
           indent: indentObj ?? { left: 0, right: 0, firstLine: 0 },
+          tabStops: ctx.tabStops && ctx.tabStops.length > 0 ? ctx.tabStops : undefined,
           children: runs,
         })
       );
@@ -2144,6 +2165,17 @@ export function buildWordDocument(
   const paraAfterTwips = ptToTwips(doc.pageSetup.paragraphSpacingAfterPt ?? 6);
   const paraIndentLeftTwips = cmToTwips(doc.pageSetup.paragraphIndentLeftCm || 0);
   const paraIndentRightTwips = cmToTwips(doc.pageSetup.paragraphIndentRightCm || 0);
+  const paraFirstLineTwips = cmToTwips(doc.pageSetup.paragraphFirstLineIndentCm ?? 1.27);
+  const paraHangingTwips = cmToTwips(doc.pageSetup.paragraphHangingIndentCm || 0);
+  const mappedTabStops = (doc.pageSetup.tabStops || []).map((ts) => ({
+    type:
+      ts.alignment === 'center'
+        ? TabStopType.CENTER
+        : ts.alignment === 'right'
+          ? TabStopType.RIGHT
+          : TabStopType.LEFT,
+    position: cmToTwips(ts.positionCm),
+  }));
 
   const usableFullWidth = Math.max(
     3600,
@@ -2164,6 +2196,9 @@ export function buildWordDocument(
     paraAfterTwips,
     paraIndentLeftTwips,
     paraIndentRightTwips,
+    paraFirstLineTwips,
+    paraHangingTwips,
+    tabStops: mappedTabStops.length > 0 ? mappedTabStops : undefined,
     contentWidthTwips: twoCol ? usableTwoColWidth : usableFullWidth,
     revisionAuthor,
     revisionDate,
@@ -2237,7 +2272,13 @@ export function buildWordDocument(
         });
 
   const lineNumbersProp = doc.pageSetup.showLineNumbers
-    ? { countBy: 1, restart: LineNumberRestartFormat.NEW_PAGE }
+    ? {
+        countBy: 1,
+        restart:
+          doc.pageSetup.lineNumberMode === 'continuous'
+            ? LineNumberRestartFormat.CONTINUOUS
+            : LineNumberRestartFormat.NEW_PAGE,
+      }
     : undefined;
 
   const oneColProps = { count: 1, space: 720, equalWidth: true };
@@ -2247,10 +2288,13 @@ export function buildWordDocument(
 
   const wordSections: ISectionOptions[] = [];
 
+  const explicitDiffFirst = doc.pageSetup.differentFirstPage;
+  const coverHidesHeaderFooter = explicitDiffFirst !== false;
+
   if (hasCover) {
     wordSections.push({
       properties: {
-        titlePage: true,
+        titlePage: coverHidesHeaderFooter || undefined,
         column: oneColProps,
         lineNumbers: lineNumbersProp,
         page: {
@@ -2261,14 +2305,20 @@ export function buildWordDocument(
           },
         },
       },
-      headers: {
-        first: makeEmptyHeader(),
-        default: makeEmptyHeader(),
-      },
-      footers: {
-        first: makeEmptyFooter(),
-        default: makeEmptyFooter(),
-      },
+      headers: coverHidesHeaderFooter
+        ? {
+            first: makeEmptyHeader(),
+            default: makeEmptyHeader(),
+          }
+        : docHeader
+          ? { default: docHeader }
+          : undefined,
+      footers: coverHidesHeaderFooter
+        ? {
+            first: makeEmptyFooter(),
+            default: makeEmptyFooter(),
+          }
+        : { default: pageFooter },
       children: buildCoverBlocks(doc, fullCtx),
     });
   }
@@ -2310,7 +2360,10 @@ export function buildWordDocument(
     const bodyPageNumFmt = scheme === 'roman' ? NumberFormat.LOWER_ROMAN : NumberFormat.DECIMAL;
     const bodyPageStart =
       scheme === 'academic' ? 1 : !hasCover && frontSections.length === 0 ? 1 : undefined;
-    const useDifferentFirstPage = scheme === 'academic' || Boolean(docHeader);
+    const useDifferentFirstPage =
+      explicitDiffFirst !== undefined
+        ? Boolean(explicitDiffFirst)
+        : scheme === 'academic' || Boolean(docHeader);
 
     if (hasExamHeader) {
       const examSubSections = bodySections.filter((s) => s.parentId === firstBody.id);
@@ -2506,8 +2559,10 @@ export function buildWordDocument(
     }
   }
 
-  const pageColorHex =
-    doc.pageSetup.pageColor && doc.pageSetup.pageColor !== 'white'
+  const customBgHex = doc.pageSetup.pageColorCustomHex?.trim();
+  const pageColorHex = customBgHex
+    ? customBgHex.replace('#', '')
+    : doc.pageSetup.pageColor && doc.pageSetup.pageColor !== 'white'
       ? (PAGE_COLOR_HEX[doc.pageSetup.pageColor]?.bg || '#FFFFFF').replace('#', '')
       : undefined;
 
@@ -2544,6 +2599,47 @@ export async function exportDocumentToDocx(doc: AwanDocument): Promise<string> {
     .trim()
     .replace(/\s+/g, '_');
   const fileName = `${safeBase || 'AwanDocs'}.docx`;
+  saveAs(blob, fileName);
+  return fileName;
+}
+
+/**
+ * Generates a combined multi-recipient .DOCX file for Mail Merge batch export.
+ */
+export async function exportMailMergeDocx(
+  doc: AwanDocument,
+  recipients: MailMergeRecipient[]
+): Promise<string> {
+  if (recipients.length === 0) {
+    return exportDocumentToDocx(doc);
+  }
+  const mergedSections: DocSection[] = [];
+  recipients.forEach((recipient, rIdx) => {
+    doc.sections.forEach((sec, sIdx) => {
+      const mergedHtml = applyMailMergeToHtml(sec.contentHtml || '', recipient);
+      const isFirstOfNextRecipient = rIdx > 0 && sIdx === 0;
+      mergedSections.push({
+        ...sec,
+        id: `${sec.id}-mm-${rIdx}`,
+        contentHtml: isFirstOfNextRecipient
+          ? `<hr class="page-break-marker" />${mergedHtml}`
+          : mergedHtml,
+      });
+    });
+  });
+
+  const mergedDoc: AwanDocument = {
+    ...doc,
+    sections: mergedSections,
+  };
+  const svgPngMap = await collectRasterizedSvgs(mergedDoc);
+  const wordDoc = buildWordDocument(mergedDoc, svgPngMap);
+  const blob = await Packer.toBlob(wordDoc);
+  const safeBase = (doc.metadata.projectTitle || 'AwanDocs-MailMerge')
+    .replace(/[^a-zA-Z0-9\s\-_]/g, '')
+    .trim()
+    .replace(/\s+/g, '_');
+  const fileName = `${safeBase || 'AwanDocs'}_MailMerge_${recipients.length}penerima.docx`;
   saveAs(blob, fileName);
   return fileName;
 }

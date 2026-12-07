@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BarChart2, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
+import { BarChart2, Globe, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { ColumnLayout, DocumentStats, PageOrientation, PaperSizeKind } from '../types/document';
 
 interface StatusBarProps {
@@ -10,12 +10,16 @@ interface StatusBarProps {
   paperSize: PaperSizeKind;
   orientation: PageOrientation;
   columns: ColumnLayout;
+  proofingLanguage?: 'id' | 'en';
   openCommentCount?: number;
   trackChangesEnabled?: boolean;
   statsOpenToken?: number;
   zoomPercent: number;
   onZoomChange: (nextZoom: number) => void;
   onFitWidth?: () => void;
+  onOpenGoTo?: () => void;
+  onOpenPageSetup?: () => void;
+  onOpenLanguageOptions?: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
 }
@@ -28,12 +32,16 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
   paperSize,
   orientation,
   columns,
+  proofingLanguage = 'id',
   openCommentCount = 0,
   trackChangesEnabled = false,
   statsOpenToken = 0,
   zoomPercent,
   onZoomChange,
   onFitWidth,
+  onOpenGoTo,
+  onOpenPageSetup,
+  onOpenLanguageOptions,
   focusMode,
   onToggleFocusMode,
 }) => {
@@ -72,16 +80,22 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
       aria-label="Status Bar Dokumen"
       className="no-print relative min-h-[44px] sm:min-h-[36px] shrink-0 bg-[var(--m3-surface)] border-t border-[var(--m3-outline-variant)] px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom)] flex items-center justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-[11.5px] text-[var(--m3-on-surface-variant)] select-none z-20"
     >
-      {/* Left: Page, Interactive Word Count Statistics, Active Section, Paper Info */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-        <span className="font-medium text-[var(--m3-on-surface)] tabular-nums whitespace-nowrap">
+      {/* Left: Interactive Page (Go To), Word Count Statistics, Active Section, Paper/Layout, Language */}
+      <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenGoTo}
+          title="Lompat ke Halaman / Bab tertentu (Ctrl+G)"
+          aria-label={`Halaman ${pageLabel || 'Sampul'} dari ${totalPages}, klik untuk membuka Ke Halaman (Ctrl+G)`}
+          className="m3-tactile h-9 sm:h-7 px-2 rounded-lg font-medium text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] tabular-nums whitespace-nowrap cursor-pointer"
+        >
           <span className="sm:hidden">
             Hal {pageLabel || 'Sampul'}/{totalPages}
           </span>
           <span className="hidden sm:inline">
             Halaman {pageLabel || 'Sampul'} dari {totalPages}
           </span>
-        </span>
+        </button>
 
         <span aria-hidden="true" className="opacity-45">
           |
@@ -174,17 +188,39 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
         <span aria-hidden="true" className="hidden md:inline opacity-45">
           |
         </span>
-        <span className="hidden md:inline truncate max-w-[200px]">
+        <span className="hidden md:inline truncate max-w-[180px]" title={activeSectionTitle}>
           {activeSectionTitle}
         </span>
+
         <span aria-hidden="true" className="hidden lg:inline opacity-45">
           |
         </span>
-        <span className="hidden lg:inline font-medium text-[var(--m3-primary)] whitespace-nowrap">
+        <button
+          type="button"
+          onClick={onOpenPageSetup}
+          title="Klik untuk membuka Pengaturan Halaman (Page Setup)"
+          aria-label="Pengaturan Ukuran Kertas dan Tata Letak"
+          className="m3-tactile hidden lg:inline-flex items-center h-7 px-2 rounded-lg font-medium text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] whitespace-nowrap cursor-pointer"
+        >
           {paperSize} · {orientation === 'landscape' ? 'Landscape' : 'Portrait'} · {columns} Kolom
+        </button>
+
+        <span aria-hidden="true" className="hidden xl:inline opacity-45">
+          |
         </span>
+        <button
+          type="button"
+          onClick={onOpenLanguageOptions}
+          title="Klik untuk mengatur bahasa pemeriksaan ejaan di Opsi"
+          aria-label="Bahasa Pemeriksaan Dokumen"
+          className="m3-tactile hidden xl:inline-flex items-center gap-1 h-7 px-2 rounded-lg text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] whitespace-nowrap cursor-pointer"
+        >
+          <Globe className="w-3 h-3 text-[var(--m3-primary)]" />
+          <span>{proofingLanguage === 'en' ? 'English (US)' : 'Bahasa Indonesia'}</span>
+        </button>
+
         {trackChangesEnabled && (
-          <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[10px] font-bold whitespace-nowrap">
+          <span className="hidden 2xl:inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[10px] font-bold whitespace-nowrap">
             Lacak Perubahan Aktif
           </span>
         )}
@@ -255,9 +291,9 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
           <button
             type="button"
             onClick={() => onZoomChange(100)}
-            title="Klik untuk reset Zoom ke 100%"
-            aria-label={`Tingkat zoom ${zoomPercent} persen, klik untuk reset ke 100 persen`}
-            className="m3-tactile h-9 sm:h-7 px-1.5 rounded-lg font-mono tabular-nums font-semibold text-[11px] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] min-w-[40px] text-center cursor-pointer"
+            title="Reset Zoom ke 100%"
+            aria-label={`Zoom saat ini ${zoomPercent}%, klik untuk reset ke 100%`}
+            className="m3-tactile h-9 sm:h-7 min-w-[44px] px-1.5 rounded-lg font-mono font-semibold text-[11px] tabular-nums text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
             {zoomPercent}%
           </button>
@@ -266,3 +302,5 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
     </footer>
   );
 });
+
+StatusBar.displayName = 'StatusBar';

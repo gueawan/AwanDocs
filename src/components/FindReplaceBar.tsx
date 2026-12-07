@@ -47,7 +47,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
     <div
       role="region"
       aria-label="Cari dan Ganti Teks"
-      className="no-print w-full max-w-2xl mx-auto mb-3 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl shadow-sm px-3.5 py-2.5 flex flex-wrap items-center gap-2"
+      className="no-print m3-slide-down w-full max-w-2xl mx-auto mb-3 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl shadow-sm px-3.5 py-2.5 flex flex-wrap items-center gap-2"
     >
       <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
         <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />

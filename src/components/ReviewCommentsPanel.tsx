@@ -60,12 +60,12 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
     <>
       <div
         onClick={onClose}
-        className="no-print fixed inset-0 bg-black/40 z-30 lg:hidden"
+        className="no-print m3-backdrop-animate fixed inset-0 bg-black/40 z-30 lg:hidden"
         aria-hidden="true"
       />
       <aside
         aria-label="Panel Komentar Revisi"
-        className="no-print fixed lg:static inset-y-0 right-0 z-40 lg:z-20 w-80 max-w-[92vw] shrink-0 bg-[var(--m3-surface)] border-l border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
+        className="no-print m3-slide-in-right fixed lg:static inset-y-0 right-0 z-40 lg:z-20 w-80 max-w-[92vw] shrink-0 bg-[var(--m3-surface)] border-l border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
       >
       {/* Panel Header */}
       <div className="px-4 py-3 bg-[var(--m3-surface-container-low)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between gap-2">

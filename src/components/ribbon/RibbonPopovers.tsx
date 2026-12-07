@@ -3,16 +3,22 @@ import {
   ArrowDownAZ, ArrowUpZA, Check, Mail, RemoveFormatting, Shapes, SlidersHorizontal, Square, X
 } from 'lucide-react';
 import type {
+  ColumnPresetKind,
+  DocAccentColor,
+  LineNumberMode,
+  MailMergeDocType,
+  MarkupViewMode,
   PageBorderStyle,
   PageColorKind,
   PageNumberingScheme,
   PageNumberPosition,
+  PaperSizeKind,
   ShapeEffectPreset,
 } from '../../types/document';
-import { PAGE_COLOR_HEX, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
+import { DOC_ACCENT_HEX, PAGE_COLOR_HEX, PAPER_SIZES_MM, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
 import { WORDART_STYLES } from '../../data/wordArtPresets';
 import {
-  BORDER_OPTIONS, CASE_OPTIONS, HIGHLIGHT_SWATCHES, isMarginEqual, LINE_SPACINGS, MARGIN_PRESETS, normalizeHexColor, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, VISUAL_STYLES, WATERMARK_PRESETS, WordRibbonProps
+  BORDER_OPTIONS, CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, DOCUMENT_THEMES, HIGHLIGHT_SWATCHES, isMarginEqual, LINE_SPACINGS, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, STYLE_SETS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, VISUAL_STYLES, WATERMARK_PRESETS, WordRibbonProps
 } from './RibbonControls';
 
 const LazyShapesGalleryPopoverContent = React.lazy(() =>
@@ -88,6 +94,28 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
     onApplyCoverPreset,
     onArrangeMedia,
     onAddTextTocLevel,
+    onApplyStyleSet,
+    onApplyDocumentTheme,
+    onOpenPageBordersModal,
+    onApplyTocPreset,
+    onRemoveToc,
+    onNavigateFootnote,
+    onOpenMailMergeModal,
+    mailMergeDocType = 'surat',
+    onSelectMailMergeDocType,
+    onImportMailMergeCsv,
+    onGenerateAllMailMergePages,
+    onPrintAllMailMerge,
+    onExportMailMergeDocx,
+    readAloudRate = 1,
+    onChangeReadAloudRate,
+    proofingLanguage = 'id',
+    onChangeProofingLanguage,
+    onOpenTranslate,
+    markupView = 'all',
+    onChangeMarkupView,
+    markupFilters = { comments: true, insertions: true, formatting: true },
+    onToggleMarkupFilter,
   } = ribbonProps;
 
   return (
@@ -512,35 +540,81 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         ))}
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'watermark'} anchorEl={popoverAnchor} widthPx={260} align="right" role="dialog" ariaLabel="Watermark Halaman" className="p-3 space-y-2.5">
+      <RibbonPortalPopover open={openPopover === 'watermark'} anchorEl={popoverAnchor} widthPx={280} align="right" role="dialog" ariaLabel="Watermark Halaman" className="p-3 space-y-2.5">
         <div className="text-[11px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Preset Watermark</div>
         <div className="grid grid-cols-2 gap-1.5">
           {WATERMARK_PRESETS.map((preset) => (
-            <button key={preset.label} type="button" onClick={() => { onUpdatePageSetup({ watermarkText: preset.value }); setCustomWatermark(preset.value); closePopover(); }} className={`m3-tactile h-8 px-2 rounded-lg text-[11px] font-semibold cursor-pointer border truncate ${(pageSetup.watermarkText || '') === preset.value ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]' : 'bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] border-[var(--m3-outline-variant)]'}`}>{preset.label}</button>
+            <button key={preset.label} type="button" onClick={() => { onUpdatePageSetup({ watermarkText: preset.value, watermarkImageUrl: '' }); setCustomWatermark(preset.value); closePopover(); }} className={`m3-tactile h-8 px-2 rounded-lg text-[11px] font-semibold cursor-pointer border truncate ${(pageSetup.watermarkText || '') === preset.value && !pageSetup.watermarkImageUrl ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]' : 'bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] border-[var(--m3-outline-variant)]'}`}>{preset.label}</button>
           ))}
         </div>
         <div className="pt-2 border-t border-[var(--m3-outline-variant)] flex items-center gap-1.5">
-          <input type="text" value={customWatermark} onChange={(e) => setCustomWatermark(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onUpdatePageSetup({ watermarkText: customWatermark.trim() }); closePopover(); } }} placeholder="Teks watermark kustom..." className="flex-1 min-w-0 h-8 rounded-lg bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] border border-[var(--m3-outline-variant)] px-2 text-xs" />
-          <button type="button" onClick={() => { onUpdatePageSetup({ watermarkText: customWatermark.trim() }); closePopover(); }} className="m3-tactile h-8 px-2.5 rounded-lg bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer">Terapkan</button>
+          <input type="text" value={customWatermark} onChange={(e) => setCustomWatermark(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onUpdatePageSetup({ watermarkText: customWatermark.trim(), watermarkImageUrl: '' }); closePopover(); } }} placeholder="Teks watermark kustom..." className="flex-1 min-w-0 h-8 rounded-lg bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] border border-[var(--m3-outline-variant)] px-2 text-xs" />
+          <button type="button" onClick={() => { onUpdatePageSetup({ watermarkText: customWatermark.trim(), watermarkImageUrl: '' }); closePopover(); }} className="m3-tactile h-8 px-2.5 rounded-lg bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer">Terapkan</button>
+        </div>
+        <div className="pt-2 border-t border-[var(--m3-outline-variant)] flex items-center justify-between gap-2">
+          <label className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] border border-[var(--m3-outline-variant)] text-[11px] font-semibold cursor-pointer inline-flex items-center">
+            <span>Gambar Watermark...</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                e.target.value = '';
+                if (!f) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  onUpdatePageSetup({ watermarkImageUrl: String(reader.result || ''), watermarkText: '' });
+                  closePopover();
+                };
+                reader.readAsDataURL(f);
+              }}
+            />
+          </label>
+          {(pageSetup.watermarkText || pageSetup.watermarkImageUrl) && (
+            <button type="button" onClick={() => { onUpdatePageSetup({ watermarkText: '', watermarkImageUrl: '' }); setCustomWatermark(''); closePopover(); }} className="text-[11px] font-semibold text-red-600 dark:text-red-400 hover:underline cursor-pointer">
+              Hapus Watermark
+            </button>
+          )}
         </div>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'pageColor'} anchorEl={popoverAnchor} widthPx={196} align="right" ariaLabel="Warna Halaman" className="p-1.5 space-y-0.5">
+      <RibbonPortalPopover open={openPopover === 'pageColor'} anchorEl={popoverAnchor} widthPx={224} align="right" ariaLabel="Warna Halaman" className="p-2 space-y-1">
         {(Object.keys(PAGE_COLOR_HEX) as PageColorKind[]).map((key) => {
           const item = PAGE_COLOR_HEX[key];
+          const isSelected = !pageSetup.pageColorCustomHex && (pageSetup.pageColor || 'white') === key;
           return (
-            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageColor: key }); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${(pageSetup.pageColor || 'white') === key ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>
+            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageColor: key, pageColorCustomHex: '' }); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isSelected ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>
               <span className="w-4 h-4 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: item.bg }} />
               <span>{item.label}</span>
             </button>
           );
         })}
+        <div className="pt-1.5 mt-1 border-t border-[var(--m3-outline-variant)] px-1 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">Warna Kustom</span>
+            <input
+              type="color"
+              aria-label="Pilih warna halaman kustom"
+              value={pageSetup.pageColorCustomHex || '#FFFFFF'}
+              onChange={(e) => onUpdatePageSetup({ pageColorCustomHex: e.target.value })}
+              className="w-8 h-6 rounded border border-[var(--m3-outline-variant)] bg-transparent cursor-pointer"
+            />
+          </div>
+          <button type="button" onClick={() => { onUpdatePageSetup({ pageColor: 'white', pageColorCustomHex: '' }); closePopover(); }} className="m3-tactile w-full h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] text-[11px] font-semibold cursor-pointer">
+            Tanpa Warna (Reset Putih)
+          </button>
+        </div>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'pageBorder'} anchorEl={popoverAnchor} widthPx={184} align="right" ariaLabel="Batas Halaman" className="p-1.5 space-y-0.5">
+      <RibbonPortalPopover open={openPopover === 'pageBorder'} anchorEl={popoverAnchor} widthPx={216} align="right" ariaLabel="Batas Halaman" className="p-1.5 space-y-0.5">
         {([['none', 'Tanpa Bingkai'], ['single', 'Garis Tunggal'], ['double', 'Garis Ganda'], ['dashed', 'Garis Putus-putus']] as const).map(([val, label]) => (
-          <button key={val} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageBorder: val as PageBorderStyle }); closePopover(); }} className={`m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${(pageSetup.pageBorder || 'none') === val ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>{label}</button>
+          <button key={val} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageBorder: val as PageBorderStyle, pageBorderConfig: undefined }); closePopover(); }} className={`m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${(pageSetup.pageBorder || 'none') === val && !pageSetup.pageBorderConfig ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>{label}</button>
         ))}
+        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onOpenPageBordersModal?.(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          Batas &amp; Bayangan Kustom...
+        </button>
       </RibbonPortalPopover>
 
       <RibbonPortalPopover open={openPopover === 'quickJump'} anchorEl={popoverAnchor} widthPx={200} align="right" ariaLabel="Lompat Cepat" className="p-1.5 space-y-0.5">
@@ -584,6 +658,362 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
       <RibbonPortalPopover open={openPopover === 'mergeField'} anchorEl={popoverAnchor} widthPx={196} ariaLabel="Pilih Field Mail Merge" className="p-1.5 space-y-0.5">
         {['{{Nama}}', '{{NIM}}', '{{Prodi}}', '{{Keterangan}}'].map((tag) => (
           <button key={tag} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { onInsertMailMergeField(tag); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-mono font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] cursor-pointer">{tag}</button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* ================= NEW 5-TAB 1:1 DESKTOP PARITY POPOVERS ================= */}
+
+      {/* DESIGN: Document Themes */}
+      <RibbonPortalPopover open={openPopover === 'docThemes'} anchorEl={popoverAnchor} widthPx={268} ariaLabel="Tema Dokumen" className="p-2 space-y-1">
+        <div className="px-2 py-0.5 text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Tema Dokumen Terpadu</div>
+        {DOCUMENT_THEMES.map((theme) => {
+          const active = pageSetup.documentThemeId === theme.id;
+          return (
+            <button key={theme.id} type="button" role="menuitem" onClick={() => { onApplyDocumentTheme?.(theme); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <span className="w-5 h-5 rounded-lg border border-black/15 shrink-0" style={{ backgroundColor: theme.accentHex }} />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold truncate">{theme.label}</div>
+                <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate">{theme.desc}</div>
+              </div>
+              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)] shrink-0" />}
+            </button>
+          );
+        })}
+      </RibbonPortalPopover>
+
+      {/* DESIGN: Expanded Style Sets */}
+      <RibbonPortalPopover open={openPopover === 'docStyleSets'} anchorEl={popoverAnchor} widthPx={310} role="dialog" ariaLabel="Galeri Style Set Penuh" className="p-2.5 space-y-2">
+        <div className="text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)] px-1">Galeri Style Set Dokumen</div>
+        <div className="grid grid-cols-2 gap-2">
+          {STYLE_SETS.map((set) => (
+            <button key={set.id} type="button" onClick={() => { onApplyStyleSet(set.id); closePopover(); }} className="m3-tactile p-2.5 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left cursor-pointer">
+              <div style={{ fontFamily: set.fontFamily }}>
+                <div className="text-xs font-bold" style={{ color: set.accentHex }}>Title</div>
+                <div className="text-[10.5px] font-semibold text-[var(--m3-on-surface)]">Heading 1</div>
+                <div className="text-[9.5px] text-[var(--m3-on-surface-variant)]">Paragraf isi standar...</div>
+              </div>
+              <div className="mt-1.5 pt-1 border-t border-[var(--m3-outline-variant)]/70 text-[10.5px] font-bold text-[var(--m3-on-surface)]">{set.label}</div>
+              <div className="text-[9.5px] text-[var(--m3-on-surface-variant)]">{set.desc}</div>
+            </button>
+          ))}
+        </div>
+      </RibbonPortalPopover>
+
+      {/* DESIGN: Document Accent Colors */}
+      <RibbonPortalPopover open={openPopover === 'docColors'} anchorEl={popoverAnchor} widthPx={220} ariaLabel="Palet Warna Tema" className="p-1.5 space-y-0.5">
+        <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Warna Aksen Dokumen</div>
+        {(Object.keys(DOC_ACCENT_HEX) as DocAccentColor[]).map((key) => {
+          const item = DOC_ACCENT_HEX[key];
+          const active = (pageSetup.docAccentColor || 'ocean') === key;
+          return (
+            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ docAccentColor: key }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <span className="flex items-center gap-2">
+                <span className="w-4 h-4 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: item.primary }} />
+                <span>{item.label}</span>
+              </span>
+              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            </button>
+          );
+        })}
+      </RibbonPortalPopover>
+
+      {/* DESIGN: Document Font Pairings */}
+      <RibbonPortalPopover open={openPopover === 'docFonts'} anchorEl={popoverAnchor} widthPx={252} ariaLabel="Pasangan Font Dokumen" className="p-1.5 space-y-0.5">
+        <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Pasangan Font Judul &amp; Isi</div>
+        {DOCUMENT_FONT_PAIRINGS.map((pair) => {
+          const active = pageSetup.defaultFontFamily === pair.body;
+          return (
+            <button key={pair.id} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ defaultFontFamily: pair.body, headingFontFamily: pair.heading }); closePopover(); }} className={`m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <div className="text-xs font-bold">{pair.label}</div>
+              <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Judul: {pair.heading} · Isi: {pair.body}</div>
+            </button>
+          );
+        })}
+      </RibbonPortalPopover>
+
+      {/* DESIGN: Paragraph Spacing Presets */}
+      <RibbonPortalPopover open={openPopover === 'docParagraphSpacing'} anchorEl={popoverAnchor} widthPx={248} ariaLabel="Spasi Paragraf" className="p-1.5 space-y-0.5">
+        {PARAGRAPH_SPACING_PRESETS.map((sp) => (
+          <button key={sp.id} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ defaultLineSpacing: sp.lineSpacing, paragraphSpacingBeforePt: sp.beforePt, paragraphSpacingAfterPt: sp.afterPt }); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+            <div className="text-xs font-bold">{sp.label}</div>
+            <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">{sp.desc}</div>
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Page Orientation */}
+      <RibbonPortalPopover open={openPopover === 'pageOrientation'} anchorEl={popoverAnchor} widthPx={196} ariaLabel="Orientasi Halaman" className="p-1.5 space-y-0.5">
+        {([['portrait', 'Portrait (Tegak)'], ['landscape', 'Landscape (Mendatar)']] as const).map(([ori, lbl]) => (
+          <button key={ori} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ orientation: ori }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold cursor-pointer ${(pageSetup.orientation || 'portrait') === ori ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{lbl}</span>
+            {(pageSetup.orientation || 'portrait') === ori && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Paper Size */}
+      <RibbonPortalPopover open={openPopover === 'pageSize'} anchorEl={popoverAnchor} widthPx={236} ariaLabel="Ukuran Kertas" className="p-1.5 space-y-0.5">
+        {(['A4', 'F4', 'Letter', 'Legal', 'B5'] as PaperSizeKind[]).map((sz) => {
+          const dim = PAPER_SIZES_MM[sz];
+          const active = pageSetup.paperSize === sz;
+          return (
+            <button key={sz} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ paperSize: sz }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <span>{dim.label}</span>
+              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            </button>
+          );
+        })}
+        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onOpenPageSetupModal(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          Pengaturan Kertas Kustom...
+        </button>
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Columns (1, 2, 3, Left 1:2, Right 2:1) */}
+      <RibbonPortalPopover open={openPopover === 'pageColumns'} anchorEl={popoverAnchor} widthPx={228} ariaLabel="Pilihan Kolom" className="p-1.5 space-y-0.5">
+        {([
+          ['1', 1, '1 Kolom (Penuh)'],
+          ['2', 2, '2 Kolom (Seimbang)'],
+          ['3', 3, '3 Kolom (Seimbang)'],
+          ['left', 2, 'Kiri (Asimetris 1:2)'],
+          ['right', 2, 'Kanan (Asimetris 2:1)'],
+        ] as Array<[ColumnPresetKind, 1 | 2 | 3, string]>).map(([preset, cols, lbl]) => {
+          const active = (pageSetup.columnPreset || String(pageSetup.columns || 1)) === preset;
+          return (
+            <button key={preset} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ columns: cols, columnPreset: preset }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <span>{lbl}</span>
+              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            </button>
+          );
+        })}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Line Numbers */}
+      <RibbonPortalPopover open={openPopover === 'lineNumbers'} anchorEl={popoverAnchor} widthPx={224} ariaLabel="Nomor Baris" className="p-1.5 space-y-0.5">
+        {([
+          ['none', 'Tidak Ada (None)'],
+          ['continuous', 'Berkelanjutan (Continuous)'],
+          ['restart-page', 'Ulangi Tiap Halaman'],
+        ] as Array<[LineNumberMode, string]>).map(([mode, lbl]) => {
+          const current: LineNumberMode = !pageSetup.showLineNumbers ? 'none' : pageSetup.lineNumberMode || 'restart-page';
+          return (
+            <button key={mode} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ showLineNumbers: mode !== 'none', lineNumberMode: mode }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${current === mode ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+              <span>{lbl}</span>
+              {current === mode && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            </button>
+          );
+        })}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Hyphenation */}
+      <RibbonPortalPopover open={openPopover === 'hyphenationMenu'} anchorEl={popoverAnchor} widthPx={204} ariaLabel="Pemenggalan Kata" className="p-1.5 space-y-0.5">
+        {([[false, 'Tidak Ada (None)'], [true, 'Otomatis (Automatic)']] as const).map(([val, lbl]) => (
+          <button key={String(val)} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ hyphenation: val }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${Boolean(pageSetup.hyphenation) === val ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{lbl}</span>
+            {Boolean(pageSetup.hyphenation) === val && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Object Position (9-Grid + Inline) */}
+      <RibbonPortalPopover open={openPopover === 'objPosition'} anchorEl={popoverAnchor} widthPx={228} align="right" role="dialog" ariaLabel="Posisi Objek di Halaman" className="p-2.5 space-y-2">
+        <button type="button" onClick={() => { onArrangeMedia?.('wrap-inline'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          Sejajar dengan Teks (In Line)
+        </button>
+        <div className="text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)] px-0.5">Dengan Bungkus Teks (9 Posisi)</div>
+        <div className="grid grid-cols-3 gap-1.5">
+          {([
+            ['pos-top-left', 'Atas Kiri'],
+            ['pos-top-center', 'Atas Tgh'],
+            ['pos-top-right', 'Atas Kanan'],
+            ['pos-mid-left', 'Tgh Kiri'],
+            ['pos-mid-center', 'Tengah'],
+            ['pos-mid-right', 'Tgh Kanan'],
+            ['pos-bot-left', 'Bwh Kiri'],
+            ['pos-bot-center', 'Bwh Tgh'],
+            ['pos-bot-right', 'Bwh Kanan'],
+          ] as const).map(([act, lbl]) => (
+            <button key={act} type="button" onClick={() => { onArrangeMedia?.(act); closePopover(); }} className="m3-tactile h-10 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] text-[10px] font-semibold cursor-pointer px-1 text-center leading-tight">
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Wrap Text */}
+      <RibbonPortalPopover open={openPopover === 'objWrap'} anchorEl={popoverAnchor} widthPx={216} align="right" ariaLabel="Bungkus Teks Objek" className="p-1.5 space-y-0.5">
+        {([
+          ['wrap-inline', 'Sejajar dengan Teks (In Line)'],
+          ['wrap-square', 'Kotak (Square)'],
+          ['wrap-tight', 'Rapat (Tight)'],
+          ['wrap-behind', 'Di Belakang Teks (Behind)'],
+          ['wrap-infront', 'Di Depan Teks (In Front)'],
+        ] as const).map(([act, lbl]) => (
+          <button key={act} type="button" role="menuitem" onClick={() => { onArrangeMedia?.(act); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{lbl}</button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Align Object */}
+      <RibbonPortalPopover open={openPopover === 'objAlign'} anchorEl={popoverAnchor} widthPx={204} align="right" ariaLabel="Ratakan Objek" className="p-1.5 space-y-0.5">
+        {([
+          ['align-left', 'Rata Kiri'],
+          ['align-center', 'Rata Tengah'],
+          ['align-right', 'Rata Kanan'],
+          ['align-top', 'Rata Atas'],
+          ['align-middle', 'Tengah Vertikal'],
+          ['align-bottom', 'Rata Bawah'],
+        ] as const).map(([act, lbl]) => (
+          <button key={act} type="button" role="menuitem" onClick={() => { onArrangeMedia?.(act); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{lbl}</button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Group / Ungroup */}
+      <RibbonPortalPopover open={openPopover === 'objGroup'} anchorEl={popoverAnchor} widthPx={196} align="right" ariaLabel="Grup Objek" className="p-1.5 space-y-0.5">
+        <button type="button" role="menuitem" onClick={() => { onArrangeMedia?.('group'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">Kelompokkan (Group)</button>
+        <button type="button" role="menuitem" onClick={() => { onArrangeMedia?.('ungroup'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">Pisahkan Grup (Ungroup)</button>
+      </RibbonPortalPopover>
+
+      {/* LAYOUT: Rotate Object */}
+      <RibbonPortalPopover open={openPopover === 'objRotate'} anchorEl={popoverAnchor} widthPx={208} align="right" ariaLabel="Putar Objek" className="p-1.5 space-y-0.5">
+        {([
+          ['rotate-90r', 'Putar Kanan 90°'],
+          ['rotate-90l', 'Putar Kiri 90°'],
+          ['flip-v', 'Balik Vertikal'],
+          ['flip-h', 'Balik Horizontal'],
+        ] as const).map(([act, lbl]) => (
+          <button key={act} type="button" role="menuitem" onClick={() => { onArrangeMedia?.(act); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{lbl}</button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* REFERENCES: Table of Contents Dropdown */}
+      <RibbonPortalPopover open={openPopover === 'tocMenu'} anchorEl={popoverAnchor} widthPx={248} ariaLabel="Pilihan Daftar Isi" className="p-1.5 space-y-0.5">
+        <button type="button" role="menuitem" onClick={() => { onApplyTocPreset ? onApplyTocPreset('classic') : onJumpToSectionKind('daftar_isi'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Daftar Isi Otomatis 1 (Klasik)</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Titik pemimpin rapi dengan nomor halaman</div>
+        </button>
+        <button type="button" role="menuitem" onClick={() => { onApplyTocPreset ? onApplyTocPreset('modern') : onJumpToSectionKind('daftar_isi'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Daftar Isi Otomatis 2 (Modern)</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Sisipkan blok daftar isi ke bagian aktif</div>
+        </button>
+        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+        <button type="button" role="menuitem" onClick={() => { onRemoveToc?.(); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer">
+          Hapus Daftar Isi
+        </button>
+      </RibbonPortalPopover>
+
+      {/* REFERENCES: Next/Prev Footnote & Endnote */}
+      <RibbonPortalPopover open={openPopover === 'nextFootnoteMenu'} anchorEl={popoverAnchor} widthPx={220} ariaLabel="Navigasi Catatan" className="p-1.5 space-y-0.5">
+        {([
+          ['next-fn', 'Catatan Kaki Berikutnya'],
+          ['prev-fn', 'Catatan Kaki Sebelumnya'],
+          ['next-en', 'Catatan Akhir Berikutnya'],
+          ['prev-en', 'Catatan Akhir Sebelumnya'],
+        ] as const).map(([dir, lbl]) => (
+          <button key={dir} type="button" role="menuitem" onClick={() => { onNavigateFootnote?.(dir); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{lbl}</button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* REFERENCES: List of Figures / Tables */}
+      <RibbonPortalPopover open={openPopover === 'listFigTableMenu'} anchorEl={popoverAnchor} widthPx={228} ariaLabel="Daftar Gambar dan Tabel" className="p-1.5 space-y-0.5">
+        <button type="button" role="menuitem" onClick={() => { onJumpToSectionKind('daftar_gambar'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">Sisipkan / Buka Daftar Gambar</button>
+        <button type="button" role="menuitem" onClick={() => { onJumpToSectionKind('daftar_tabel'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">Sisipkan / Buka Daftar Tabel</button>
+      </RibbonPortalPopover>
+
+      {/* MAILINGS: Start Mail Merge */}
+      <RibbonPortalPopover open={openPopover === 'startMailMerge'} anchorEl={popoverAnchor} widthPx={216} ariaLabel="Jenis Dokumen Mail Merge" className="p-1.5 space-y-0.5">
+        {([
+          ['surat', 'Surat (Letters)'],
+          ['amplop', 'Amplop (Envelopes)'],
+          ['label', 'Label (Labels)'],
+          ['direktori', 'Direktori (Directory)'],
+        ] as Array<[MailMergeDocType, string]>).map(([kind, lbl]) => (
+          <button key={kind} type="button" role="menuitem" onClick={() => { onSelectMailMergeDocType?.(kind); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${mailMergeDocType === kind ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{lbl}</span>
+            {mailMergeDocType === kind && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* MAILINGS: Select Recipients */}
+      <RibbonPortalPopover open={openPopover === 'selectRecipients'} anchorEl={popoverAnchor} widthPx={228} ariaLabel="Pilih Penerima Mail Merge" className="p-1.5 space-y-0.5">
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onOpenMailMergeModal(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Ketik Daftar Baru...</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Buat atau sunting tabel penerima langsung</div>
+        </button>
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onImportMailMergeCsv?.(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Impor Berkas .CSV / .JSON...</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Muat data penerima dari spreadsheet</div>
+        </button>
+      </RibbonPortalPopover>
+
+      {/* MAILINGS: Finish & Merge */}
+      <RibbonPortalPopover open={openPopover === 'finishMerge'} anchorEl={popoverAnchor} widthPx={248} align="right" ariaLabel="Selesai dan Gabungkan" className="p-1.5 space-y-0.5">
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onGenerateAllMailMergePages?.(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Generate Semua Halaman Dokumen</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Gabungkan seluruh penerima ke halaman naskah</div>
+        </button>
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onPrintAllMailMerge(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold">Cetak / Simpan PDF Massal</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Buka dialog cetak untuk semua penerima</div>
+        </button>
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onExportMailMergeDocx?.(); }} className="m3-tactile w-full text-left px-2.5 py-2 rounded-xl hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          <div className="text-xs font-bold text-[var(--m3-primary)]">Ekspor .DOCX Massal</div>
+          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">Unduh 1 berkas Word berisi semua penerima</div>
+        </button>
+      </RibbonPortalPopover>
+
+      {/* REVIEW: Read Aloud Speed */}
+      <RibbonPortalPopover open={openPopover === 'readAloudSpeed'} anchorEl={popoverAnchor} widthPx={180} ariaLabel="Kecepatan Baca Keras" className="p-1.5 space-y-0.5">
+        {[0.75, 1.0, 1.25, 1.5].map((rate) => (
+          <button key={rate} type="button" role="menuitem" onClick={() => { onChangeReadAloudRate?.(rate); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${Math.abs(readAloudRate - rate) < 0.05 ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{rate}x {rate === 1 ? '(Normal)' : rate < 1 ? '(Lambat)' : '(Cepat)'}</span>
+            {Math.abs(readAloudRate - rate) < 0.05 && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* REVIEW: Proofing Language */}
+      <RibbonPortalPopover open={openPopover === 'languageMenu'} anchorEl={popoverAnchor} widthPx={228} ariaLabel="Pengaturan Bahasa" className="p-1.5 space-y-0.5">
+        <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Bahasa Pemeriksaan</div>
+        {([['id', 'Bahasa Indonesia (PUEBI)'], ['en', 'English (Academic)']] as const).map(([lang, lbl]) => (
+          <button key={lang} type="button" role="menuitem" onClick={() => { onChangeProofingLanguage?.(lang); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${proofingLanguage === lang ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{lbl}</span>
+            {proofingLanguage === lang && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+        <button type="button" role="menuitem" onClick={() => { closePopover(); onOpenTranslate?.(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] cursor-pointer">
+          Terjemahkan Teks Terpilih...
+        </button>
+      </RibbonPortalPopover>
+
+      {/* REVIEW: Markup Display Mode */}
+      <RibbonPortalPopover open={openPopover === 'markupView'} anchorEl={popoverAnchor} widthPx={220} ariaLabel="Tampilan Markup" className="p-1.5 space-y-0.5">
+        {([
+          ['all', 'Semua Markup (All Markup)'],
+          ['simple', 'Simple Markup'],
+          ['none', 'Tanpa Markup (No Markup)'],
+          ['original', 'Dokumen Asli (Original)'],
+        ] as Array<[MarkupViewMode, string]>).map(([mode, lbl]) => (
+          <button key={mode} type="button" role="menuitem" onClick={() => { onChangeMarkupView?.(mode); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${markupView === mode ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <span>{lbl}</span>
+            {markupView === mode && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          </button>
+        ))}
+      </RibbonPortalPopover>
+
+      {/* REVIEW: Show Markup Filter Checkboxes */}
+      <RibbonPortalPopover open={openPopover === 'showMarkup'} anchorEl={popoverAnchor} widthPx={216} ariaLabel="Filter Elemen Markup" className="p-2 space-y-1">
+        <div className="px-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">Tampilkan Markup</div>
+        {([
+          ['comments', 'Komentar'],
+          ['insertions', 'Sisipan & Penghapusan'],
+          ['formatting', 'Pemformatan'],
+        ] as const).map(([key, lbl]) => (
+          <label key={key} className="flex items-center gap-2 px-2 py-1.5 rounded-xl hover:bg-[var(--m3-surface-container)] text-xs font-semibold cursor-pointer">
+            <input type="checkbox" checked={Boolean(markupFilters[key])} onChange={() => onToggleMarkupFilter?.(key)} />
+            <span>{lbl}</span>
+          </label>
         ))}
       </RibbonPortalPopover>
 

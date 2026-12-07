@@ -71,7 +71,7 @@ const FeatureModalShell: React.FC<FeatureModalShellProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -236,8 +236,9 @@ interface InsertCaptionModalProps {
   nextTablePrefix: string;
   nextSequentialFigurePrefix: string;
   nextSequentialTablePrefix: string;
+  nextEquationNumber?: string;
   onClose: () => void;
-  onInsertCaption: (kind: 'gambar' | 'tabel', text: string) => void;
+  onInsertCaption: (kind: 'gambar' | 'tabel' | 'persamaan', text: string) => void;
 }
 
 export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
@@ -246,21 +247,25 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
   nextTablePrefix,
   nextSequentialFigurePrefix,
   nextSequentialTablePrefix,
+  nextEquationNumber = '(1.1)',
   onClose,
   onInsertCaption,
 }) => {
-  const [kind, setKind] = useState<'gambar' | 'tabel'>('gambar');
+  const [kind, setKind] = useState<'gambar' | 'tabel' | 'persamaan'>('gambar');
   const [numberingMode, setNumberingMode] = useState<'sequential' | 'chapter'>('sequential');
   const [label, setLabel] = useState('Ilustrasi Pendukung Penelitian');
 
+  const cleanEqNum = nextEquationNumber.replace(/[()]/g, '') || '1.1';
   const prefix =
     kind === 'gambar'
       ? numberingMode === 'sequential'
         ? nextSequentialFigurePrefix
         : nextFigurePrefix
-      : numberingMode === 'sequential'
-        ? nextSequentialTablePrefix
-        : nextTablePrefix;
+      : kind === 'tabel'
+        ? numberingMode === 'sequential'
+          ? nextSequentialTablePrefix
+          : nextTablePrefix
+        : `Persamaan ${cleanEqNum}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,28 +300,30 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
       }
     >
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-2">
-          {(['gambar', 'tabel'] as const).map((k) => {
+        <div className="grid grid-cols-3 gap-2">
+          {(['gambar', 'tabel', 'persamaan'] as const).map((k) => {
             const pfx =
               k === 'gambar'
                 ? numberingMode === 'sequential'
                   ? nextSequentialFigurePrefix
                   : nextFigurePrefix
-                : numberingMode === 'sequential'
-                  ? nextSequentialTablePrefix
-                  : nextTablePrefix;
+                : k === 'tabel'
+                  ? numberingMode === 'sequential'
+                    ? nextSequentialTablePrefix
+                    : nextTablePrefix
+                  : `Persamaan ${cleanEqNum}`;
             return (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
-                className={`m3-tactile h-9 rounded-xl border text-xs font-semibold cursor-pointer ${
+                className={`m3-tactile h-9 px-2 rounded-xl border text-xs font-semibold cursor-pointer truncate ${
                   kind === k
                     ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
                     : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)]'
                 }`}
               >
-                {k === 'gambar' ? `Gambar (${pfx})` : `Tabel (${pfx})`}
+                {k === 'gambar' ? `Gambar (${pfx})` : k === 'tabel' ? `Tabel (${pfx})` : `Persamaan (${cleanEqNum})`}
               </button>
             );
           })}

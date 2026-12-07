@@ -216,30 +216,32 @@
   background-color: var(--m3-surface-container-low);
 }
 
-/* Tactile 60fps GPU-friendly micro-interaction (M3 Emphasized curve, zero blur) */
+/* Tactile 60fps GPU-only micro-interaction (transform + opacity only, zero blur) */
+:root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .m3-tactile {
   transition:
-    transform 150ms cubic-bezier(0.2, 0, 0, 1),
-    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
-    color 150ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 150ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
+    transform 160ms var(--ease-out-expo),
+    background-color 150ms ease-out,
+    color 150ms ease-out,
+    border-color 150ms ease-out,
+    opacity 150ms ease-out;
 }
 .m3-tactile:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
 .m3-tactile:active:not(:disabled) {
-  transform: translateY(0) scale(0.96);
-  transition-duration: 100ms;
-  box-shadow: none;
+  transform: translateY(0) scale(0.98);
+  transition-duration: 90ms;
 }
 
-/* Lightweight 60fps Ribbon, Popover & Modal Micro-Animations (Zero Blur) */
+/* Lightweight 60fps GPU-Only Motion System (transform + opacity, 150ms-240ms) */
 @keyframes ribbonFadeIn {
   from {
     opacity: 0;
-    transform: translateY(3px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -248,13 +250,29 @@
 }
 
 .m3-ribbon-enter {
-  animation: ribbonFadeIn 150ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: ribbonFadeIn 170ms var(--ease-out-expo) both;
+}
+
+@keyframes tabIndicatorEnter {
+  from {
+    opacity: 0;
+    transform: scaleX(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.m3-tab-indicator {
+  transform-origin: center;
+  animation: tabIndicatorEnter 180ms var(--ease-out-expo) both;
 }
 
 @keyframes popoverEnter {
   from {
     opacity: 0;
-    transform: translateY(-6px) scale(0.97);
+    transform: translateY(-4px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -264,13 +282,132 @@
 
 .m3-popover-enter,
 .m3-popover-animate {
-  animation: popoverEnter 160ms cubic-bezier(0.2, 0, 0, 1) both;
+  transform-origin: top center;
+  animation: popoverEnter 165ms var(--ease-out-expo) both;
+}
+
+@keyframes backdropFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.m3-backdrop-animate {
+  animation: backdropFadeIn 180ms ease-out both;
 }
 
 @keyframes modalEnter {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.97);
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.m3-modal-animate {
+  animation: modalEnter 210ms var(--ease-out-expo) both;
+}
+
+@keyframes backstageSidebarEnter {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.m3-backstage-sidebar-enter {
+  animation: backstageSidebarEnter 220ms var(--ease-out-expo) both;
+}
+
+@keyframes backstagePanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.m3-backstage-panel-enter {
+  animation: backstagePanelEnter 200ms var(--ease-out-expo) both;
+}
+
+@keyframes backstageExit {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+.m3-backstage-exit {
+  animation: backstageExit 150ms ease-out forwards;
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.m3-slide-in-left {
+  animation: slideInLeft 200ms var(--ease-out-expo) both;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.m3-slide-in-right {
+  animation: slideInRight 200ms var(--ease-out-expo) both;
+}
+
+@keyframes slideDownPanel {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.m3-slide-down {
+  animation: slideDownPanel 200ms var(--ease-out-expo) both;
+}
+
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -278,8 +415,23 @@
   }
 }
 
-.m3-modal-animate {
-  animation: modalEnter 200ms cubic-bezier(0.2, 0, 0, 1) both;
+@keyframes toastExit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.m3-toast-enter {
+  animation: toastEnter 200ms var(--ease-out-expo) both;
+}
+
+.m3-toast-exit {
+  animation: toastExit 160ms ease-out forwards;
 }
 
 /* Academic Paper Formatting: always crisp paper sheet even in Dark Mode */
@@ -329,7 +481,20 @@
   content: '';
   position: absolute;
   inset: 10mm;
-  border: 1.5px dashed var(--doc-accent, #1F2937);
+  border: 1.5px dashed var(--page-border-color, var(--doc-accent, #1F2937));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.a4-sheet.page-border-custom::before,
+.print-a4-page.page-border-custom::before {
+  content: '';
+  position: absolute;
+  inset: 10mm;
+  border-width: var(--page-border-width, 1.5px);
+  border-style: var(--page-border-style, solid);
+  border-color: var(--page-border-color, var(--doc-accent, #1F2937));
+  box-shadow: var(--page-border-shadow, none);
   pointer-events: none;
   z-index: 2;
 }
@@ -370,7 +535,31 @@ html.dark .a4-sheet {
   margin-bottom: var(--para-after, 6pt);
   margin-left: var(--para-indent-left, 0cm);
   margin-right: var(--para-indent-right, 0cm);
-  text-indent: 1.27cm;
+  text-indent: var(--para-first-line, 1.27cm);
+}
+
+/* Editable inline paper headings (seamless on-paper typography, zero boxy chrome) */
+.a4-editable-heading {
+  outline: none;
+  border-radius: 3px;
+  transition: background-color 120ms ease, box-shadow 120ms ease;
+  cursor: text;
+}
+
+/* Format Painter paintbrush cursor while active on A4 sheet */
+.a4-format-painter-cursor,
+.a4-format-painter-cursor .a4-content,
+.a4-format-painter-cursor .a4-editable-heading {
+  cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%230B57D0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z' fill='%23E8F0FE'/><path d='M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7' fill='%230B57D0'/></svg>") 2 22, crosshair !important;
+}
+
+.a4-editable-heading:hover {
+  background-color: rgba(11, 87, 208, 0.05);
+}
+
+.a4-editable-heading:focus {
+  background-color: rgba(11, 87, 208, 0.07);
+  box-shadow: 0 0 0 1.5px rgba(11, 87, 208, 0.35);
 }
 
 /* Structured automatic pages (Cover, Persetujuan, Pengesahan, Daftar Pustaka) keep exact layout while editable */
@@ -523,6 +712,155 @@ html.dark .a4-sheet {
   column-gap: 6mm;
   column-rule: 1px solid #CBD5E1;
   column-fill: balance;
+}
+
+/* Asymmetric 2-column presets (Layout Tab: Kiri 1:2 & Kanan 2:1) */
+.a4-content.a4-columns-left {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  column-gap: 8mm;
+  row-gap: 4pt;
+  align-items: start;
+}
+
+.a4-content.a4-columns-right {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  column-gap: 8mm;
+  row-gap: 4pt;
+  align-items: start;
+}
+
+.a4-content.a4-columns-left h1,
+.a4-content.a4-columns-left .column-span-all,
+.a4-content.a4-columns-left .exam-header-block,
+.a4-content.a4-columns-right h1,
+.a4-content.a4-columns-right .column-span-all,
+.a4-content.a4-columns-right .exam-header-block {
+  grid-column: 1 / -1;
+}
+
+/* Review Tab: Markup Display Modes (All / Simple / No Markup / Original) */
+.a4-sheet.markup-view-simple ins.track-ins {
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1.5px solid #DC2626;
+  padding: 0;
+}
+
+.a4-sheet.markup-view-simple del.track-del {
+  display: none;
+}
+
+.a4-sheet.markup-view-none ins.track-ins {
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+  padding: 0;
+}
+
+.a4-sheet.markup-view-none del.track-del {
+  display: none;
+}
+
+.a4-sheet.markup-view-original ins.track-ins {
+  display: none;
+}
+
+.a4-sheet.markup-view-original del.track-del {
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+  padding: 0;
+}
+
+.a4-sheet.markup-hide-insertions ins.track-ins {
+  background-color: transparent;
+  color: inherit;
+  text-decoration: none;
+}
+
+.a4-sheet.markup-hide-insertions del.track-del {
+  display: none;
+}
+
+/* Review Tab: Hide Ink (Scribbles & Digital Signatures) */
+.a4-sheet.a4-hide-ink figure.academic-scribble,
+.a4-sheet.a4-hide-ink figure.academic-esignature,
+.a4-sheet.a4-hide-ink [data-ink="true"] {
+  display: none !important;
+}
+
+/* Mailings Tab: Highlight Merge Fields toggle */
+.a4-sheet.a4-highlight-merge-fields .merge-field-token {
+  background-color: #DBEAFE;
+  color: #1E3A8A;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid #93C5FD;
+}
+
+/* Options Modal: Reduce Motion (App Option + OS prefers-reduced-motion), High Contrast UI, Crop Marks, Whitespace Marks, Optional Dark Paper */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html.high-contrast-ui {
+  --m3-outline-variant: #475569;
+  --m3-on-surface-variant: #1E293B;
+}
+
+html.dark.high-contrast-ui {
+  --m3-outline-variant: #94A3B8;
+  --m3-on-surface: #FFFFFF;
+  --m3-on-surface-variant: #E2E8F0;
+}
+
+.a4-sheet.show-crop-marks::after {
+  content: '';
+  position: absolute;
+  top: var(--margin-top, 40mm);
+  left: var(--margin-left, 40mm);
+  right: var(--margin-right, 30mm);
+  bottom: var(--margin-bottom, 30mm);
+  border: 1px dashed rgba(100, 116, 139, 0.45);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.a4-sheet.show-whitespace-marks .a4-content p {
+  outline: 1px dotted rgba(100, 116, 139, 0.25);
+}
+
+html.dark.dark-paper-enabled .a4-sheet {
+  background-color: #1E222A !important;
+  color: #E6E8EE !important;
+}
+
+html.dark.dark-paper-enabled .a4-sheet .a4-content {
+  color: #E6E8EE !important;
+}
+
+@media print {
+  html.no-print-bg .a4-sheet,
+  html.no-print-bg .print-a4-page {
+    background-color: #FFFFFF !important;
+  }
 }
 
 .a4-content.a4-hyphenate {

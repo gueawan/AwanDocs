@@ -18,12 +18,18 @@ import {
   BibliographyItem,
   CaptionEntry,
   CitationStyle,
+  ColumnPresetKind,
   DocMetadata,
   DocSection,
   DocumentViewMode,
   EditorMode,
   MailMergeRecipient,
+  MarkupFilters,
+  MarkupViewMode,
   PageNumberInfo,
+  PageNumberingScheme,
+  PageNumberPosition,
+  PageSetupConfig,
   TocEntry,
 } from '../types/document';
 import {
@@ -67,6 +73,7 @@ interface EditableRichSurfaceProps {
   editable: boolean;
   italic?: boolean;
   columns?: 1 | 2 | 3;
+  columnPreset?: ColumnPresetKind;
   hyphenation?: boolean;
   structured?: boolean;
   minHeightClass?: string;
@@ -104,6 +111,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   editable,
   italic,
   columns = 1,
+  columnPreset,
   hyphenation = false,
   structured = false,
   minHeightClass = 'min-h-[110mm]',
@@ -783,7 +791,16 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     }
   };
 
-  const colClass = columns === 3 ? 'a4-columns-3' : columns === 2 ? 'a4-columns-2' : '';
+  const colClass =
+    columnPreset === 'left'
+      ? 'a4-columns-left'
+      : columnPreset === 'right'
+        ? 'a4-columns-right'
+        : columns === 3
+          ? 'a4-columns-3'
+          : columns === 2
+            ? 'a4-columns-2'
+            : '';
   const hypClass = hyphenation ? 'a4-hyphenate' : '';
 
   if (!editable) {
@@ -1230,6 +1247,225 @@ function splitBabTitle(title: string): [string, string] | null {
   return [match[1].toUpperCase(), match[2].toUpperCase()];
 }
 
+/* Seamless on-paper contentEditable heading with Two-Way Sync & Natural Keyboard Flow */
+interface EditablePaperHeadingProps {
+  as?: 'h1' | 'h2' | 'div';
+  value: string;
+  editable: boolean;
+  className?: string;
+  ariaLabel: string;
+  splitBab?: boolean;
+  onChange: (nextText: string) => void;
+  onEnterNext?: () => void;
+}
+
+const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
+  as = 'h2',
+  value,
+  editable,
+  className = '',
+  ariaLabel,
+  splitBab = false,
+  onChange,
+  onEnterNext,
+}) => {
+  const elRef = useRef<HTMLElement | null>(null);
+  const lastCommittedRef = useRef<string>(value);
+
+  const formattedDisplay = (raw: string) => {
+    if (!splitBab) return raw;
+    const sp = splitBabTitle(raw);
+    return sp ? `${sp[0]}\n${sp[1]}` : raw;
+  };
+
+  useEffect(() => {
+    const node = elRef.current;
+    if (!node) return;
+    if (document.activeElement === node) return;
+    const expected = formattedDisplay(value);
+    if (node.innerText !== expected) {
+      node.innerText = expected;
+    }
+    lastCommittedRef.current = value;
+  }, [value, splitBab]);
+
+  const readNormalized = (node: HTMLElement) =>
+    (node.innerText || '')
+      .replace(/\r?\n+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const handleInput = () => {
+    const node = elRef.current;
+    if (!node) return;
+    const next = readNormalized(node);
+    if (next && next !== lastCommittedRef.current) {
+      lastCommittedRef.current = next;
+      onChange(next);
+    }
+  };
+
+  const handleBlur = () => {
+    const node = elRef.current;
+    if (!node) return;
+    const next = readNormalized(node);
+    if (!next) {
+      node.innerText = formattedDisplay(lastCommittedRef.current || value);
+      return;
+    }
+    if (next !== lastCommittedRef.current) {
+      lastCommittedRef.current = next;
+      onChange(next);
+    }
+    if (splitBab) {
+      const formatted = formattedDisplay(next);
+      if (node.innerText !== formatted) node.innerText = formatted;
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      e.stopPropagation();
+      const node = elRef.current;
+      if (node) {
+        const clean = readNormalized(node);
+        if (clean) {
+          lastCommittedRef.current = clean;
+          node.innerText = formattedDisplay(clean);
+          onChange(clean);
+        }
+      }
+      if (onEnterNext) {
+        onEnterNext();
+      } else if (node) {
+        // Walk up ancestors until we find the nearest editable body surface following this heading
+        let parent: HTMLElement | null = node.parentElement;
+        let nextEditable: HTMLElement | null = null;
+        for (let depth = 0; depth < 4 && parent && !nextEditable; depth++) {
+          const candidates = Array.from(
+            parent.querySelectorAll<HTMLElement>('[contenteditable="true"].a4-content')
+          );
+          nextEditable =
+            candidates.find(
+              (c) => Boolean(node.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)
+            ) || null;
+          parent = parent.parentElement;
+        }
+        if (nextEditable) {
+          nextEditable.focus();
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.selectNodeContents(nextEditable);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+        } else {
+          node.blur();
+        }
+      }
+      return;
+    }
+    if (e.key === 'Backspace') {
+      const node = elRef.current;
+      if (node && readNormalized(node).length === 0) {
+        e.preventDefault();
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      elRef.current?.blur();
+    }
+  };
+
+  if (!editable) {
+    if (splitBab) {
+      const sp = splitBabTitle(value);
+      return (
+        <div className={className}>
+          {sp ? (
+            <>
+              <div>{sp[0]}</div>
+              <div>{sp[1]}</div>
+            </>
+          ) : (
+            <div>{value}</div>
+          )}
+        </div>
+      );
+    }
+    const Tag = as;
+    return <Tag className={className}>{value}</Tag>;
+  }
+
+  const Tag = as;
+  return (
+    <Tag
+      ref={(node: HTMLElement | null) => {
+        elRef.current = node;
+      }}
+      contentEditable
+      suppressContentEditableWarning
+      role="textbox"
+      aria-label={ariaLabel}
+      onInput={handleInput}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      className={`a4-editable-heading whitespace-pre-line ${className}`}
+    >
+      {formattedDisplay(value)}
+    </Tag>
+  );
+};
+
+/* Inline Editable Metadata Span on Paper (Keywords, Signature Date/Name) */
+const EditableInlineSpan: React.FC<{
+  value: string;
+  editable: boolean;
+  placeholder: string;
+  ariaLabel: string;
+  className?: string;
+  onChange: (next: string) => void;
+}> = ({ value, editable, placeholder, ariaLabel, className = '', onChange }) => {
+  const spanRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    const node = spanRef.current;
+    if (!node || document.activeElement === node) return;
+    if (node.innerText !== (value || '')) {
+      node.innerText = value || '';
+    }
+  }, [value]);
+
+  if (!editable) return <span className={className}>{value}</span>;
+
+  return (
+    <span
+      ref={spanRef}
+      contentEditable
+      suppressContentEditableWarning
+      role="textbox"
+      aria-label={ariaLabel}
+      data-placeholder={placeholder}
+      onInput={() => {
+        const next = (spanRef.current?.innerText || '').replace(/\r?\n/g, ' ').trim();
+        onChange(next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          spanRef.current?.blur();
+        }
+      }}
+      className={`a4-editable-heading inline-block min-w-[40px] ${className}`}
+    >
+      {value}
+    </span>
+  );
+};
+
 export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
   const orientation = doc.pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
@@ -1242,11 +1478,32 @@ export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
     paragraphSpacingAfterPt = 6,
     paragraphIndentLeftCm = 0,
     paragraphIndentRightCm = 0,
+    paragraphFirstLineIndentCm = 1.27,
+    paragraphHangingIndentCm = 0,
     pageColor = 'white',
+    pageColorCustomHex,
+    pageBorderConfig,
     docAccentColor = 'ocean',
   } = doc.pageSetup;
   const pageColorCfg = PAGE_COLOR_HEX[pageColor] || PAGE_COLOR_HEX.white;
   const accentCfg = DOC_ACCENT_HEX[docAccentColor] || DOC_ACCENT_HEX.ocean;
+  const effectivePageBg = pageColorCustomHex?.trim() ? pageColorCustomHex.trim() : pageColorCfg.bg;
+  const borderStyleCss =
+    pageBorderConfig?.lineStyle === 'double'
+      ? 'double'
+      : pageBorderConfig?.lineStyle === 'dashed'
+        ? 'dashed'
+        : 'solid';
+  const borderWidthCss = pageBorderConfig
+    ? `${pageBorderConfig.lineStyle === 'double' ? Math.max(3, pageBorderConfig.widthPx) : pageBorderConfig.widthPx}px`
+    : '1.5px';
+  const borderColorCss = pageBorderConfig?.colorHex || accentCfg.primary;
+  const borderShadowCss =
+    pageBorderConfig?.boxType === 'shadow'
+      ? `4px 4px 0 ${borderColorCss}55`
+      : pageBorderConfig?.boxType === '3d'
+        ? `inset 1px 1px 0 rgba(255,255,255,0.7), 3px 3px 0 ${borderColorCss}66`
+        : 'none';
 
   return {
     '--paper-w': `${dim.widthMm}mm`,
@@ -1260,11 +1517,24 @@ export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
     '--doc-line-height': String(defaultLineSpacing),
     '--para-before': `${paragraphSpacingBeforePt}pt`,
     '--para-after': `${paragraphSpacingAfterPt}pt`,
-    '--para-indent-left': `${paragraphIndentLeftCm}cm`,
+    '--para-indent-left': `${
+      paragraphHangingIndentCm > 0
+        ? Math.max(paragraphIndentLeftCm, paragraphHangingIndentCm)
+        : paragraphIndentLeftCm
+    }cm`,
     '--para-indent-right': `${paragraphIndentRightCm}cm`,
-    '--page-bg': pageColorCfg.bg,
+    '--para-first-line': `${
+      paragraphHangingIndentCm > 0
+        ? -Math.abs(paragraphHangingIndentCm)
+        : paragraphFirstLineIndentCm
+    }cm`,
+    '--page-bg': effectivePageBg,
     '--doc-accent': accentCfg.primary,
     '--doc-accent-soft': accentCfg.softBg,
+    '--page-border-style': borderStyleCss,
+    '--page-border-width': borderWidthCss,
+    '--page-border-color': borderColorCss,
+    '--page-border-shadow': borderShadowCss,
   } as React.CSSProperties;
 }
 
@@ -1283,8 +1553,16 @@ interface SingleSheetProps {
   footerFocusToken?: number;
   showPilcrow?: boolean;
   showGridlines?: boolean;
+  showCropMarks?: boolean;
+  showWhitespaceMarks?: boolean;
+  spellCheck?: boolean;
   readMode?: boolean;
   documentViewMode?: DocumentViewMode;
+  markupView?: MarkupViewMode;
+  markupFilters?: MarkupFilters;
+  hideInk?: boolean;
+  highlightMergeFields?: boolean;
+  formatPainterActive?: boolean;
   mailMergeRecipient?: MailMergeRecipient | null;
   manualEditorRef?: React.RefObject<HTMLDivElement | null>;
   externalCropMediaEl?: HTMLElement | null;
@@ -1294,6 +1572,9 @@ interface SingleSheetProps {
   isPrint?: boolean;
   onChangeHtml?: (sectionId: string, html: string, immediate?: boolean) => void;
   onChangeAutoSectionHtml?: (sectionId: string, html: string, immediate?: boolean) => void;
+  onRenameSection?: (sectionId: string, newTitle: string) => void;
+  onUpdateMetadata?: (patch: Partial<DocMetadata>) => void;
+  onUpdatePageSetup?: (patch: Partial<PageSetupConfig>) => void;
   onUndo?: () => void;
   onRedo?: () => void;
   onFocusSurface?: (sectionId: string, el: HTMLDivElement) => void;
@@ -1322,8 +1603,16 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   footerFocusToken = 0,
   showPilcrow = false,
   showGridlines = false,
+  showCropMarks = false,
+  showWhitespaceMarks = false,
+  spellCheck = true,
   readMode = false,
   documentViewMode = 'print',
+  markupView = 'all',
+  markupFilters,
+  hideInk = false,
+  highlightMergeFields = false,
+  formatPainterActive = false,
   mailMergeRecipient = null,
   manualEditorRef,
   externalCropMediaEl = null,
@@ -1333,6 +1622,9 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   isPrint = false,
   onChangeHtml,
   onChangeAutoSectionHtml,
+  onRenameSection,
+  onUpdateMetadata,
+  onUpdatePageSetup,
   onUndo,
   onRedo,
   onFocusSurface,
@@ -1357,20 +1649,31 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   const renderHtml = (raw: string) =>
     mailMergeRecipient ? applyMailMergeToHtml(raw, mailMergeRecipient) : raw;
 
-  const [editingHeader, setEditingHeader] = useState(false);
-  const [editingFooter, setEditingFooter] = useState(false);
+  const [headerFooterMode, setHeaderFooterMode] = useState<'header' | 'footer' | null>(null);
+  const isEditingHeaderFooter = !isStaticView && headerFooterMode !== null;
 
   useEffect(() => {
-    if (headerFocusToken > 0 && !isStaticView && section.kind !== 'cover') {
-      setEditingHeader(true);
+    if (headerFocusToken > 0 && !isStaticView) {
+      setHeaderFooterMode('header');
     }
-  }, [headerFocusToken, isStaticView, section.kind]);
+  }, [headerFocusToken, isStaticView]);
 
   useEffect(() => {
-    if (footerFocusToken > 0 && !isStaticView && section.kind !== 'cover') {
-      setEditingFooter(true);
+    if (footerFocusToken > 0 && !isStaticView) {
+      setHeaderFooterMode('footer');
     }
-  }, [footerFocusToken, isStaticView, section.kind]);
+  }, [footerFocusToken, isStaticView]);
+
+  useEffect(() => {
+    if (!isEditingHeaderFooter) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setHeaderFooterMode(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isEditingHeaderFooter]);
 
   const childSubbabs =
     section.kind === 'bab' ? doc.sections.filter((s) => s.parentId === section.id) : [];
@@ -1389,18 +1692,37 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   const parentBabSplit = parentBab ? splitBabTitle(parentBab.title) : null;
 
   const watermarkText = doc.pageSetup.watermarkText?.trim() || '';
+  const watermarkImageUrl = doc.pageSetup.watermarkImageUrl?.trim() || '';
   const activeColumns = (doc.pageSetup.columns || 1) as 1 | 2 | 3;
+  const activeColumnPreset = doc.pageSetup.columnPreset;
   const hyphenationEnabled = Boolean(doc.pageSetup.hyphenation);
   const trackChangesEnabled = Boolean(doc.trackChangesEnabled);
   const pageBorder = doc.pageSetup.pageBorder || 'none';
-  const pageBorderClass =
-    pageBorder === 'single'
+  const hasCustomBorder = Boolean(doc.pageSetup.pageBorderConfig && doc.pageSetup.pageBorderConfig.boxType !== 'none');
+  const pageBorderClass = hasCustomBorder
+    ? 'page-border-custom'
+    : pageBorder === 'single'
       ? 'page-border-single'
       : pageBorder === 'double'
         ? 'page-border-double'
         : pageBorder === 'dashed'
           ? 'page-border-dashed'
           : '';
+  const markupClass =
+    markupView === 'simple'
+      ? 'markup-view-simple'
+      : markupView === 'none'
+        ? 'markup-view-none'
+        : markupView === 'original'
+          ? 'markup-view-original'
+          : '';
+  const hideInsertionsClass = markupFilters && !markupFilters.insertions ? 'markup-hide-insertions' : '';
+  const hideInkClass = hideInk ? 'a4-hide-ink' : '';
+  const mergeHighlightClass = highlightMergeFields ? 'a4-highlight-merge-fields' : '';
+  const lineNumberOffset =
+    doc.pageSetup.lineNumberMode === 'continuous'
+      ? Math.max(0, (pageInfo?.pageNumber ? pageInfo.pageNumber - 1 : 0) * LINE_NUMBER_ITEMS.length)
+      : 0;
   const shapeFxClass =
     doc.pageSetup.shapeEffectPreset && doc.pageSetup.shapeEffectPreset !== 'clean'
       ? `shape-fx-${doc.pageSetup.shapeEffectPreset}`
@@ -1414,8 +1736,16 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           ? 'view-outline-layout'
           : '';
   const pageNumPos = doc.pageSetup.pageNumberPosition || 'bottom-center';
-  const hideHeaderFooterOnFirst =
-    doc.pageSetup.differentFirstPage !== false && section.kind === 'cover';
+  const differentFirstPage = doc.pageSetup.differentFirstPage !== false;
+  const pageNumberingScheme = doc.pageSetup.pageNumberingScheme || 'academic';
+  const hideHeaderFooterOnFirst = differentFirstPage && section.kind === 'cover';
+  const effectivePageLabel =
+    pageLabel ||
+    (!differentFirstPage && section.kind === 'cover'
+      ? pageNumberingScheme === 'arabic'
+        ? '1'
+        : 'i'
+      : '');
   const commonSurfaceProps = {
     externalCropMediaEl,
     onClearExternalCrop,
@@ -1425,15 +1755,21 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     onRedo,
     onInsertTableCaption,
     hyphenation: hyphenationEnabled,
+    columnPreset: activeColumnPreset,
   };
 
   return (
     <article
       data-testid={isPrint ? undefined : 'a4-paper-sheet'}
       style={paperVars}
-      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${shapeFxClass} ${docViewClass} ${
+      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
         !isPrint && showPilcrow ? 'show-pilcrow' : ''
-      } ${!isPrint && showGridlines ? 'show-gridlines' : ''}`}
+      } ${!isPrint && showGridlines ? 'show-gridlines' : ''} ${
+        !isPrint && showCropMarks ? 'show-crop-marks' : ''
+      } ${!isPrint && showWhitespaceMarks ? 'show-whitespace-marks' : ''} ${
+        !isPrint && formatPainterActive ? 'a4-format-painter-cursor' : ''
+      }`}
+      spellCheck={spellCheck}
     >
       {/* Left-Margin Line Numbers (when enabled in Layout Tab) */}
       {doc.pageSetup.showLineNumbers && section.kind !== 'cover' && (
@@ -1443,41 +1779,151 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
         >
           {LINE_NUMBER_ITEMS.map((num) => (
             <span key={num} className="leading-none">
-              {num}
+              {num + lineNumberOffset}
             </span>
           ))}
         </div>
       )}
 
-      {/* Diagonal Page Watermark (visible on screen & print PDF) */}
-      {watermarkText && (
+      {/* Diagonal Page Watermark (Text or Image, visible on screen & print PDF) */}
+      {(watermarkText || watermarkImageUrl) && (
         <div
           aria-hidden="true"
           data-testid={isPrint ? undefined : 'paper-watermark'}
           className="pointer-events-none select-none absolute inset-0 flex items-center justify-center overflow-hidden z-0"
         >
-          <span className="-rotate-[35deg] uppercase font-sans font-extrabold text-[54pt] tracking-[0.22em] text-slate-900/[0.065] whitespace-nowrap">
-            {watermarkText}
-          </span>
+          {watermarkImageUrl ? (
+            <img
+              src={watermarkImageUrl}
+              alt=""
+              className="max-w-[65%] max-h-[55%] object-contain opacity-[0.12]"
+            />
+          ) : (
+            <span className="-rotate-[35deg] uppercase font-sans font-extrabold text-[54pt] tracking-[0.22em] text-slate-900/[0.065] whitespace-nowrap">
+              {watermarkText}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Top Margin Double-Click Hotzone (allows entering Header/Footer Mode on any page including Cover) */}
+      {!isStaticView && (
+        <div
+          data-testid="paper-header-hotzone"
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            setHeaderFooterMode('header');
+          }}
+          title="Klik ganda untuk masuk Mode Sunting Header & Footer"
+          className={`no-print absolute top-0 inset-x-0 h-[var(--margin-top,30mm)] z-[12] ${
+            isEditingHeaderFooter
+              ? 'border-b border-dashed border-[#0B57D0] bg-[#0B57D0]/[0.03]'
+              : 'pointer-events-auto cursor-text'
+          }`}
+        >
+          {isEditingHeaderFooter && (
+            <span className="absolute -bottom-[11px] left-3 px-2 py-0.5 rounded bg-[#0B57D0] text-white text-[9.5px] font-sans font-bold tracking-wide shadow-sm">
+              {hideHeaderFooterOnFirst ? 'Header Halaman Pertama (Disembunyikan)' : 'Header'}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Contextual Floating Header & Footer Tools Bar (MS Word Style) */}
+      {isEditingHeaderFooter && (
+        <div
+          role="toolbar"
+          aria-label="Alat Header & Footer"
+          data-testid="header-footer-toolbar"
+          onMouseDown={(e) => e.stopPropagation()}
+          className="no-print m3-popover-animate absolute top-[calc(var(--margin-top,30mm)+6px)] left-3 right-3 z-30 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-primary)]/45 shadow-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-[var(--m3-on-surface)]"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={differentFirstPage}
+                onChange={(e) => onUpdatePageSetup?.({ differentFirstPage: e.target.checked })}
+                style={{ accentColor: 'var(--m3-primary)' }}
+                className="w-3.5 h-3.5 cursor-pointer"
+              />
+              <span>Halaman Pertama Berbeda</span>
+            </label>
+
+            <span aria-hidden="true" className="h-4 w-px bg-[var(--m3-outline-variant)] hidden sm:inline-block" />
+
+            <label className="inline-flex items-center gap-1.5">
+              <span className="text-[var(--m3-on-surface-variant)] font-medium">Penomoran:</span>
+              <select
+                aria-label="Skema Penomoran Halaman"
+                value={pageNumberingScheme}
+                onChange={(e) =>
+                  onUpdatePageSetup?.({
+                    pageNumberingScheme: e.target.value as PageNumberingScheme,
+                  })
+                }
+                className="h-7 px-2 rounded-lg bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] text-[11px] font-semibold text-[var(--m3-on-surface)] cursor-pointer focus:border-[var(--m3-primary)] focus:outline-none"
+              >
+                <option value="academic">Akademik (i, ii &amp; 1, 2)</option>
+                <option value="arabic">Angka Arab (1, 2, 3)</option>
+                <option value="roman">Angka Romawi (i, ii, iii)</option>
+              </select>
+            </label>
+
+            <div className="inline-flex items-center gap-1" role="group" aria-label="Posisi Nomor Halaman">
+              {(
+                [
+                  { id: 'top-right', label: 'Atas Kanan' },
+                  { id: 'bottom-center', label: 'Bawah Tengah' },
+                  { id: 'bottom-right', label: 'Bawah Kanan' },
+                ] as Array<{ id: PageNumberPosition; label: string }>
+              ).map((pos) => (
+                <button
+                  key={pos.id}
+                  type="button"
+                  onClick={() => onUpdatePageSetup?.({ pageNumberPosition: pos.id })}
+                  className={`m3-tactile h-7 px-2 rounded-lg text-[10.5px] font-semibold cursor-pointer ${
+                    pageNumPos === pos.id
+                      ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                      : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
+                  }`}
+                >
+                  {pos.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setHeaderFooterMode(null)}
+            className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+            <span>Tutup Header &amp; Footer (Esc)</span>
+          </button>
         </div>
       )}
 
       {/* Interactive Editable Header Zone */}
       {!hideHeaderFooterOnFirst && (
         <div
-          className="absolute top-[11mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] text-right text-[9.5pt] text-[#5F6368] select-none z-10 flex items-center justify-between gap-2"
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            if (!isStaticView) setHeaderFooterMode('header');
+          }}
+          className="absolute top-[11mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] text-right text-[9.5pt] text-[#5F6368] select-none z-20 flex items-center justify-between gap-2"
         >
           <div className="flex-1">
-            {!isStaticView && editingHeader ? (
+            {isEditingHeaderFooter ? (
               <input
                 type="text"
-                autoFocus
+                autoFocus={headerFooterMode === 'header'}
                 aria-label="Edit Teks Header Halaman"
                 value={doc.headerText}
                 onChange={(e) => onChangeHeaderText?.(e.target.value)}
-                onBlur={() => setEditingHeader(false)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === 'Escape') setEditingHeader(false);
+                  if (e.key === 'Escape') setHeaderFooterMode(null);
                 }}
                 placeholder="Ketik teks header (misal: Judul Singkat Skripsi)..."
                 className="w-full text-right text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
@@ -1485,13 +1931,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             ) : !isStaticView ? (
               <button
                 type="button"
-                onClick={() => setEditingHeader(true)}
-                aria-label="Klik untuk mengedit Header halaman"
+                onClick={() => setHeaderFooterMode('header')}
+                onDoubleClick={() => setHeaderFooterMode('header')}
+                aria-label="Klik ganda untuk mengedit Header halaman"
                 className="w-full text-right rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
               >
                 {doc.headerText || (
                   <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
-                    Header halaman (klik untuk sunting)
+                    Header halaman (klik ganda untuk sunting)
                   </span>
                 )}
               </button>
@@ -1499,15 +1946,22 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
               doc.headerText && <span className="italic">{doc.headerText}</span>
             )}
           </div>
-          {pageLabel && (pageNumPos === 'top-right' || pageNumPos === 'top-center') && (
+          {effectivePageLabel && (pageNumPos === 'top-right' || pageNumPos === 'top-center') && (
             <div className={`text-[11pt] tabular-nums text-black shrink-0 ${pageNumPos === 'top-center' ? 'mx-auto' : ''}`}>
-              {pageLabel}
+              {effectivePageLabel}
             </div>
           )}
         </div>
       )}
 
-      <div className="relative z-10">
+      <div
+        onMouseDown={() => {
+          if (isEditingHeaderFooter) setHeaderFooterMode(null);
+        }}
+        className={`relative z-10 transition-opacity duration-150 ${
+          isEditingHeaderFooter ? 'opacity-55' : 'opacity-100'
+        }`}
+      >
 
       {/* COVER (Hybrid: auto-synced from metadata until edited directly on paper) */}
       {section.kind === 'cover' && (
@@ -1594,13 +2048,16 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* ABSTRAK & ABSTRACT */}
       {(section.kind === 'abstrak' || section.kind === 'abstract') && (
         <div>
-          <h1
+          <EditablePaperHeading
+            as="h1"
+            value={section.title}
+            editable={isManualEditable}
+            ariaLabel={`Edit judul ${section.title}`}
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
             className={`text-[14pt] font-bold uppercase text-center mb-6 ${
               section.kind === 'abstract' ? 'italic' : ''
             }`}
-          >
-            {section.title}
-          </h1>
+          />
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
@@ -1622,7 +2079,19 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           />
           <p className={`mt-5 text-justify ${section.kind === 'abstract' ? 'italic' : ''}`}>
             <strong>{section.kind === 'abstract' ? 'Keywords:' : 'Kata Kunci:'}</strong>{' '}
-            {section.kind === 'abstract' ? m.abstractKeywordsEn : m.abstractKeywordsId}
+            <EditableInlineSpan
+              value={section.kind === 'abstract' ? m.abstractKeywordsEn : m.abstractKeywordsId}
+              editable={isManualEditable}
+              placeholder="kata kunci..."
+              ariaLabel={section.kind === 'abstract' ? 'Edit Keywords Abstract' : 'Edit Kata Kunci Abstrak'}
+              onChange={(next) =>
+                onUpdateMetadata?.(
+                  section.kind === 'abstract'
+                    ? { abstractKeywordsEn: next }
+                    : { abstractKeywordsId: next }
+                )
+              }
+            />
           </p>
         </div>
       )}
@@ -1630,7 +2099,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* KATA PENGANTAR */}
       {section.kind === 'kata_pengantar' && (
         <div>
-          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">KATA PENGANTAR</h1>
+          <EditablePaperHeading
+            as="h1"
+            value={section.title || 'KATA PENGANTAR'}
+            editable={isManualEditable}
+            ariaLabel="Edit judul Kata Pengantar"
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+            className="text-[14pt] font-bold uppercase text-center mb-6"
+          />
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
@@ -1652,12 +2128,34 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           {!section.manualOverride &&
             Boolean(m.city || m.approvalDate || m.authorName) &&
             !/\b(penyusun|penulis,)/i.test(section.contentHtml || '') && (
-              <div className="mt-10 ml-auto w-56 text-left">
+              <div className="mt-10 ml-auto w-60 text-left">
                 <p>
-                  {m.city}, {m.approvalDate}
+                  <EditableInlineSpan
+                    value={m.city}
+                    editable={isManualEditable}
+                    placeholder="Kota"
+                    ariaLabel="Edit Kota"
+                    onChange={(city) => onUpdateMetadata?.({ city })}
+                  />
+                  {', '}
+                  <EditableInlineSpan
+                    value={m.approvalDate}
+                    editable={isManualEditable}
+                    placeholder="Tanggal"
+                    ariaLabel="Edit Tanggal Kata Pengantar"
+                    onChange={(approvalDate) => onUpdateMetadata?.({ approvalDate })}
+                  />
                 </p>
                 <p className="mt-16 font-bold">Penulis,</p>
-                <p>{m.authorName}</p>
+                <p>
+                  <EditableInlineSpan
+                    value={m.authorName}
+                    editable={isManualEditable}
+                    placeholder="Nama Penulis"
+                    ariaLabel="Edit Nama Penulis"
+                    onChange={(authorName) => onUpdateMetadata?.({ authorName })}
+                  />
+                </p>
               </div>
             )}
         </div>
@@ -1666,7 +2164,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* DAFTAR ISI */}
       {section.kind === 'daftar_isi' && (
         <div>
-          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR ISI</h1>
+          <EditablePaperHeading
+            as="h1"
+            value={section.title || 'DAFTAR ISI'}
+            editable={isManualEditable}
+            ariaLabel="Edit judul Daftar Isi"
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+            className="text-[14pt] font-bold uppercase text-center mb-6"
+          />
           <div className="space-y-1">
             {tocEntries.map((entry) => (
               <div
@@ -1676,13 +2181,13 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 {isPrint ? (
                   <span>{entry.title}</span>
                 ) : (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateSection?.(entry.sectionId)}
-                      className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
-                    >
-                      {entry.title}
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateSection?.(entry.sectionId)}
+                    className="text-left hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
+                  >
+                    {entry.title}
+                  </button>
                 )}
                 <span className="toc-dots" aria-hidden="true" />
                 <span className="toc-page">{entry.pageLabel}</span>
@@ -1695,7 +2200,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* DAFTAR GAMBAR */}
       {section.kind === 'daftar_gambar' && (
         <div>
-          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR GAMBAR</h1>
+          <EditablePaperHeading
+            as="h1"
+            value={section.title || 'DAFTAR GAMBAR'}
+            editable={isManualEditable}
+            ariaLabel="Edit judul Daftar Gambar"
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+            className="text-[14pt] font-bold uppercase text-center mb-6"
+          />
           {figures.length === 0 ? (
             <p className="text-center italic text-[#444746] mt-10">
               Belum ada gambar dengan caption. Sisipkan gambar melalui Mode Template atau Mode Manual.
@@ -1727,7 +2239,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* DAFTAR TABEL */}
       {section.kind === 'daftar_tabel' && (
         <div>
-          <h1 className="text-[14pt] font-bold uppercase text-center mb-6">DAFTAR TABEL</h1>
+          <EditablePaperHeading
+            as="h1"
+            value={section.title || 'DAFTAR TABEL'}
+            editable={isManualEditable}
+            ariaLabel="Edit judul Daftar Tabel"
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+            className="text-[14pt] font-bold uppercase text-center mb-6"
+          />
           {tables.length === 0 ? (
             <p className="text-center italic text-[#444746] mt-10">
               Belum ada tabel dengan judul tabel. Sisipkan tabel melalui Mode Template atau Mode Manual.
@@ -1760,16 +2279,15 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {section.kind === 'bab' && (
         <div>
           {!/exam-header-block/i.test(section.contentHtml) && (
-            <div className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug">
-              {babSplit ? (
-                <>
-                  <div>{babSplit[0]}</div>
-                  <div>{babSplit[1]}</div>
-                </>
-              ) : (
-                <div>{section.title}</div>
-              )}
-            </div>
+            <EditablePaperHeading
+              as="div"
+              value={section.title}
+              editable={isManualEditable}
+              splitBab
+              ariaLabel={`Edit judul Bab ${section.title}`}
+              onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+              className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug"
+            />
           )}
 
           {(section.contentHtml || isManualEditable) && (
@@ -1780,6 +2298,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 syncToken={syncToken}
                 editable={isManualEditable}
                 columns={activeColumns}
+                columnPreset={activeColumnPreset}
                 minHeightClass={childSubbabs.length > 0 ? 'min-h-[10mm]' : 'min-h-[110mm]'}
                 trackChangesEnabled={trackChangesEnabled}
                 editorRef={manualEditorRef}
@@ -1788,10 +2307,11 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 onEditorMouseUp={onEditorMouseUp}
                 onOpenHyperlink={onOpenHyperlink}
                 onInsertPageBreak={onInsertPageBreak}
-            onNavigateSection={onNavigateSection}
-            onEditSmartArt={onEditSmartArt}
-            onEditChart={onEditChart}
-            onEditDrawingCanvas={onEditDrawingCanvas}
+                onNavigateSection={onNavigateSection}
+                onEditSmartArt={onEditSmartArt}
+                onEditChart={onEditChart}
+                onEditDrawingCanvas={onEditDrawingCanvas}
+                {...commonSurfaceProps}
               />
             </div>
           )}
@@ -1801,7 +2321,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
               {childSubbabs.map((sub) => (
                 <div key={sub.id} className="group relative">
                   <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                    <h2 className="text-[12pt] font-bold text-left">{sub.title}</h2>
+                    <EditablePaperHeading
+                      as="h2"
+                      value={sub.title}
+                      editable={isManualEditable}
+                      ariaLabel={`Edit judul Sub-bab ${sub.title}`}
+                      onChange={(nextTitle) => onRenameSection?.(sub.id, nextTitle)}
+                      className="text-[12pt] font-bold text-left flex-1"
+                    />
                     {!isStaticView && (
                       <button
                         type="button"
@@ -1818,6 +2345,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                     syncToken={syncToken}
                     editable={isManualEditable}
                     columns={activeColumns}
+                    columnPreset={activeColumnPreset}
                     minHeightClass="min-h-[14mm]"
                     trackChangesEnabled={trackChangesEnabled}
                     onChangeHtml={(next, imm) => onChangeHtml?.(sub.id, next, imm)}
@@ -1825,10 +2353,11 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                     onEditorMouseUp={onEditorMouseUp}
                     onOpenHyperlink={onOpenHyperlink}
                     onInsertPageBreak={onInsertPageBreak}
-            onNavigateSection={onNavigateSection}
-            onEditSmartArt={onEditSmartArt}
-            onEditChart={onEditChart}
-            onEditDrawingCanvas={onEditDrawingCanvas}
+                    onNavigateSection={onNavigateSection}
+                    onEditSmartArt={onEditSmartArt}
+                    onEditChart={onEditChart}
+                    onEditDrawingCanvas={onEditDrawingCanvas}
+                    {...commonSurfaceProps}
                   />
                 </div>
               ))}
@@ -1841,19 +2370,25 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {section.kind === 'subbab' && (
         <div>
           {isFirstSubbabOfBab && parentBab && !/exam-header-block/i.test(parentBab.contentHtml) && (
-            <div className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug">
-              {parentBabSplit ? (
-                <>
-                  <div>{parentBabSplit[0]}</div>
-                  <div>{parentBabSplit[1]}</div>
-                </>
-              ) : (
-                <div>{parentBab.title}</div>
-              )}
-            </div>
+            <EditablePaperHeading
+              as="div"
+              value={parentBab.title}
+              editable={isManualEditable}
+              splitBab
+              ariaLabel={`Edit judul Bab induk ${parentBab.title}`}
+              onChange={(nextTitle) => onRenameSection?.(parentBab.id, nextTitle)}
+              className="bab-heading-full text-center font-bold uppercase text-[14pt] mb-6 leading-snug"
+            />
           )}
 
-          <h2 className="text-[12pt] font-bold mb-2">{section.title}</h2>
+          <EditablePaperHeading
+            as="h2"
+            value={section.title}
+            editable={isManualEditable}
+            ariaLabel={`Edit judul Sub-bab ${section.title}`}
+            onChange={(nextTitle) => onRenameSection?.(section.id, nextTitle)}
+            className="text-[12pt] font-bold mb-2"
+          />
           <EditableRichSurface
             sectionId={section.id}
             html={renderHtml(section.contentHtml)}
@@ -1906,22 +2441,48 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
 
       </div>
 
+      {/* Bottom Margin Double-Click Hotzone + Dashed Boundary in Header/Footer Edit Mode */}
+      {!isStaticView && (
+        <div
+          data-testid="paper-footer-hotzone"
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            setHeaderFooterMode('footer');
+          }}
+          title="Klik ganda untuk masuk Mode Sunting Header & Footer"
+          className={`no-print absolute bottom-0 inset-x-0 h-[var(--margin-bottom,30mm)] z-[12] ${
+            isEditingHeaderFooter
+              ? 'border-t border-dashed border-[#0B57D0] bg-[#0B57D0]/[0.03]'
+              : 'pointer-events-auto cursor-text'
+          }`}
+        >
+          {isEditingHeaderFooter && (
+            <span className="absolute -top-[11px] left-3 px-2 py-0.5 rounded bg-[#0B57D0] text-white text-[9.5px] font-sans font-bold tracking-wide shadow-sm">
+              {hideHeaderFooterOnFirst ? 'Footer Halaman Pertama (Disembunyikan)' : 'Footer'}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Editable Footer + Page Number Band */}
       {!hideHeaderFooterOnFirst && (
         <footer
-          aria-label={pageLabel ? `Nomor Halaman ${pageLabel}` : 'Footer Halaman'}
-          className="absolute bottom-[10mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] flex flex-col items-center gap-0.5 select-none z-10"
+          aria-label={effectivePageLabel ? `Nomor Halaman ${effectivePageLabel}` : 'Footer Halaman'}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            if (!isStaticView) setHeaderFooterMode('footer');
+          }}
+          className="absolute bottom-[10mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] flex flex-col items-center gap-0.5 select-none z-20"
         >
-          {!isStaticView && editingFooter ? (
+          {isEditingHeaderFooter ? (
             <input
               type="text"
-              autoFocus
+              autoFocus={headerFooterMode === 'footer'}
               aria-label="Edit Teks Footer Halaman"
               value={doc.footerText}
               onChange={(e) => onChangeFooterText?.(e.target.value)}
-              onBlur={() => setEditingFooter(false)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'Escape') setEditingFooter(false);
+                if (e.key === 'Escape') setHeaderFooterMode(null);
               }}
               placeholder="Ketik catatan kaki / footer dokumen..."
               className="w-full text-center text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
@@ -1929,13 +2490,14 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           ) : !isStaticView ? (
             <button
               type="button"
-              onClick={() => setEditingFooter(true)}
-              aria-label="Klik untuk mengedit Footer halaman"
+              onClick={() => setHeaderFooterMode('footer')}
+              onDoubleClick={() => setHeaderFooterMode('footer')}
+              aria-label="Klik ganda untuk mengedit Footer halaman"
               className="w-full text-center text-[9.5pt] text-[#5F6368] rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
             >
               {doc.footerText || (
                 <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
-                  Footer halaman (klik untuk sunting)
+                  Footer halaman (klik ganda untuk sunting)
                 </span>
               )}
             </button>
@@ -1943,9 +2505,9 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             doc.footerText && <div className="text-[9.5pt] italic text-[#5F6368]">{doc.footerText}</div>
           )}
 
-          {pageLabel && (pageNumPos === 'bottom-center' || pageNumPos === 'bottom-right') && (
+          {effectivePageLabel && (pageNumPos === 'bottom-center' || pageNumPos === 'bottom-right') && (
             <div className={`w-full text-[11pt] tabular-nums ${pageNumPos === 'bottom-right' ? 'text-right' : 'text-center'}`}>
-              {pageLabel}
+              {effectivePageLabel}
             </div>
           )}
         </footer>

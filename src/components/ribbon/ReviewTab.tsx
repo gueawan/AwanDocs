@@ -1,143 +1,383 @@
 import React from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
-  BarChart2,
-  BookA,
+  Accessibility,
+  BookOpen,
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  GitCompareArrows,
+  Eye,
+  EyeOff,
+  FileDiff,
+  Filter,
+  Gauge,
+  GitCompare,
+  Globe,
+  Hash,
   Languages,
   Lock,
   MessageSquare,
   MessageSquarePlus,
-  RemoveFormatting,
-  SpellCheck,
-  Strikethrough,
-  Unlock,
+  Pause,
+  PenOff,
+  ShieldCheck,
+  Square,
+  Trash2,
   Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import {
-  RibbonTabRuntimeProps,
-  RibbonGroup,
   BigBtn,
   MiniBtn,
-  StackBtn,
+  RibbonGroup,
+  RibbonTabRuntimeProps,
   SimpleBtn,
+  SimpleDivider,
+  StackBtn,
 } from './RibbonControls';
+
+const MARKUP_LABELS: Record<string, string> = {
+  all: 'Semua Markup',
+  simple: 'Simple Markup',
+  none: 'Tanpa Markup',
+  original: 'Asli (Original)',
+};
 
 export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
   ribbonProps,
   isClassic,
+  openPopover,
+  togglePopover,
 }) => {
   const {
-    disabledFormatting = false,
     onOpenSpellCheck,
+    onOpenThesaurus,
+    onShowStatsSummary,
     speechStatus,
+    readAloudRate = 1,
     onToggleReadAloud,
     onStopReadAloud,
+    onOpenAccessibilityCheck,
+    onOpenTranslate,
+    proofingLanguage = 'id',
     commentsPanelOpen,
     openCommentCount,
     onToggleCommentsPanel,
     onOpenNewComment,
+    onDeleteActiveComment,
     onNavigateComment,
     trackChangesEnabled,
     onToggleTrackChanges,
+    markupView = 'all',
+    reviewingPaneOpen,
+    onToggleReviewingPane,
     onMarkTrackedDeletion,
     onNavigateTrackedChange,
     onAcceptCurrentChange,
     onRejectCurrentChange,
     onAcceptAllTrackedChanges,
     onRejectAllTrackedChanges,
-    onShowStatsSummary,
-    onOpenThesaurus,
-    onOpenTranslate,
-    restrictEditing = false,
+    onOpenCompareModal,
+    restrictEditing,
+    onOpenProtectModal,
     onToggleRestrictEditing,
+    hideInk,
+    onToggleHideInk,
   } = ribbonProps;
 
-  if (isClassic) {
+  if (!isClassic) {
     return (
-                <>
-                  <RibbonGroup label="Pemeriksaan">
-                    <BigBtn title="Pemeriksa Ejaan & PUEBI" label="Ejaan PUEBI" icon={<SpellCheck className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={onOpenSpellCheck} />
-                    <div className="flex flex-col justify-center gap-0.5">
-                      {onOpenThesaurus && <StackBtn title="Tesaurus & Sinonim" label="Tesaurus" icon={<BookA className="w-3 h-3 text-[var(--m3-primary)]" />} onClick={onOpenThesaurus} />}
-                      <StackBtn title="Statistik Jumlah Kata" label="Word Count" icon={<BarChart2 className="w-3 h-3" />} onClick={onShowStatsSummary} />
-                    </div>
-                  </RibbonGroup>
-                  <RibbonGroup label="Suara & Bahasa">
-                    <BigBtn
-                      title={speechStatus === 'speaking' ? 'Jeda Baca Lantang' : 'Baca Lantang (id-ID)'}
-                      label={speechStatus === 'speaking' ? 'Jeda' : speechStatus === 'paused' ? 'Lanjut' : 'Read Aloud'}
-                      active={speechStatus !== 'idle'}
-                      icon={<Volume2 className="w-5 h-5 text-[var(--m3-primary)]" />}
-                      onClick={onToggleReadAloud}
-                    />
-                    {speechStatus !== 'idle' && (
-                      <BigBtn title="Hentikan Suara" label="Stop" icon={<VolumeX className="w-5 h-5 text-red-600 dark:text-red-400" />} onClick={onStopReadAloud} />
-                    )}
-                    {onOpenTranslate && (
-                      <BigBtn title="Terjemahkan Teks (ID ↔ EN)" label="Translate" icon={<Languages className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={onOpenTranslate} />
-                    )}
-                  </RibbonGroup>
-                  <RibbonGroup label="Komentar">
-                    <BigBtn title="Tambahkan Komentar Baru" label="Komentar" icon={<MessageSquarePlus className="w-5 h-5 text-[var(--m3-primary)]" />} onClick={onOpenNewComment} />
-                    <div className="flex flex-col justify-center gap-0.5">
-                      <div className="flex items-center gap-0.5">
-                        <MiniBtn title="Komentar Sebelumnya" onClick={() => onNavigateComment('prev')}><ChevronLeft className="w-3 h-3" /></MiniBtn>
-                        <MiniBtn title="Komentar Berikutnya" onClick={() => onNavigateComment('next')}><ChevronRight className="w-3 h-3" /></MiniBtn>
-                      </div>
-                      <StackBtn title="Tampilkan Panel Komentar" label={`Panel (${openCommentCount})`} active={commentsPanelOpen} icon={<MessageSquare className="w-3 h-3" />} onClick={onToggleCommentsPanel} />
-                    </div>
-                  </RibbonGroup>
-                  <RibbonGroup label="Pelacakan & Perubahan">
-                    <BigBtn title="Aktif/Nonaktifkan Track Changes" label={`Track: ${trackChangesEnabled ? 'ON' : 'OFF'}`} primary={trackChangesEnabled} icon={<GitCompareArrows className="w-5 h-5" />} onClick={onToggleTrackChanges} />
-                    <div className="flex flex-col justify-between h-[62px]">
-                      <StackBtn title="Terima Perubahan Terpilih" label="Terima" disabled={disabledFormatting} icon={<Check className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />} onClick={onAcceptCurrentChange} />
-                      <StackBtn title="Tolak Perubahan Terpilih" label="Tolak" disabled={disabledFormatting} icon={<X className="w-3 h-3 text-red-600 dark:text-red-400" />} onClick={onRejectCurrentChange} />
-                      <StackBtn title="Tandai Penghapusan" label="Tandai Hapus" disabled={disabledFormatting} icon={<Strikethrough className="w-3 h-3 text-red-600 dark:text-red-400" />} onClick={onMarkTrackedDeletion} />
-                    </div>
-                    <div className="flex flex-col justify-between h-[62px]">
-                      <StackBtn title="Terima Semua Perubahan" label="Terima Semua" disabled={disabledFormatting} icon={<CheckCheck className="w-3 h-3 text-emerald-700 dark:text-emerald-400" />} onClick={onAcceptAllTrackedChanges} />
-                      <StackBtn title="Tolak Semua Perubahan" label="Tolak Semua" disabled={disabledFormatting} icon={<RemoveFormatting className="w-3 h-3 text-red-600 dark:text-red-400" />} onClick={onRejectAllTrackedChanges} />
-                      <div className="flex items-center gap-0.5">
-                        <StackBtn title="Revisi Sebelumnya" label="Sblm" disabled={disabledFormatting} icon={<ArrowLeft className="w-3 h-3" />} onClick={() => onNavigateTrackedChange('prev')} />
-                        <StackBtn title="Revisi Berikutnya" label="Lanjut" disabled={disabledFormatting} icon={<ArrowRight className="w-3 h-3" />} onClick={() => onNavigateTrackedChange('next')} />
-                      </div>
-                    </div>
-                  </RibbonGroup>
-                  {onToggleRestrictEditing && (
-                    <RibbonGroup label="Lindungi">
-                      <BigBtn
-                        title={restrictEditing ? 'Buka Kunci Penyuntingan' : 'Restrict Editing (Read-Only)'}
-                        label={restrictEditing ? 'Terkunci' : 'Restrict'}
-                        active={restrictEditing}
-                        icon={restrictEditing ? <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" /> : <Unlock className="w-5 h-5 text-[var(--m3-primary)]" />}
-                        onClick={onToggleRestrictEditing}
-                      />
-                    </RibbonGroup>
-                  )}
-                </>
+      <>
+        <SimpleBtn title="Ejaan & Tata Bahasa (PUEBI)" onClick={onOpenSpellCheck}>
+          <ShieldCheck className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Ejaan</span>
+        </SimpleBtn>
+        <SimpleBtn title="Tesaurus & Sinonim" onClick={() => onOpenThesaurus?.()}>
+          <BookOpen className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Tesaurus</span>
+        </SimpleBtn>
+        <SimpleBtn title="Baca Keras" active={speechStatus !== 'idle'} onClick={onToggleReadAloud}>
+          <Volume2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Baca</span>
+        </SimpleBtn>
+        <SimpleBtn title="Cek Aksesibilitas" onClick={() => onOpenAccessibilityCheck?.()}>
+          <Accessibility className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Aksesibilitas</span>
+        </SimpleBtn>
+        <SimpleDivider />
+        <SimpleBtn title="Komentar Baru" onClick={onOpenNewComment}>
+          <MessageSquarePlus className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Komentar</span>
+        </SimpleBtn>
+        <SimpleBtn title="Lacak Perubahan" active={trackChangesEnabled} onClick={onToggleTrackChanges}>
+          <FileDiff className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Lacak</span>
+        </SimpleBtn>
+        <SimpleBtn title="Bandingkan Dokumen" onClick={() => onOpenCompareModal?.()}>
+          <GitCompare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Bandingkan</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title="Lindungi Dokumen (Read-Only / PIN)"
+          active={Boolean(restrictEditing)}
+          onClick={() => (onOpenProtectModal ? onOpenProtectModal() : onToggleRestrictEditing?.())}
+        >
+          <Lock className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>Lindungi</span>
+        </SimpleBtn>
+      </>
     );
   }
 
   return (
-                <>
-                  <SimpleBtn title="Ejaan & PUEBI" onClick={onOpenSpellCheck}><SpellCheck className="w-3.5 h-3.5 text-[var(--m3-primary)]" /><span>PUEBI</span></SimpleBtn>
-                  {onOpenThesaurus && <SimpleBtn title="Tesaurus" onClick={onOpenThesaurus}><BookA className="w-3.5 h-3.5" /></SimpleBtn>}
-                  <SimpleBtn title="Baca Lantang" active={speechStatus !== 'idle'} onClick={onToggleReadAloud}><Volume2 className="w-3.5 h-3.5" /></SimpleBtn>
-                  {onOpenTranslate && <SimpleBtn title="Translate" onClick={onOpenTranslate}><Languages className="w-3.5 h-3.5" /></SimpleBtn>}
-                  <SimpleBtn title="Komentar Baru" onClick={onOpenNewComment}><MessageSquarePlus className="w-3.5 h-3.5" /></SimpleBtn>
-                  <SimpleBtn title="Panel Komentar" active={commentsPanelOpen} onClick={onToggleCommentsPanel}><MessageSquare className="w-3.5 h-3.5" /><span>({openCommentCount})</span></SimpleBtn>
-                  <SimpleBtn title="Track Changes" active={trackChangesEnabled} onClick={onToggleTrackChanges}><GitCompareArrows className="w-3.5 h-3.5" /><span>{trackChangesEnabled ? 'ON' : 'OFF'}</span></SimpleBtn>
-                  <SimpleBtn title="Terima" disabled={disabledFormatting} onClick={onAcceptCurrentChange}><Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" /></SimpleBtn>
-                  <SimpleBtn title="Tolak" disabled={disabledFormatting} onClick={onRejectCurrentChange}><X className="w-3.5 h-3.5 text-red-600 dark:text-red-400" /></SimpleBtn>
-                  {onToggleRestrictEditing && <SimpleBtn title="Restrict Editing" active={restrictEditing} onClick={onToggleRestrictEditing}>{restrictEditing ? <Lock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" /> : <Unlock className="w-3.5 h-3.5" />}</SimpleBtn>}
-                </>
+    <>
+      <RibbonGroup label="Pemeriksaan">
+        <BigBtn
+          title="Periksa Ejaan & Tata Bahasa (PUEBI)"
+          label="Ejaan"
+          icon={<ShieldCheck className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={onOpenSpellCheck}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Tesaurus & Sinonim Akademik"
+            label="Tesaurus"
+            icon={<BookOpen className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={() => onOpenThesaurus?.()}
+          />
+          <StackBtn
+            title="Statistik Jumlah Kata, Karakter & Waktu Baca"
+            label="Jumlah Kata"
+            icon={<Hash className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={onShowStatsSummary}
+          />
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Suara">
+        <BigBtn
+          title={speechStatus === 'speaking' ? 'Jeda Baca Keras' : 'Baca Keras (Read Aloud)'}
+          label={speechStatus === 'speaking' ? 'Jeda' : 'Baca Keras'}
+          active={speechStatus !== 'idle'}
+          icon={
+            speechStatus === 'speaking' ? (
+              <Pause className="w-5 h-5 text-[var(--m3-primary)]" />
+            ) : (
+              <Volume2 className="w-5 h-5 text-[var(--m3-primary)]" />
+            )
+          }
+          onClick={onToggleReadAloud}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Pilih Kecepatan Suara Baca Keras"
+            label={`Kecepatan ${readAloudRate}x`}
+            hasChevron
+            active={openPopover === 'readAloudSpeed'}
+            icon={<Gauge className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('readAloudSpeed', e.currentTarget)}
+          />
+          <StackBtn
+            title="Hentikan Baca Keras"
+            label="Berhenti"
+            disabled={speechStatus === 'idle'}
+            icon={<Square className="w-3 h-3 text-[var(--m3-on-surface-variant)]" />}
+            onClick={onStopReadAloud}
+          />
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Aksesibilitas">
+        <BigBtn
+          title="Audit Aksesibilitas (Alt Gambar, Hierarki Judul, Header Tabel, Kontras)"
+          label="Cek Akses"
+          icon={<Accessibility className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={() => onOpenAccessibilityCheck?.()}
+        />
+      </RibbonGroup>
+
+      <RibbonGroup label="Bahasa">
+        <BigBtn
+          title="Terjemahkan Teks Terpilih (Indonesia / English)"
+          label="Terjemah"
+          icon={<Languages className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={() => onOpenTranslate?.()}
+        />
+        <BigBtn
+          title="Atur Bahasa Pemeriksaan Ejaan & Penerjemahan"
+          label={proofingLanguage === 'en' ? 'English' : 'Indonesia'}
+          hasChevron
+          active={openPopover === 'languageMenu'}
+          icon={<Globe className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={(e) => togglePopover('languageMenu', e.currentTarget)}
+        />
+      </RibbonGroup>
+
+      <RibbonGroup label="Komentar">
+        <BigBtn
+          title="Tambahkan Komentar Revisi Baru"
+          label="Komentar"
+          icon={<MessageSquarePlus className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={onOpenNewComment}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Hapus Komentar Aktif pada Bagian Ini"
+            label="Hapus"
+            icon={<Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
+            onClick={() => onDeleteActiveComment?.()}
+          />
+          <div className="flex items-center gap-0.5 h-[20px]">
+            <MiniBtn
+              title="Komentar Sebelumnya"
+              onClick={() => onNavigateComment('prev')}
+              className="h-5 px-1 text-[10px]"
+            >
+              <ChevronLeft className="w-3 h-3" /> Sblm
+            </MiniBtn>
+            <MiniBtn
+              title="Komentar Berikutnya"
+              onClick={() => onNavigateComment('next')}
+              className="h-5 px-1 text-[10px]"
+            >
+              Lanjut <ChevronRight className="w-3 h-3" />
+            </MiniBtn>
+          </div>
+          <StackBtn
+            title="Tampilkan / Sembunyikan Panel Komentar"
+            label={`Tampil (${openCommentCount})`}
+            active={commentsPanelOpen}
+            icon={<MessageSquare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={onToggleCommentsPanel}
+          />
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Pelacakan">
+        <BigBtn
+          title="Aktifkan / Matikan Lacak Perubahan (Track Changes)"
+          label={trackChangesEnabled ? 'Lacak: ON' : 'Lacak'}
+          active={trackChangesEnabled}
+          icon={<FileDiff className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={onToggleTrackChanges}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Mode Tampilan Markup (All, Simple, No Markup, Original)"
+            label={MARKUP_LABELS[markupView] || 'Semua Markup'}
+            hasChevron
+            active={openPopover === 'markupView'}
+            icon={<Eye className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('markupView', e.currentTarget)}
+          />
+          <StackBtn
+            title="Filter Elemen Markup yang Ditampilkan"
+            label="Tampil Markup"
+            hasChevron
+            active={openPopover === 'showMarkup'}
+            icon={<Filter className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={(e) => togglePopover('showMarkup', e.currentTarget)}
+          />
+          <StackBtn
+            title="Buka / Tutup Panel Tinjauan (Daftar Semua Revisi & Komentar)"
+            label="Panel Tinjauan"
+            active={Boolean(reviewingPaneOpen)}
+            icon={<FileDiff className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+            onClick={() => onToggleReviewingPane?.()}
+          />
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Perubahan">
+        <BigBtn
+          title="Terima Revisi Terpilih"
+          label="Terima"
+          icon={<Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
+          onClick={onAcceptCurrentChange}
+        />
+        <BigBtn
+          title="Tolak Revisi Terpilih"
+          label="Tolak"
+          icon={<X className="w-5 h-5 text-red-600 dark:text-red-400" />}
+          onClick={onRejectCurrentChange}
+        />
+        <div className="flex flex-col gap-[1px] justify-center">
+          <StackBtn
+            title="Tandai Teks Terpilih sebagai Penghapusan Revisi"
+            label="Tandai Hapus"
+            icon={<Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
+            onClick={onMarkTrackedDeletion}
+          />
+          <div className="flex items-center gap-0.5 h-[20px]">
+            <MiniBtn
+              title="Terima Semua Revisi di Bagian Ini"
+              onClick={onAcceptAllTrackedChanges}
+              className="h-5 px-1 text-[10px]"
+            >
+              <CheckCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Semua
+            </MiniBtn>
+            <MiniBtn
+              title="Tolak Semua Revisi di Bagian Ini"
+              onClick={onRejectAllTrackedChanges}
+              className="h-5 px-1 text-[10px]"
+            >
+              <X className="w-3 h-3 text-red-600 dark:text-red-400" /> Tolak
+            </MiniBtn>
+          </div>
+          <div className="flex items-center gap-0.5 h-[20px]">
+            <MiniBtn
+              title="Revisi Sebelumnya"
+              onClick={() => onNavigateTrackedChange('prev')}
+              className="h-5 px-1 text-[10px]"
+            >
+              <ChevronLeft className="w-3 h-3" /> Sblm
+            </MiniBtn>
+            <MiniBtn
+              title="Revisi Berikutnya"
+              onClick={() => onNavigateTrackedChange('next')}
+              className="h-5 px-1 text-[10px]"
+            >
+              Lanjut <ChevronRight className="w-3 h-3" />
+            </MiniBtn>
+          </div>
+        </div>
+      </RibbonGroup>
+
+      <RibbonGroup label="Bandingkan">
+        <BigBtn
+          title="Bandingkan Dokumen Aktif dengan File .docx/.txt atau Dokumen Lain"
+          label="Bandingkan"
+          icon={<GitCompare className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={() => onOpenCompareModal?.()}
+        />
+      </RibbonGroup>
+
+      <RibbonGroup label="Lindungi">
+        <BigBtn
+          title="Lindungi Dokumen (Mode Read-Only dengan PIN Lokal Opsional)"
+          label={restrictEditing ? 'Terkunci' : 'Lindungi'}
+          active={Boolean(restrictEditing)}
+          icon={<Lock className="w-5 h-5 text-[var(--m3-primary)]" />}
+          onClick={() => (onOpenProtectModal ? onOpenProtectModal() : onToggleRestrictEditing?.())}
+        />
+      </RibbonGroup>
+
+      <RibbonGroup label="Tinta">
+        <BigBtn
+          title="Sembunyikan / Tampilkan Semua Coretan Bebas & Tanda Tangan Digital"
+          label={hideInk ? 'Tinta: Off' : 'Tinta'}
+          active={Boolean(hideInk)}
+          icon={
+            hideInk ? (
+              <EyeOff className="w-5 h-5 text-[var(--m3-primary)]" />
+            ) : (
+              <PenOff className="w-5 h-5 text-[var(--m3-primary)]" />
+            )
+          }
+          onClick={() => onToggleHideInk?.()}
+        />
+      </RibbonGroup>
+    </>
   );
 };

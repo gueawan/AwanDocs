@@ -9,8 +9,9 @@ coverage/
 .env.local
 .env.*
 
-# Personal documents & sample Word exports
+# Personal documents, archives & sample Word exports
 *.docx
+*.zip
 
 # Editor, OS, and AI Studio artifacts
 .aistudio/

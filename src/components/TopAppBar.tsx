@@ -5,6 +5,7 @@ import {
   Copy,
   Download,
   FileCode2,
+  FilePlus2,
   FileText,
   Moon,
   Palette,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ThemeMode, ThemePalette } from '../types/document';
 import { THEME_PALETTES } from '../utils/documentLogic';
+import type { QatButtonKey } from '../utils/appOptions';
 
 export interface QuickCommandItem {
   id: string;
@@ -52,6 +54,10 @@ interface TopAppBarProps {
   quickCommands: QuickCommandItem[];
   onQuickFindText: (query: string) => void;
   quickSearchInputRef?: React.RefObject<HTMLInputElement | null>;
+  hideSearchBox?: boolean;
+  qatButtons?: Record<QatButtonKey, boolean>;
+  onQuickSaveLocal?: () => void;
+  onQuickNewDoc?: () => void;
 }
 
 export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
@@ -78,6 +84,10 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
   quickCommands,
   onQuickFindText,
   quickSearchInputRef,
+  hideSearchBox = false,
+  qatButtons,
+  onQuickSaveLocal,
+  onQuickNewDoc,
 }) => {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -167,44 +177,83 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
 
         <div className="h-5 w-px bg-[var(--m3-outline-variant)] hidden md:block shrink-0" />
 
-        {/* Quick Access Toolbar: Undo, Redo, Quick Save .DOCX */}
+        {/* Quick Access Toolbar: Customizable via Opsi AwanDocs */}
         <div
           role="group"
           aria-label="Quick Access Toolbar"
           className="flex items-center gap-0.5 shrink-0"
         >
-          <button
-            type="button"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo (Ctrl+Z)"
-            disabled={disabledUndoRedo || !canUndo}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onUndo}
-            className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
-          >
-            <Undo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Redo (Ctrl+Y)"
-            aria-label="Redo (Ctrl+Y)"
-            disabled={disabledUndoRedo || !canRedo}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onRedo}
-            className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
-          >
-            <Redo2 className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            title="Simpan / Unduh Cepat (.DOCX)"
-            aria-label="Simpan dan Unduh Cepat DOCX"
-            disabled={isExporting}
-            onClick={onExportDocx}
-            className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] disabled:opacity-40 cursor-pointer"
-          >
-            <Save className="w-4 h-4" />
-          </button>
+          {qatButtons?.newDoc && (
+            <button
+              type="button"
+              title="Dokumen Kosong Baru"
+              aria-label="Dokumen Kosong Baru"
+              onClick={onQuickNewDoc}
+              className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+            >
+              <FilePlus2 className="w-4 h-4" />
+            </button>
+          )}
+          {(qatButtons?.save ?? true) && (
+            <button
+              type="button"
+              title="Simpan Lokal (IndexedDB)"
+              aria-label="Simpan Lokal"
+              onClick={onQuickSaveLocal || onExportDocx}
+              className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+            >
+              <Save className="w-4 h-4" />
+            </button>
+          )}
+          {(qatButtons?.undo ?? true) && (
+            <button
+              type="button"
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo (Ctrl+Z)"
+              disabled={disabledUndoRedo || !canUndo}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onUndo}
+              className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
+          )}
+          {(qatButtons?.redo ?? true) && (
+            <button
+              type="button"
+              title="Redo (Ctrl+Y)"
+              aria-label="Redo (Ctrl+Y)"
+              disabled={disabledUndoRedo || !canRedo}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onRedo}
+              className="m3-tactile h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            >
+              <Redo2 className="w-4 h-4" />
+            </button>
+          )}
+          {qatButtons?.print && (
+            <button
+              type="button"
+              title="Cetak / Simpan PDF"
+              aria-label="Cetak atau Simpan PDF"
+              onClick={onPrintPdf}
+              className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+            </button>
+          )}
+          {qatButtons?.exportDocx && (
+            <button
+              type="button"
+              title="Unduh Cepat (.DOCX)"
+              aria-label="Unduh Cepat DOCX"
+              disabled={isExporting}
+              onClick={onExportDocx}
+              className="m3-tactile hidden sm:flex h-8 w-8 rounded-lg items-center justify-center text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] disabled:opacity-40 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         <div className="h-5 w-px bg-[var(--m3-outline-variant)] hidden md:block shrink-0" />
@@ -331,6 +380,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
         </div>
 
         {/* Desktop & Tablet Quick Search Tools & Text (Alt+Q) */}
+        {!hideSearchBox && (
         <div ref={quickBoxRef} className="relative hidden md:block w-48 lg:w-64">
           <div className="flex items-center gap-1.5 h-9 px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 focus-within:bg-[var(--m3-surface)] transition-colors">
             <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
@@ -417,6 +467,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             </div>
           )}
         </div>
+        )}
 
         {/* Theme Palette & Light/Dark Dropdown */}
         <div ref={themeMenuRef} className="relative">

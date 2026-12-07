@@ -56,7 +56,9 @@ export const HomeTab: React.FC<RibbonTabRuntimeProps> = ({
     pageSetup,
     activeFormats,
     formatPainterActive,
+    formatPainterLocked = false,
     onToggleFormatPainter,
+    onLockFormatPainter,
     onClipboardCut,
     onClipboardCopy,
     onExecCommand,
@@ -90,7 +92,19 @@ export const HomeTab: React.FC<RibbonTabRuntimeProps> = ({
                     <div className="flex flex-col justify-between h-[62px]">
                       <StackBtn title="Potong (Ctrl+X)" label="Potong" disabled={disabledFormatting} icon={<Scissors className="w-3 h-3" />} onClick={onClipboardCut} />
                       <StackBtn title="Salin (Ctrl+C)" label="Salin" disabled={disabledFormatting} icon={<Copy className="w-3 h-3" />} onClick={onClipboardCopy} />
-                      <StackBtn title="Format Painter" label="Painter" disabled={disabledFormatting} active={formatPainterActive} icon={<Paintbrush className="w-3 h-3 text-[var(--m3-primary)]" />} onClick={onToggleFormatPainter} />
+                      <StackBtn
+                        title={
+                          formatPainterLocked
+                            ? 'Format Painter TERKUNCI (terapkan berkali-kali, tekan Esc untuk selesai)'
+                            : 'Format Painter (1x klik: sekali pakai · klik ganda: kunci terus-menerus)'
+                        }
+                        label={formatPainterLocked ? 'Painter (Kunci)' : 'Painter'}
+                        disabled={disabledFormatting}
+                        active={formatPainterActive}
+                        icon={<Paintbrush className="w-3 h-3 text-[var(--m3-primary)]" />}
+                        onClick={onToggleFormatPainter}
+                        onDoubleClick={onLockFormatPainter}
+                      />
                     </div>
                   </RibbonGroup>
 
@@ -347,7 +361,19 @@ export const HomeTab: React.FC<RibbonTabRuntimeProps> = ({
                   <SimpleBtn title="Tempel (Paste Options)" disabled={disabledFormatting} active={openPopover === 'pasteMode'} onClick={(e) => togglePopover('pasteMode', e.currentTarget)}><Clipboard className="w-3.5 h-3.5 text-[var(--m3-primary)]" /><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
                   <SimpleBtn title="Potong" disabled={disabledFormatting} onClick={onClipboardCut}><Scissors className="w-3.5 h-3.5" /></SimpleBtn>
                   <SimpleBtn title="Salin" disabled={disabledFormatting} onClick={onClipboardCopy}><Copy className="w-3.5 h-3.5" /></SimpleBtn>
-                  <SimpleBtn title="Format Painter" disabled={disabledFormatting} active={formatPainterActive} onClick={onToggleFormatPainter}><Paintbrush className="w-3.5 h-3.5" /></SimpleBtn>
+                  <SimpleBtn
+                    title={
+                      formatPainterLocked
+                        ? 'Format Painter TERKUNCI (tekan Esc untuk selesai)'
+                        : 'Format Painter (klik ganda untuk mengunci)'
+                    }
+                    disabled={disabledFormatting}
+                    active={formatPainterActive}
+                    onClick={onToggleFormatPainter}
+                    onDoubleClick={onLockFormatPainter}
+                  >
+                    <Paintbrush className="w-3.5 h-3.5" />
+                  </SimpleBtn>
                   <SimpleDivider />
                   <SimpleBtn title="Jenis Huruf" active={openPopover === 'fontFamily'} onClick={(e) => togglePopover('fontFamily', e.currentTarget)}><span className="max-w-[96px] truncate">{pageSetup.defaultFontFamily}</span><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
                   <SimpleBtn title="Ukuran Huruf" active={openPopover === 'fontSize'} onClick={(e) => togglePopover('fontSize', e.currentTarget)}><span className="font-mono">{pageSetup.defaultFontSizePt}pt</span><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>

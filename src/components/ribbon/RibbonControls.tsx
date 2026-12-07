@@ -4,8 +4,13 @@ import { ChevronDown } from 'lucide-react';
 import type {
   CitationStyle,
   ColumnLayout,
+  ColumnPresetKind,
   DocAccentColor,
   DocumentViewMode,
+  LineNumberMode,
+  MailMergeDocType,
+  MarkupFilters,
+  MarkupViewMode,
   PageBorderStyle,
   PageColorKind,
   PageMarginsCm,
@@ -222,14 +227,128 @@ export type ArrangeAction =
   | 'align-left'
   | 'align-center'
   | 'align-right'
+  | 'align-top'
+  | 'align-middle'
+  | 'align-bottom'
   | 'rotate-90r'
   | 'rotate-90l'
   | 'flip-h'
   | 'flip-v'
   | 'wrap-inline'
   | 'wrap-square'
+  | 'wrap-tight'
   | 'wrap-infront'
-  | 'wrap-behind';
+  | 'wrap-behind'
+  | 'pos-top-left'
+  | 'pos-top-center'
+  | 'pos-top-right'
+  | 'pos-mid-left'
+  | 'pos-mid-center'
+  | 'pos-mid-right'
+  | 'pos-bot-left'
+  | 'pos-bot-center'
+  | 'pos-bot-right'
+  | 'group'
+  | 'ungroup';
+
+export interface DocumentThemePreset {
+  id: string;
+  label: string;
+  desc: string;
+  fontFamily: string;
+  headingFont: string;
+  accentColor: DocAccentColor;
+  accentHex: string;
+  lineSpacing: number;
+  paraAfterPt: number;
+}
+
+export const DOCUMENT_THEMES: DocumentThemePreset[] = [
+  {
+    id: 'office',
+    label: 'Office',
+    desc: 'Calibri · Biru Office · Spasi 1.15',
+    fontFamily: 'Calibri',
+    headingFont: 'Cambria',
+    accentColor: 'ocean',
+    accentHex: '#0B57D0',
+    lineSpacing: 1.15,
+    paraAfterPt: 6,
+  },
+  {
+    id: 'akademik-klasik',
+    label: 'Akademik Klasik',
+    desc: 'Times New Roman · Spasi 1.5 · Skripsi',
+    fontFamily: 'Times New Roman',
+    headingFont: 'Times New Roman',
+    accentColor: 'classic-black',
+    accentHex: '#1E293B',
+    lineSpacing: 1.5,
+    paraAfterPt: 6,
+  },
+  {
+    id: 'modern-biru',
+    label: 'Modern Biru',
+    desc: 'Segoe UI · Aksen Biru Akademik',
+    fontFamily: 'Segoe UI',
+    headingFont: 'Plus Jakarta Sans',
+    accentColor: 'ocean',
+    accentHex: '#0B57D0',
+    lineSpacing: 1.15,
+    paraAfterPt: 8,
+  },
+  {
+    id: 'minimalis',
+    label: 'Minimalis',
+    desc: 'Georgia · Hijau Zamrud · Bersih',
+    fontFamily: 'Georgia',
+    headingFont: 'Georgia',
+    accentColor: 'emerald',
+    accentHex: '#146C2E',
+    lineSpacing: 1.5,
+    paraAfterPt: 8,
+  },
+  {
+    id: 'monokrom',
+    label: 'Monokrom',
+    desc: 'Arial · Hitam Klasik · Tegas',
+    fontFamily: 'Arial',
+    headingFont: 'Arial',
+    accentColor: 'classic-black',
+    accentHex: '#111827',
+    lineSpacing: 1.15,
+    paraAfterPt: 6,
+  },
+];
+
+export const DOCUMENT_FONT_PAIRINGS: Array<{
+  id: string;
+  label: string;
+  heading: string;
+  body: string;
+}> = [
+  { id: 'tnr', label: 'Akademik (Times New Roman)', heading: 'Times New Roman', body: 'Times New Roman' },
+  { id: 'office', label: 'Office (Cambria / Calibri)', heading: 'Cambria', body: 'Calibri' },
+  { id: 'editorial', label: 'Editorial (Georgia / Segoe UI)', heading: 'Georgia', body: 'Segoe UI' },
+  { id: 'modern', label: 'Modern (Plus Jakarta Sans)', heading: 'Plus Jakarta Sans', body: 'Plus Jakarta Sans' },
+  { id: 'garamond', label: 'Jurnal (EB Garamond)', heading: 'EB Garamond', body: 'EB Garamond' },
+  { id: 'clean-sans', label: 'Teknis (Arial / Verdana)', heading: 'Arial', body: 'Verdana' },
+];
+
+export const PARAGRAPH_SPACING_PRESETS: Array<{
+  id: string;
+  label: string;
+  desc: string;
+  lineSpacing: number;
+  beforePt: number;
+  afterPt: number;
+}> = [
+  { id: 'none', label: 'Tanpa Spasi Paragraf', desc: 'Baris 1.0 · Sebelum 0pt · Sesudah 0pt', lineSpacing: 1.0, beforePt: 0, afterPt: 0 },
+  { id: 'compact', label: 'Rapat (Compact)', desc: 'Baris 1.15 · Sebelum 0pt · Sesudah 4pt', lineSpacing: 1.15, beforePt: 0, afterPt: 4 },
+  { id: 'normal', label: 'Normal (Standar)', desc: 'Baris 1.5 · Sebelum 0pt · Sesudah 6pt', lineSpacing: 1.5, beforePt: 0, afterPt: 6 },
+  { id: 'open', label: 'Longgar (Open)', desc: 'Baris 1.5 · Sebelum 4pt · Sesudah 10pt', lineSpacing: 1.5, beforePt: 4, afterPt: 10 },
+  { id: 'double', label: 'Ganda (Double)', desc: 'Baris 2.0 · Sebelum 0pt · Sesudah 12pt', lineSpacing: 2.0, beforePt: 0, afterPt: 12 },
+];
 
 export interface ActiveFormatState {
   bold: boolean;
@@ -281,7 +400,9 @@ export interface WordRibbonProps {
   // Home
   activeFormats: ActiveFormatState;
   formatPainterActive: boolean;
+  formatPainterLocked?: boolean;
   onToggleFormatPainter: () => void;
+  onLockFormatPainter?: () => void;
   onClipboardPaste: () => void;
   onClipboardCut: () => void;
   onClipboardCopy: () => void;
@@ -370,7 +491,7 @@ export interface WordRibbonProps {
   onRejectAllTrackedChanges: () => void;
   onShowStatsSummary: () => void;
   // Help
-  onOpenHelp: (tab: 'shortcuts' | 'guide') => void;
+  onOpenHelp: (tab: 'shortcuts' | 'guide' | 'tour' | 'whats-new' | 'bug-report' | 'about') => void;
   // Extended Desktop Word 1:1 handlers
   onPasteWithMode?: (mode: 'keep' | 'merge' | 'plain') => void;
   onApplyUnderlineStyle?: (style: 'solid' | 'double' | 'dashed') => void;
@@ -417,6 +538,49 @@ export interface WordRibbonProps {
   savedDocCount?: number;
   onOpenFeedback?: () => void;
   onOpenAbout?: () => void;
+  // 5-Tab 1:1 Desktop Parity Handlers
+  onApplyDocumentTheme?: (theme: DocumentThemePreset) => void;
+  onOpenPageBordersModal?: () => void;
+  onOpenParagraphModal?: () => void;
+  onApplyTocPreset?: (preset: 'classic' | 'modern') => void;
+  onRemoveToc?: () => void;
+  onNavigateFootnote?: (direction: 'next-fn' | 'prev-fn' | 'next-en' | 'prev-en') => void;
+  onShowNotes?: () => void;
+  onOpenBibTexImport?: () => void;
+  onMarkIndexEntry?: () => void;
+  onInsertIndexBlock?: () => void;
+  onOpenTableOfAuthorities?: () => void;
+  onMarkAuthorityCitation?: () => void;
+  mailMergeDocType?: MailMergeDocType;
+  onSelectMailMergeDocType?: (kind: MailMergeDocType) => void;
+  onImportMailMergeCsv?: () => void;
+  highlightMergeFields?: boolean;
+  onOpenMatchFields?: () => void;
+  onUpdateAllLabels?: () => void;
+  onOpenFindRecipient?: () => void;
+  onJumpMailMergeIndex?: (index: number) => void;
+  onGenerateAllMailMergePages?: () => void;
+  onExportMailMergeDocx?: () => void;
+  readAloudRate?: number;
+  onChangeReadAloudRate?: (rate: number) => void;
+  onOpenAccessibilityCheck?: () => void;
+  proofingLanguage?: 'id' | 'en';
+  onChangeProofingLanguage?: (lang: 'id' | 'en') => void;
+  onDeleteActiveComment?: () => void;
+  markupView?: MarkupViewMode;
+  onChangeMarkupView?: (mode: MarkupViewMode) => void;
+  markupFilters?: MarkupFilters;
+  onToggleMarkupFilter?: (key: keyof MarkupFilters) => void;
+  reviewingPaneOpen?: boolean;
+  onToggleReviewingPane?: () => void;
+  onOpenCompareModal?: () => void;
+  onOpenProtectModal?: () => void;
+  hideInk?: boolean;
+  onToggleHideInk?: () => void;
+  // Backstage View & Customize Ribbon Options
+  onOpenFileBackstage?: () => void;
+  visibleRibbonTabs?: Record<'design' | 'layout' | 'references' | 'mailings' | 'review' | 'view' | 'help', boolean>;
+  autoCollapseRibbon?: boolean;
 }
 
 export const RIBBON_FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
@@ -562,16 +726,20 @@ export const SPECIAL_SYMBOLS = [
 ];
 
 export const MARGIN_PRESETS: Array<{ label: string; desc: string; margins: PageMarginsCm }> = [
-  { label: '4-4-3-3', desc: 'Skripsi', margins: { top: 4, left: 4, bottom: 3, right: 3 } },
-  { label: '3-3-3-3', desc: 'Makalah', margins: { top: 3, left: 3, bottom: 3, right: 3 } },
-  { label: 'Normal', desc: '2,54 cm', margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 } },
-  { label: 'Soal 2cm', desc: 'Hemat Soal 2 cm', margins: { top: 2, left: 2, bottom: 2, right: 2 } },
+  { label: 'Normal', desc: '2,54 cm semua sisi', margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 } },
+  { label: 'Sempit (Narrow)', desc: '1,27 cm semua sisi', margins: { top: 1.27, left: 1.27, bottom: 1.27, right: 1.27 } },
+  { label: 'Sedang (Moderate)', desc: '2,54 / 1,91 cm', margins: { top: 2.54, left: 1.91, bottom: 2.54, right: 1.91 } },
+  { label: 'Lebar (Wide)', desc: '2,54 / 5,08 cm', margins: { top: 2.54, left: 5.08, bottom: 2.54, right: 5.08 } },
+  { label: 'Skripsi 4-4-3-3', desc: 'Atas/Kiri 4 · Bawah/Kanan 3', margins: { top: 4, left: 4, bottom: 3, right: 3 } },
+  { label: 'Makalah 3-3-3-3', desc: '3 cm semua sisi', margins: { top: 3, left: 3, bottom: 3, right: 3 } },
+  { label: 'Soal 2 cm', desc: 'Hemat Soal 2 cm', margins: { top: 2, left: 2, bottom: 2, right: 2 } },
 ];
 
 export const WATERMARK_PRESETS = [
   { label: 'Tanpa Watermark', value: '' },
   { label: 'DRAFT', value: 'DRAFT' },
   { label: 'RAHASIA', value: 'RAHASIA' },
+  { label: 'DILARANG MENYALIN', value: 'DILARANG MENYALIN' },
   { label: 'SALINAN', value: 'SALINAN' },
 ];
 
@@ -649,6 +817,31 @@ export type PopoverKind =
   | 'addTocLevel'
   | 'quickJump'
   | 'mergeField'
+  | 'docThemes'
+  | 'docStyleSets'
+  | 'docColors'
+  | 'docFonts'
+  | 'docParagraphSpacing'
+  | 'pageOrientation'
+  | 'pageSize'
+  | 'pageColumns'
+  | 'lineNumbers'
+  | 'hyphenationMenu'
+  | 'objPosition'
+  | 'objWrap'
+  | 'objAlign'
+  | 'objGroup'
+  | 'objRotate'
+  | 'tocMenu'
+  | 'nextFootnoteMenu'
+  | 'listFigTableMenu'
+  | 'startMailMerge'
+  | 'selectRecipients'
+  | 'finishMerge'
+  | 'readAloudSpeed'
+  | 'languageMenu'
+  | 'markupView'
+  | 'showMarkup'
   | null;
 
 /* Portal Popover (Never Clipped by Overflow) */
@@ -723,11 +916,13 @@ export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
   );
 };
 
-/* Classic Stacked Ribbon Group Container with Uniform Full-Height Vertical Divider + Non-Clipping Bottom Label */
+/* Classic Stacked Ribbon Group Container with Uniform Full-Height Vertical Divider + Optional Dialog Launcher */
 export const RibbonGroup: React.FC<{
   label: string;
+  onDialogLaunch?: () => void;
+  dialogLaunchTitle?: string;
   children: React.ReactNode;
-}> = ({ label, children }) => (
+}> = ({ label, onDialogLaunch, dialogLaunchTitle, children }) => (
   <div
     role="group"
     aria-label={label}
@@ -735,8 +930,22 @@ export const RibbonGroup: React.FC<{
   >
     <div className="flex flex-col justify-between gap-1.5 px-2 group-first/rg:pl-0.5 shrink-0">
       <div className="flex items-center gap-1 min-h-[62px]">{children}</div>
-      <div className="text-[11px] leading-[1.3] pb-0.5 font-medium text-[var(--m3-on-surface-variant)] text-center select-none whitespace-nowrap">
-        {label}
+      <div className="relative flex items-center justify-center gap-1 pb-0.5 select-none">
+        <span className="text-[11px] leading-[1.3] font-medium text-[var(--m3-on-surface-variant)] text-center whitespace-nowrap">
+          {label}
+        </span>
+        {onDialogLaunch && (
+          <button
+            type="button"
+            title={dialogLaunchTitle || `Buka dialog ${label}`}
+            aria-label={dialogLaunchTitle || `Buka dialog ${label}`}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={onDialogLaunch}
+            className="h-4 w-4 rounded hover:bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] flex items-center justify-center text-[10px] leading-none font-bold cursor-pointer shrink-0"
+          >
+            ↘
+          </button>
+        )}
       </div>
     </div>
     <span
@@ -814,10 +1023,11 @@ export const StackBtn: React.FC<{
   label: string;
   icon?: React.ReactNode;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onDoubleClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   active?: boolean;
   hasChevron?: boolean;
-}> = ({ title, label, icon, onClick, disabled, active, hasChevron }) => (
+}> = ({ title, label, icon, onClick, onDoubleClick, disabled, active, hasChevron }) => (
   <button
     type="button"
     title={title}
@@ -826,6 +1036,7 @@ export const StackBtn: React.FC<{
     disabled={disabled}
     onMouseDown={(e) => e.preventDefault()}
     onClick={onClick}
+    onDoubleClick={onDoubleClick}
     className={`m3-tactile h-[20px] px-1.5 rounded-md flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-[10.5px] font-medium whitespace-nowrap text-left shrink-0 box-border ${
       active
         ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold ring-1 ring-inset ring-[var(--m3-primary)]/35'
@@ -842,10 +1053,11 @@ export const StackBtn: React.FC<{
 export const SimpleBtn: React.FC<{
   title: string;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  onDoubleClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   active?: boolean;
   children: React.ReactNode;
-}> = ({ title, onClick, disabled, active, children }) => (
+}> = ({ title, onClick, onDoubleClick, disabled, active, children }) => (
   <button
     type="button"
     title={title}
@@ -854,6 +1066,7 @@ export const SimpleBtn: React.FC<{
     disabled={disabled}
     onMouseDown={(e) => e.preventDefault()}
     onClick={onClick}
+    onDoubleClick={onDoubleClick}
     className={`m3-tactile h-9 sm:h-7 min-w-8 px-2 rounded-lg flex items-center justify-center gap-1 disabled:opacity-40 disabled:pointer-events-none cursor-pointer text-[11px] font-semibold whitespace-nowrap shrink-0 ${
       active
         ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] ring-1 ring-[var(--m3-primary)]/40'

@@ -11,7 +11,6 @@ import {
   normalizeHexColor,
 } from './ribbon/RibbonControls';
 import { DesignTab } from './ribbon/DesignTab';
-import { FileTab } from './ribbon/FileTab';
 import { HelpTab } from './ribbon/HelpTab';
 import { HomeTab } from './ribbon/HomeTab';
 import { InsertTab } from './ribbon/InsertTab';
@@ -28,6 +27,7 @@ export type {
   ArrangeAction,
   BreakKind,
   DocStyleSetId,
+  DocumentThemePreset,
   ParagraphBorderStyle,
   ShapeKind,
   TextCaseMode,
@@ -60,6 +60,9 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
     showRulers,
     onToggleRulers,
     onExecCommand,
+    onOpenFileBackstage,
+    visibleRibbonTabs,
+    autoCollapseRibbon,
   } = props;
 
   // Classic (2-3 row stacked) vs Simplified (1-row compact), persisted to localStorage.
@@ -67,6 +70,12 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
     if (typeof window === 'undefined') return 'classic';
     return window.localStorage.getItem(RIBBON_MODE_STORAGE_KEY) === 'simplified' ? 'simplified' : 'classic';
   });
+
+  useEffect(() => {
+    if (typeof autoCollapseRibbon === 'boolean') {
+      setDesktopRibbonMode(autoCollapseRibbon ? 'simplified' : 'classic');
+    }
+  }, [autoCollapseRibbon]);
   const [isCompactViewport, setIsCompactViewport] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
@@ -175,7 +184,11 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
           aria-label="Tab Ribbon Editor"
           className="flex items-center gap-0.5 min-w-0 flex-1 overflow-x-auto no-scrollbar h-full px-0.5"
         >
-          {RIBBON_TABS.map((tab) => {
+          {RIBBON_TABS.filter((tab) => {
+            if (tab.id === 'file' || tab.id === 'home' || tab.id === 'insert') return true;
+            if (!visibleRibbonTabs) return true;
+            return visibleRibbonTabs[tab.id] !== false;
+          }).map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
@@ -185,21 +198,25 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
                 aria-selected={isActive}
                 onClick={() => {
                   closePopover();
+                  if (tab.id === 'file' && onOpenFileBackstage) {
+                    onOpenFileBackstage();
+                    return;
+                  }
                   onSelectTab(tab.id);
                 }}
                 className={`relative h-full px-2.5 sm:px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer flex items-center ${
-                  isActive
-                    ? 'text-[var(--m3-primary)]'
-                    : tab.isFile
-                      ? 'text-[var(--m3-primary)]/90 hover:text-[var(--m3-primary)] hover:bg-[var(--m3-surface-container-low)]'
+                  tab.isFile
+                    ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)] hover:bg-[var(--m3-primary-hover)] rounded-t-lg my-0.5 h-[calc(100%-4px)] mr-1'
+                    : isActive
+                      ? 'text-[var(--m3-primary)]'
                       : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-low)]'
                 }`}
               >
                 {tab.label}
-                {isActive && (
+                {isActive && !tab.isFile && (
                   <span
                     aria-hidden="true"
-                    className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-t-full bg-[var(--m3-primary)]"
+                    className="m3-tab-indicator absolute bottom-0 left-2 right-2 h-[2.5px] rounded-t-full bg-[var(--m3-primary)]"
                   />
                 )}
               </button>
@@ -257,16 +274,15 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
       </div>
 
       {/* Row 2: Classic 2-3 Row Stacked Ribbon OR Simplified 1-Row Strip */}
-      <div className="relative bg-[var(--m3-surface-container)]">
+      <div className="relative bg-[var(--m3-surface-container)] flex items-stretch">
         <div
           key={`${activeTab}-${isClassic ? 'classic' : 'simple'}`}
           role="toolbar"
           aria-label={`Toolbar ${RIBBON_TABS.find((t) => t.id === activeTab)?.label || ''}`}
-          className={`m3-ribbon-enter px-3 sm:px-4 pr-10 flex flex-nowrap overflow-x-auto no-scrollbar ${
+          className={`m3-ribbon-enter flex-1 min-w-0 px-3 sm:px-4 flex flex-nowrap overflow-x-auto no-scrollbar ${
             isClassic ? 'h-auto min-h-[108px] pt-2 pb-2 items-stretch gap-0' : 'h-12 py-1 items-center gap-1'
           }`}
         >
-          {activeTab === 'file' && <FileTab {...tabRuntime} />}
           {activeTab === 'home' && <HomeTab {...tabRuntime} />}
           {activeTab === 'insert' && <InsertTab {...tabRuntime} />}
           {activeTab === 'design' && <DesignTab {...tabRuntime} />}
@@ -278,29 +294,31 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
           {activeTab === 'help' && <HelpTab {...tabRuntime} />}
         </div>
 
-        {/* Bottom-Right Mode Toggle Button (Desktop >= 768px): Classic 2-3 Row vs Simplified 1-Row */}
+        {/* Dedicated Right Rail for Mode Toggle Button (Desktop >= 768px): Never overlaps Ribbon group labels */}
         {!isCompactViewport && (
-          <button
-            type="button"
-            onClick={toggleRibbonMode}
-            title={
-              desktopRibbonMode === 'classic'
-                ? 'Ringkas Ribbon ke Mode 1 Baris'
-                : 'Buka Ribbon Klasik (2-3 Baris Bertumpuk)'
-            }
-            aria-label={
-              desktopRibbonMode === 'classic'
-                ? 'Ubah ke Ribbon Ringkas 1 Baris'
-                : 'Ubah ke Ribbon Klasik 2-3 Baris'
-            }
-            className="m3-tactile absolute right-1.5 bottom-1.5 h-6 w-6 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shadow-xs cursor-pointer z-10"
-          >
-            {desktopRibbonMode === 'classic' ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
-          </button>
+          <div className="shrink-0 w-9 flex items-end justify-center pb-1.5 bg-[var(--m3-surface-container)] border-l border-[var(--m3-outline-variant)]/50 z-10">
+            <button
+              type="button"
+              onClick={toggleRibbonMode}
+              title={
+                desktopRibbonMode === 'classic'
+                  ? 'Ringkas Ribbon ke Mode 1 Baris'
+                  : 'Buka Ribbon Klasik (2-3 Baris Bertumpuk)'
+              }
+              aria-label={
+                desktopRibbonMode === 'classic'
+                  ? 'Ubah ke Ribbon Ringkas 1 Baris'
+                  : 'Ubah ke Ribbon Klasik 2-3 Baris'
+              }
+              className="m3-tactile h-6 w-6 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shadow-xs cursor-pointer"
+            >
+              {desktopRibbonMode === 'classic' ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         )}
       </div>
 

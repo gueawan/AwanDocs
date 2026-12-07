@@ -1,16 +1,33 @@
-import React from 'react';
-import { PageSetupConfig } from '../types/document';
+import React, { useRef } from 'react';
+import type { PageSetupConfig } from '../types/document';
 import { getPaperDimensionsMm } from '../utils/documentLogic';
+import { formatLengthFromCm, MeasurementUnit } from '../utils/appOptions';
+import type { RulerGuideState } from './HorizontalRuler';
 
 interface VerticalRulerProps {
   pageSetup: PageSetupConfig;
+  measurementUnit?: MeasurementUnit;
+  onChangeMargin?: (side: 'top' | 'bottom', valueCm: number) => void;
+  onGuideChange?: (guide: RulerGuideState | null) => void;
   onOpenPageSetup: () => void;
+}
+
+function snapVerticalCm(rawCm: number, unit: MeasurementUnit, freePrecision: boolean): number {
+  if (freePrecision) return Math.round(rawCm * 100) / 100;
+  const step = unit === 'in' ? 0.3175 : unit === 'pt' ? 0.2117 : 0.25;
+  return Math.round(Math.round(rawCm / step) * step * 100) / 100;
 }
 
 export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   pageSetup,
+  measurementUnit = 'cm',
+  onChangeMargin,
+  onGuideChange,
   onOpenPageSetup,
 }) => {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+
   const orientation = pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(pageSetup.paperSize, orientation);
   const totalCm = dim.heightMm / 10;
@@ -19,19 +36,106 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   const topPct = (topCm / totalCm) * 100;
   const bottomPct = (bottomCm / totalCm) * 100;
 
-  const wholeCmTicks = Math.floor(totalCm);
   const ticks: Array<{ cm: number; label?: string; major: boolean }> = [];
-  for (let i = 0; i <= wholeCmTicks * 2; i++) {
-    const cm = i * 0.5;
-    if (cm > totalCm) break;
-    const major = i % 2 === 0;
-    const relCm = Math.round(cm - topCm);
-    ticks.push({
-      cm,
-      major,
-      label: major && cm > 0 && cm < totalCm ? String(Math.abs(relCm)) : undefined,
-    });
+  if (measurementUnit === 'in') {
+    const totalIn = totalCm / 2.54;
+    const steps = Math.floor(totalIn * 2);
+    for (let i = 0; i <= steps; i++) {
+      const cm = i * 0.5 * 2.54;
+      if (cm > totalCm) break;
+      const major = i % 2 === 0;
+      const relIn = Math.round((cm - topCm) / 2.54);
+      ticks.push({
+        cm,
+        major,
+        label: major && cm > 0.3 && cm < totalCm - 0.3 ? String(Math.abs(relIn)) : undefined,
+      });
+    }
+  } else {
+    const wholeCmTicks = Math.floor(totalCm);
+    for (let i = 0; i <= wholeCmTicks * 2; i++) {
+      const cm = i * 0.5;
+      if (cm > totalCm) break;
+      const major = i % 2 === 0;
+      const relCm = Math.round(cm - topCm);
+      const labelNum =
+        measurementUnit === 'pt'
+          ? Math.round(Math.abs(cm - topCm) * 28.35)
+          : Math.abs(relCm);
+      const showLabel =
+        measurementUnit === 'pt'
+          ? major && i % 4 === 0 && cm > 0 && cm < totalCm
+          : major && cm > 0 && cm < totalCm;
+      ticks.push({
+        cm,
+        major,
+        label: showLabel ? String(labelNum) : undefined,
+      });
+    }
   }
+
+  const startMarginDrag = (side: 'top' | 'bottom', e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const updateFromClientY = (clientY: number, altKey: boolean) => {
+      const rect = trackRef.current?.getBoundingClientRect();
+      if (!rect || rect.height <= 0) return;
+      const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+      const rawCm = ratio * totalCm;
+      if (side === 'top') {
+        const nextTop = Math.max(
+          0.5,
+          Math.min(Math.min(8, totalCm - bottomCm - 5), snapVerticalCm(rawCm, measurementUnit, altKey))
+        );
+        onChangeMargin?.('top', nextTop);
+        onGuideChange?.({
+          axis: 'horizontal',
+          positionMm: nextTop * 10,
+          title: 'Margin Atas',
+          label: formatLengthFromCm(nextTop, measurementUnit),
+        });
+      } else {
+        const rawBottom = totalCm - rawCm;
+        const nextBottom = Math.max(
+          0.5,
+          Math.min(Math.min(8, totalCm - topCm - 5), snapVerticalCm(rawBottom, measurementUnit, altKey))
+        );
+        onChangeMargin?.('bottom', nextBottom);
+        onGuideChange?.({
+          axis: 'horizontal',
+          positionMm: (totalCm - nextBottom) * 10,
+          title: 'Margin Bawah',
+          label: formatLengthFromCm(nextBottom, measurementUnit),
+        });
+      }
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      const { clientY, altKey } = ev;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        updateFromClientY(clientY, altKey);
+      });
+    };
+
+    const onUp = () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      onGuideChange?.(null);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   return (
     <div
@@ -40,25 +144,25 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
       className="no-print mr-1 sm:mr-2 shrink-0 select-none"
       style={{ height: `${dim.heightMm}mm` }}
     >
-      <button
-        type="button"
-        onClick={onOpenPageSetup}
-        title="Klik untuk membuka Pengaturan Margin & Ukuran Kertas"
-        className="relative h-full w-4 sm:w-6 rounded-sm overflow-hidden bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] cursor-pointer block"
+      <div
+        ref={trackRef}
+        onDoubleClick={onOpenPageSetup}
+        title="Seret batas abu-abu/putih untuk ubah Margin Atas & Bawah (tahan Alt untuk presisi bebas)"
+        className="relative h-full w-5 sm:w-6 box-border rounded-sm overflow-visible bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] block"
       >
         {/* Top margin shaded zone */}
         <div
-          className="absolute inset-x-0 top-0 bg-[var(--m3-surface-container-high)] border-b border-[var(--m3-primary)]"
+          className="absolute inset-x-0 top-0 bg-[var(--m3-surface-container-high)] border-b border-[var(--m3-outline-variant)] pointer-events-none"
           style={{ height: `${topPct}%` }}
         />
 
         {/* Bottom margin shaded zone */}
         <div
-          className="absolute inset-x-0 bottom-0 bg-[var(--m3-surface-container-high)] border-t border-[var(--m3-primary)]"
+          className="absolute inset-x-0 bottom-0 bg-[var(--m3-surface-container-high)] border-t border-[var(--m3-outline-variant)] pointer-events-none"
           style={{ height: `${bottomPct}%` }}
         />
 
-        {/* Cm & 0.5cm tick marks */}
+        {/* Tick marks */}
         {ticks.map((t) => {
           const posPct = (t.cm / totalCm) * 100;
           return (
@@ -83,20 +187,38 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
           );
         })}
 
-        {/* Top margin marker */}
-        <span
-          aria-hidden="true"
+        {/* Draggable Top Margin Boundary (ns-resize) */}
+        <div
+          role="slider"
+          aria-label="Margin Atas"
+          aria-valuenow={topCm}
+          title={`Margin Atas (${formatLengthFromCm(topCm, measurementUnit)}) - seret untuk ubah`}
+          onPointerDown={(e) => startMarginDrag('top', e)}
           style={{ top: `${topPct}%` }}
-          className="absolute right-0 -translate-y-1/2 w-0 h-0 border-t-[4.5px] border-b-[4.5px] border-r-[6px] border-t-transparent border-b-transparent border-r-[var(--m3-primary)]"
-        />
+          className="absolute inset-x-0 -translate-y-1/2 h-3 cursor-ns-resize z-20 flex items-center justify-end hover:bg-[var(--m3-primary)]/20"
+        >
+          <span
+            aria-hidden="true"
+            className="w-0 h-0 border-t-[4.5px] border-b-[4.5px] border-r-[6px] border-t-transparent border-b-transparent border-r-[var(--m3-primary)]"
+          />
+        </div>
 
-        {/* Bottom margin marker */}
-        <span
-          aria-hidden="true"
+        {/* Draggable Bottom Margin Boundary (ns-resize) */}
+        <div
+          role="slider"
+          aria-label="Margin Bawah"
+          aria-valuenow={bottomCm}
+          title={`Margin Bawah (${formatLengthFromCm(bottomCm, measurementUnit)}) - seret untuk ubah`}
+          onPointerDown={(e) => startMarginDrag('bottom', e)}
           style={{ bottom: `${bottomPct}%` }}
-          className="absolute right-0 translate-y-1/2 w-0 h-0 border-t-[4.5px] border-b-[4.5px] border-r-[6px] border-t-transparent border-b-transparent border-r-[var(--m3-primary)]"
-        />
-      </button>
+          className="absolute inset-x-0 translate-y-1/2 h-3 cursor-ns-resize z-20 flex items-center justify-end hover:bg-[var(--m3-primary)]/20"
+        >
+          <span
+            aria-hidden="true"
+            className="w-0 h-0 border-t-[4.5px] border-b-[4.5px] border-r-[6px] border-t-transparent border-b-transparent border-r-[var(--m3-primary)]"
+          />
+        </div>
+      </div>
     </div>
   );
 });

@@ -54,7 +54,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label="Sisipkan Rumus Matematika"
@@ -229,7 +229,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label="Sisipkan Sitasi Akademik"

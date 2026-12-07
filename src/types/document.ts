@@ -18,7 +18,7 @@ export type EditorMode = 'template' | 'manual';
 
 export type TemplateKind = 'skripsi' | 'proposal' | 'makalah' | 'laporan' | 'soal_ujian' | 'kosong';
 
-export type PaperSizeKind = 'A4' | 'F4' | 'Letter' | 'Legal';
+export type PaperSizeKind = 'A4' | 'F4' | 'Letter' | 'Legal' | 'B5';
 
 export type PageOrientation = 'portrait' | 'landscape';
 
@@ -29,6 +29,49 @@ export type PageNumberPosition = 'bottom-center' | 'bottom-right' | 'top-right' 
 export type CitationStyle = 'APA' | 'IEEE' | 'Chicago' | 'Harvard' | 'MLA';
 
 export type ColumnLayout = 1 | 2 | 3;
+
+export type ColumnPresetKind = '1' | '2' | '3' | 'left' | 'right';
+
+export type LineNumberMode = 'none' | 'continuous' | 'restart-page';
+
+export type PageBorderBoxType = 'none' | 'box' | 'shadow' | '3d';
+
+export interface PageBorderConfig {
+  boxType: PageBorderBoxType;
+  lineStyle: Exclude<PageBorderStyle, 'none'>;
+  colorHex: string;
+  widthPx: number;
+}
+
+export type MarkupViewMode = 'all' | 'simple' | 'none' | 'original';
+
+export interface MarkupFilters {
+  comments: boolean;
+  insertions: boolean;
+  formatting: boolean;
+}
+
+export type AuthorityCategory =
+  | 'Undang-Undang'
+  | 'Peraturan Pemerintah'
+  | 'Putusan'
+  | 'Doktrin';
+
+export interface AuthorityCitation {
+  id: string;
+  text: string;
+  category: AuthorityCategory;
+  sectionId: string;
+}
+
+export type MailMergeDocType = 'surat' | 'amplop' | 'label' | 'direktori';
+
+export interface MailMergeFieldMapping {
+  nama: string;
+  nim: string;
+  prodi: string;
+  keterangan: string;
+}
 
 export type DocumentViewMode = 'print' | 'read' | 'web' | 'outline' | 'draft';
 
@@ -49,6 +92,14 @@ export interface PageMarginsCm {
   right: number;
 }
 
+export type TabStopAlignment = 'left' | 'center' | 'right';
+
+export interface RulerTabStop {
+  id: string;
+  positionCm: number;
+  alignment: TabStopAlignment;
+}
+
 export interface PageSetupConfig {
   paperSize: PaperSizeKind;
   orientation: PageOrientation;
@@ -60,13 +111,23 @@ export interface PageSetupConfig {
   paragraphSpacingAfterPt: number;
   paragraphIndentLeftCm: number;
   paragraphIndentRightCm: number;
+  paragraphFirstLineIndentCm?: number;
+  paragraphHangingIndentCm?: number;
+  tabStops?: RulerTabStop[];
   pageNumberingScheme: PageNumberingScheme;
   watermarkText: string;
+  watermarkImageUrl?: string;
   columns: ColumnLayout;
+  columnPreset?: ColumnPresetKind;
   pageColor: PageColorKind;
+  pageColorCustomHex?: string;
   pageBorder: PageBorderStyle;
+  pageBorderConfig?: PageBorderConfig;
   docAccentColor: DocAccentColor;
+  documentThemeId?: string;
+  headingFontFamily?: string;
   showLineNumbers: boolean;
+  lineNumberMode?: LineNumberMode;
   hyphenation?: boolean;
   differentFirstPage?: boolean;
   pageNumberPosition?: PageNumberPosition;
@@ -175,8 +236,11 @@ export interface AwanDocument {
   comments: ReviewComment[];
   trackChangesEnabled: boolean;
   restrictEditing?: boolean;
+  protectPinHash?: string;
+  proofingLanguage?: 'id' | 'en';
   indexEntries?: string[];
   glossaryEntries?: GlossaryEntry[];
+  authorityCitations?: AuthorityCitation[];
   mailMergeRecipients: MailMergeRecipient[];
 }
 

@@ -100,7 +100,7 @@ const DesktopDialog: React.FC<DesktopDialogProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -888,7 +888,7 @@ export const FormatPicturePanel: React.FC<{
   return (
     <aside
       aria-label="Panel Format Picture"
-      className="no-print fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
+      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">
@@ -1051,7 +1051,7 @@ export const SelectionPanePanel: React.FC<{
   return (
     <aside
       aria-label="Selection Pane"
-      className="no-print fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
+      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">

@@ -196,7 +196,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
   return (
     <section
       aria-label={`Panel Pengisian Template ${section.title}`}
-      className="no-print w-full max-w-[210mm] mx-auto mb-4 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl overflow-hidden shadow-xs"
+      className="no-print m3-slide-down w-full max-w-[210mm] mx-auto mb-4 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl overflow-hidden shadow-xs"
     >
       {/* Card Header */}
       <div className="px-4 py-2.5 bg-[var(--m3-surface-container)] flex items-center justify-between gap-3 border-b border-[var(--m3-outline-variant)]/70">
