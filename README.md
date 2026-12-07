@@ -49,7 +49,7 @@ Jujur aja, karena basisnya web (bukan C/C++), tentu ada keterbatasan teknis diba
 
 ### Catatan Jujur Soal AI
 
-Biar transparan dari awal: proyek ini memang dibuat dengan bantuan AI, sekali lagi bantuan dan **bukan full AI**. Untuk semua ide, alur fitur, revisi tampilan, sampai ngecek dan ngebenerin bug tetap harus saya sendiri yang mengecek manual, ya walaupun gitu sama modal sendiri langganan **Google AI Pro/Antigravity** sendiri, hehe.
+Biar transparan dari awal: proyek ini memang dibuat dengan bantuan AI, sekali lagi bantuan dan **bukan full AI**. Untuk semua ide, alur fitur, revisi tampilan, sampai ngecek dan ngebenerin bug tetap harus saya sendiri yang mengecek manual, ya walaupun gitu saya modal sendiri langganan **Google AI Pro/Antigravity** sendiri, hehe.
 
 ### Struktur Proyek
 
