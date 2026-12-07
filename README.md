@@ -29,9 +29,9 @@
 
 **AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
-> **Kenapa dibikin ?:** ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasik jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
-
 > **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (HP) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk HP dijadwalkan pada pembaruan mendatang.
+
+- **Kenapa dibikin ?:** ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasik jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
 
 ### Kompatibilitas 2 Arah dengan Microsoft Word
 
@@ -212,9 +212,10 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 
 **AwanDocs** is a web-based academic document editor that runs **100% client-side in the browser with no backend server**. Documents stay locally in your browser's IndexedDB, supporting structured authoring from ready-to-use templates (theses, papers, reports, CVs, invoices, exams) as well as importing and converting **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, and **`.pdf`** files.
 
+> **Device Support Note:** AwanDocs is currently designed for **Tablets and Computers/Laptops (screen width >= 768px)** to keep A4 rulers, margins, and document layout accurate. Smaller mobile viewports (`< 768px`) display a dedicated notice screen with a quick copy-link action; responsive mobile phone support is planned for a future update.
+
 > **Why I made it ? :** Honestly, I built this because I felt like apps like Microsoft Word, Google Docs, and WPS Office are still missing something—templates. Specifically, stuff like papers, theses, lab reports, and so on. Sure, they have built-in templates, but hardly anyone actually uses them. That’s basically why I created Awandocs, to fix that.
 
-> **Device Support Note:** AwanDocs is currently designed for **Tablets and Computers/Laptops (screen width >= 768px)** to keep A4 rulers, margins, and document layout accurate. Smaller mobile viewports (`< 768px`) display a dedicated notice screen with a quick copy-link action; responsive mobile phone support is planned for a future update.
 
 ### Two-Way Microsoft Word Compatibility
 
