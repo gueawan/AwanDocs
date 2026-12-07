@@ -2,14 +2,15 @@
   <img src="./public/logo.svg" alt="AwanDocs Logo" width="88" height="88" />
 
   <h1>AwanDocs</h1>
-<img width="1279" height="640" alt="Screenshot 2026-12-06 211241" src="https://github.com/user-attachments/assets/ff9b7a64-51e8-4947-9931-16967e2db745" />
-<img width="1279" height="640" alt="Screenshot 2026-12-06 211241" src="https://github.com/user-attachments/assets/1a348401-0434-47af-8be9-60b10bbd2a33" />
+  <img width="1279" height="640" alt="AwanDocs Editor Light Mode" src="https://github.com/user-attachments/assets/ff9b7a64-51e8-4947-9931-16967e2db745" />
+  <img width="1279" height="640" alt="AwanDocs Editor Dark Mode" src="https://github.com/user-attachments/assets/1a348401-0434-47af-8be9-60b10bbd2a33" />
 
-  <p>Pengolah kata berbasis web buat nulis makalah, laporan, dan skripsi tanpa ribet ngatur format dari nol.</p>
+  <p>Editor dokumen akademik berbasis web (100% client-side, tanpa server) untuk menulis makalah, laporan, dan skripsi dari template maupun mengimpor/mengonversi <code>.docx</code>, <code>.doc</code>, dan <code>.pdf</code>.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-1.0.5-0B57D0?style=flat-square" alt="Version 1.0.5" />
-    <img src="https://img.shields.io/badge/Platform-Web%20App-146C2E?style=flat-square" alt="Web App" />
+    <img src="https://img.shields.io/badge/Version-2.0.0-0B57D0?style=flat-square" alt="Version 2.0.0" />
+    <img src="https://img.shields.io/badge/Platform-100%25%20Client--Side%20Web-146C2E?style=flat-square" alt="100% Client-Side Web" />
+    <img src="https://img.shields.io/badge/Device-Tablet%20%26%20Desktop%20(%E2%89%A5768px)-475569?style=flat-square" alt="Tablet and Desktop >= 768px" />
     <img src="https://img.shields.io/badge/License-Free%20Non--Commercial-9C4146?style=flat-square" alt="Free Non-Commercial" />
   </p>
 
@@ -24,118 +25,149 @@
 
 ## 🇮🇩 Bahasa Indonesia
 
-### Kenapa AwanDocs Dibuat?
+### Tentang AwanDocs (v2.0.0)
 
-AwanDocs adalah aplikasi pengolah kata berbasis web, mirip seperti Microsoft Word, Google Docs, atau WPS Office.
+**AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
-Alasan utamanya simpel: aplikasi pengolah kata yang ada sekarang memang enak buat ngetik bebas, tapi masih lumayan ribet kalau dipakai bikin laporan formal atau tugas kuliah dari nol. Kalaupun ada template bawaan, biasanya bentuknya kaku dan jarang kepakai, jadi ujung-ujungnya tetap harus ngatur cover, margin, bab, sampai daftar isi secara manual.
+> **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (HP) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk HP dijadwalkan pada pembaruan mendatang.
 
-Di AwanDocs, alurnya dibikin lebih santai. Kamu cukup fokus nulis isi materinya dulu. Setelah itu tinggal buka tab **Desain → Metadata**, isi judul, nama penyusun, NIM/NIP, dosen, dan kampus/instansi. Nanti **Halaman Sampul (Cover)**, struktur **Bab & Sub-bab**, header/footer, sampai **Daftar Isi** langsung kebentuk dan tertata otomatis.
+### Kompatibilitas 2 Arah dengan Microsoft Word
 
-### Fitur Saat Ini (v1.0.5)
+- **Dokumen Native AwanDocs (Buat Baru / Template Bawaan):** Menggunakan struktur internal ("bahasa ibu") AwanDocs yang bersih sejak awal sehingga hasil ekspor `.docx` terbuka rapi di Microsoft Word tanpa dialog peringatan keamanan, dan kembali mulus saat diimpor ulang.
+- **Dokumen Eksternal (`.docx`, `.doc`, `.pdf`):**
+  - **`.docx`:** Menggunakan parser OOXML generik (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) untuk menjaga struktur, margin, kolom, indentasi, tab stops, tabel, gambar, dan catatan kaki.
+  - **`.doc` (Legacy):** Mendukung deteksi otomatis berbasis *magic bytes* untuk file `.docx` yang di-rename, RTF, HTML/MHTML, serta `.doc` biner Word 97–2003 (FIB + Piece Table) menggunakan `cfb` (*lazy-load*).
+  - **`.pdf`:** Mengonversi dokumen PDF berbasis lapisan teks menjadi dokumen siap edit & ekspor ke `.docx` menggunakan `pdfjs-dist` (*lazy-load* + worker lokal Vite tanpa error CORS).
 
-- **Tampilan Ribbon & Dark Mode:** Ribbon 9 tab (bisa diubah ke mode 1 baris ringkas), menu klik kanan kontekstual, plus Light/Dark Mode.
-- **Impor & Ekspor `.docx`:** Bisa buka dan ekspor file Word (`.docx`) serta cetak PDF. Presisi format `.docx`-nya juga masih terus dirapihin biar makin mirip pas dibuka di Word desktop.
-- **Edit Gambar di Kertas:** Gambar dan objek bisa langsung digeser (drag), diatur ukurannya lewat 8 titik resize, diputar, di-crop, dan diatur mode *Wrap Text*-nya.
-- **Ilustrasi & Diagram:** Tersedia galeri Shapes lengkap (termasuk simbol Flowchart Informatika & *New Drawing Canvas*), SmartArt (27 layout), Chart dengan mini spreadsheet, rumus Equation, sampai TTD Digital (eSignature).
-- **Bantuan Akademik:** Sitasi & Daftar Pustaka otomatis (APA 7th, IEEE, Chicago, Harvard, MLA), Footnote/Endnote, Cross-reference, dan cek typo.
-- **Alat Bantu Nulis:** Unified Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), penggaris (*Ruler*) cm, Split View, dan Focus Mode.
+### Perbaikan Bug & Peningkatan di v2.0.0 (Changelog)
 
-### Beda Teknologi sama Microsoft Word
+- **Bebas Peringatan Keamanan MS Word:** Menghapus `updateFields: true` dari `word/settings.xml` dan tidak menyisipkan raw field code `TOC`/`PAGEREF`/`HYPERLINK` (Daftar Isi memakai right tab stop + dot leader dengan native `<w:tab/>`, tautan memakai `ExternalHyperlink` standar).
+- **Native OOXML Footnotes:** Catatan kaki dari `word/footnotes.xml` dipisahkan ke area catatan kaki di bagian bawah halaman dan diekspor ulang sebagai native OOXML `FootnoteReferenceRun` + `footnotes` (tidak lagi bocor ke tengah badan paragraf atau menambah kurung siku `[1]`).
+- **Presisi Gambar, Spasi, & Tipografi:** Membaca dimensi asli EMU (`wp:extent`) dan rasio natural biner PNG/JPEG/WebP (menghapus tebakan rasio `0.62`), mempertahankan paragraf kosong (`<w:p/>`), memparsing `<w:tabs>` penuh di paragraf/list/sel tabel, serta mewarisi spasi (`w:after=0`, `w:line` dominan, `w:lineRule="exact"`) dan ukuran font (`w:sz`) dari `word/styles.xml`.
+- **Multi-Section Layout (`pageSetupOverride`) & Auto-Numbering Kustom:** Mendukung campuran 1 kolom & multi-kolom dalam satu halaman melalui *continuous section break* (`<w:type w:val="continuous"/>`), campuran halaman Portrait & Landscape beserta margin masing-masing, serta preservasi format penomoran kustom (`I.`, `A.`, `[1]`, multi-level list, dan pembersihan bullet ganda).
+- **Sinkronisasi Tabel, Heading, & Struktur Impor:** Menangkap tabel di dalam `<w:txbxContent>` (textbox) maupun floating table (`<w:tblpPr>`), mendukung `<w:tblInd>` negatif + lebar `tblGrid`, `vertical-align: top`, `<w:cantSplit/>` eksplisit, mempertahankan `<br>` pada heading 2 baris, menjaga item `1.` terpisah, merapikan leading tab ganda, serta tidak menimpa urutan section maupun Daftar Isi asli milik dokumen impor.
+- **Impor Format Baru `.doc` & `.pdf`:** Penambahan konverter client-side *lazy-loaded* untuk `.doc` (`cfb`) dan `.pdf` (`pdfjs-dist`), termasuk pembaruan *file picker*, *Drag & Drop*, layar *Backstage*, dan indikator loading.
 
-Kalau Microsoft Word desktop itu dibangun pakai C/C++ sebagai aplikasi native yang ukurannya besar dan harus di-install dulu di perangkat, AwanDocs murni dibangun pakai teknologi web (**React, TypeScript, dan Vite**) supaya bisa langsung jalan di browser tanpa install apa-apa.
+### Fitur Utama
 
-Jujur aja, karena basisnya web (bukan C/C++), tentu ada keterbatasan teknis dibanding Word asli, terutama buat dokumen yang super berat atau layout yang kompleks banget. Tapi kelebihannya, AwanDocs jauh lebih ringan dan praktis kalau kamu cuma butuh langsung buka browser dan ngetik laporan atau skripsi saat itu juga, tapi saya usahkan untuk fiturnya 11/12 bisa saling melengkapi.
+- **Tampilan Ribbon & Dark Mode:** Ribbon bergaya MS Word (mode klasik & ringkas 1 baris), menu klik kanan kontekstual, 5 palet warna, plus Light/Dark Mode.
+- **Edit Gambar & Media di Kertas:** Drag bebas, 8 titik resize, putar, crop, dan mode *Wrap Text* langsung di kanvas A4.
+- **Ilustrasi & Diagram:** Galeri Shapes SVG (termasuk Flowchart & *Drawing Canvas*), SmartArt (27 layout), Chart dengan mini spreadsheet, rumus Equation, hingga TTD Digital (eSignature).
+- **Alat Akademik & Produktivitas:** Metadata otomatis (Cover, Bab, Sub-bab, Daftar Isi), Sitasi & Daftar Pustaka (APA 7th, IEEE, Chicago, Harvard, MLA), Footnote/Endnote, Mail Merge, Track Changes, Komentar, PUEBI check, Penggaris cm interaktif, Split View, dan Focus Mode.
+
+### Keterbatasan Saat Ini (Known Issues) & Roadmap
+
+#### Keterbatasan Saat Ini
+- **Batasan Alami Browser:** Perbedaan *font metrics* / substitusi font antar-sistem operasi dapat menyebabkan pergeseran *line wrap* ±2%–5% dibanding Microsoft Word desktop, dan editor web belum memiliki mesin auto-paginasi real-time ala MS Word (*widow/orphan control* atau pemecahan baris tabel otomatis lintas halaman saat mengetik).
+- **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, persamaan OMML (`<m:oMath>`), internal bookmark link (`<w:hyperlink w:anchor>`), serta format kaya (*bold/italic*) di dalam catatan kaki (*footnote*) belum 1:1.
+- **Batasan `.doc` & `.pdf`:** Impor `.doc` biner lawas berfokus pada ekstraksi teks dan struktur dasar (paragraf, heading, tabel sederhana); `.pdf` hasil scan/gambar tanpa lapisan teks belum didukung karena belum tersedia OCR.
+- **Bug Pengalih Bahasa UI (ID ↔ EN):** Opsi ganti bahasa Indonesia/Inggris sudah tersedia di menu, namun saat memilih Bahasa Inggris, antarmuka aplikasi saat ini masih tetap tampil dalam Bahasa Indonesia (belum terhubung penuh ke sistem i18n). Perbaikan lokalisasi antarmuka penuh dijadwalkan pada pembaruan berikutnya.
+
+#### Roadmap
+- Migrasi inti editor dari `contentEditable`/`execCommand` ke arsitektur AST berbasis **TipTap / ProseMirror**.
+- Penyelesaian lokalisasi antarmuka penuh (**ID ↔ EN** i18n) untuk seluruh menu Ribbon, modal, dan notifikasi.
+- Peningkatan dukungan *rich footnotes* (format kaya di dalam catatan kaki), *internal bookmark links*, serta posisi *floating anchor* (`<wp:anchor>`).
+- Dukungan antarmuka responsif untuk perangkat **HP (`< 768px`)**.
 
 ### Catatan Jujur Soal AI
 
-Biar transparan dari awal: proyek ini memang dibuat dengan bantuan AI, sekali lagi bantuan dan **bukan full AI**. Untuk semua ide, alur fitur, revisi tampilan, sampai ngecek dan ngebenerin bug tetap harus saya sendiri yang mengecek manual, ya walaupun gitu saya modal sendiri langganan **Google AI Pro/Antigravity** sendiri, hehe.
+Biar transparan dari awal: proyek ini dibuat dengan bantuan AI, sekali lagi bantuan dan **bukan full AI**. Seluruh konsep, alur fitur, arah desain, uji coba dokumen nyata, serta audit dan verifikasi bug dilakukan secara manual. gini gini ya gue modal sendiri langganan **Google AI Pro** buat Antigravity.
+
+### Arsitektur & Tech Stack
+
+- **Arsitektur Hybrid (React + Native Editor):** Antarmuka dan kerangka aplikasi AwanDocs dibangun menggunakan **React, TypeScript, Vite, dan Tailwind CSS**, namun inti mesin editor teks di kertas A4 saat ini masih dibangun secara **vanilla/native** memanfaatkan API bawaan browser (`contentEditable` + `execCommand`) tanpa framework editor eksternal (sebelum rencana migrasi ke TipTap/ProseMirror di pembaruan mendatang).
+- **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
+- **Dokumen & Konversi:** `docx` v9, `jszip`, `mammoth`, `cfb` (*lazy-load* `.doc`), `pdfjs-dist` (*lazy-load* `.pdf`), `file-saver`
+- **UI & Penyimpanan:** `lucide-react`, IndexedDB (penyimpanan dokumen lokal), `localStorage` (preferensi)
+- **Pengujian:** Node.js Test Runner + `tsx` (46 unit test otomatis)
 
 ### Struktur Proyek
-
-Biar gampang kalau mau ngulik kodenya, kurang lebih susunan folder dan file utamanya kayak gini:
 
 ```text
 AwanDocs/
 ├── public/
-│   └── logo.svg                      # Ikon & logo aplikasi AwanDocs
+│   └── logo.svg                         # Ikon & logo aplikasi AwanDocs
 ├── src/
-│   ├── components/                   # Komponen UI utama editor
-│   │   ├── ribbon/                   # Tab Ribbon bergaya MS Word (Beranda s.d. Bantuan)
-│   │   │   ├── HomeTab.tsx           # Clipboard, Font, Paragraf, Styles, Sunting, Akademik
-│   │   │   ├── InsertTab.tsx         # Tabel, Gambar, Shapes, SmartArt, Chart, TTD, Persamaan
-│   │   │   ├── DesignTab.tsx         # Tema dokumen, warna aksen, watermark, batas halaman
-│   │   │   ├── LayoutTab.tsx         # Margin, orientasi, ukuran kertas, kolom, indentasi
-│   │   │   ├── ReferencesTab.tsx     # Daftar Isi, catatan kaki, sitasi, caption, daftar otoritas
-│   │   │   ├── MailingsTab.tsx       # Surat massal (Mail Merge), amplop, label, pratinjau penerima
-│   │   │   ├── ReviewTab.tsx         # Cek ejaan PUEBI, Baca Lantang, Komentar, Lacak Perubahan
-│   │   │   ├── ViewTab.tsx           # Mode tampilan, penggaris, zoom, split view, makro
-│   │   │   ├── HelpTab.tsx           # Pintasan keyboard, tur panduan, catatan rilis, lapor bug
-│   │   │   ├── RibbonControls.tsx    # Tombol, grup, preset tema/warna, dan tipe props Ribbon
-│   │   │   └── RibbonPopovers.tsx    # Dropdown & popover melayang untuk menu Ribbon
-│   │   ├── modals/                   # Semua dialog & layar penuh (di-lazy-load biar ringan)
-│   │   │   ├── FileBackstageView.tsx # Halaman File penuh (Beranda, Baru 19 template, Buka, Simpan)
+│   ├── components/                      # Komponen UI utama editor
+│   │   ├── ribbon/                      # Tab Ribbon bergaya MS Word (Beranda s.d. Bantuan)
+│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraf, Styles, Sunting, Akademik
+│   │   │   ├── InsertTab.tsx            # Tabel, Gambar, Shapes, SmartArt, Chart, TTD, Persamaan
+│   │   │   ├── DesignTab.tsx            # Tema dokumen, warna aksen, watermark, batas halaman
+│   │   │   ├── LayoutTab.tsx            # Margin, orientasi, ukuran kertas, kolom, indentasi
+│   │   │   ├── ReferencesTab.tsx        # Daftar Isi, catatan kaki, sitasi, caption, daftar otoritas
+│   │   │   ├── MailingsTab.tsx          # Mail Merge, amplop, label, pratinjau penerima
+│   │   │   ├── ReviewTab.tsx            # Cek ejaan PUEBI, Baca Lantang, Komentar, Lacak Perubahan
+│   │   │   ├── ViewTab.tsx              # Mode tampilan, penggaris, zoom, split view, makro
+│   │   │   ├── HelpTab.tsx              # Pintasan keyboard, tur panduan, catatan rilis, lapor bug
+│   │   │   ├── RibbonControls.tsx       # Tombol, grup, preset tema/warna & tipe props Ribbon
+│   │   │   └── RibbonPopovers.tsx       # Dropdown & popover melayang untuk menu Ribbon
+│   │   ├── modals/                      # Dialog & layar penuh (lazy-loaded)
+│   │   │   ├── FileBackstageView.tsx    # Halaman File (Beranda, 19 template, Buka .docx/.doc/.pdf, Simpan)
 │   │   │   ├── AwanDocsOptionsModal.tsx # Pengaturan Opsi AwanDocs 10 kategori (tersimpan lokal)
-│   │   │   ├── HelpCenterModals.tsx  # Pencarian pintasan, tur interaktif, rilis, lapor bug, Go To
-│   │   │   ├── PageSetupModal.tsx    # Dialog pengaturan kertas, margin, kolom & sitasi
-│   │   │   ├── RibbonToolsModals.tsx # Batas halaman, impor BibTeX, aksesibilitas, bandingkan & kunci
-│   │   │   ├── WordShapesCatalog.tsx # Galeri Shapes SVG, Drawing Canvas & Freeform Scribble
-│   │   │   ├── WordSmartArtModal.tsx # Editor diagram SmartArt (27 layout)
-│   │   │   ├── WordChartModal.tsx    # Editor grafik SVG dengan mini spreadsheet
-│   │   │   ├── WordInsertBuilders.tsx # Builder ikon vektor, video, rujuk silang & TTD digital
+│   │   │   ├── HelpCenterModals.tsx     # Pencarian pintasan, tur interaktif, rilis, lapor bug, Go To
+│   │   │   ├── PageSetupModal.tsx       # Dialog pengaturan kertas, margin, kolom & sitasi
+│   │   │   ├── RibbonToolsModals.tsx    # Batas halaman, impor BibTeX, aksesibilitas, bandingkan & kunci
+│   │   │   ├── WordShapesCatalog.tsx    # Galeri Shapes SVG, Drawing Canvas & Freeform Scribble
+│   │   │   ├── WordSmartArtModal.tsx    # Editor diagram SmartArt (27 layout)
+│   │   │   ├── WordChartModal.tsx       # Editor grafik SVG dengan mini spreadsheet
+│   │   │   ├── WordInsertBuilders.tsx   # Builder ikon vektor, video, rujuk silang & TTD digital
 │   │   │   ├── CitationEquationModals.tsx # Modal sitasi APA/IEEE & editor rumus matematika
-│   │   │   ├── WordDesktopModals.tsx # Font/paragraf detail, gambar, tesaurus, makro, alat akademik
-│   │   │   ├── WordFeatureModals.tsx # Bookmark, caption, Mail Merge & pemeriksa ejaan PUEBI
-│   │   │   └── Modals.tsx            # Modal tambah bab, pilih template, tabel, gambar & hyperlink
-│   │   ├── A4PaperRenderer.tsx       # Kanvas kertas A4 interaktif, edit judul 2 arah & Header/Footer
-│   │   ├── AppModalsHost.tsx         # Wadah <Suspense> untuk seluruh modal lazy-loaded
-│   │   ├── WordRibbon.tsx            # Kerangka Ribbon 2-3 baris klasik & mode ringkas 1 baris
-│   │   ├── TopAppBar.tsx             # Bilah judul atas, Undo/Redo, cari cepat (Alt+Q) & ekspor
-│   │   ├── StructureDrawer.tsx       # Sidebar kiri navigasi Bab, Sub-bab & progres dokumen
-│   │   ├── HorizontalRuler.tsx       # Penggaris horizontal interaktif (margin, indent, tab stops)
-│   │   ├── VerticalRuler.tsx         # Penggaris vertikal interaktif (margin atas & bawah)
-│   │   ├── MiniSelectionToolbar.tsx  # Mini toolbar melayang otomatis saat teks diblok di kertas
-│   │   ├── EditorContextMenu.tsx     # Menu klik kanan kontekstual teks & media
-│   │   ├── InteractiveMediaOverlay.tsx # Overlay drag, resize 8 titik, putar & crop gambar/objek
-│   │   ├── TableToolbar.tsx          # Toolbar melayang saat menyunting tabel di kertas
-│   │   ├── TemplateFormCard.tsx      # Form Metadata Otomatis untuk cover & halaman depan
-│   │   ├── FindReplaceBar.tsx        # Bilah Cari & Ganti teks (Ctrl+F / Ctrl+H)
-│   │   ├── ReviewCommentsPanel.tsx   # Panel kanan untuk catatan komentar revisi
-│   │   └── StatusBar.tsx             # Status bar bawah (Go To Ctrl+G, statistik kata, bahasa & zoom)
-│   ├── hooks/                        # Custom React hooks untuk state & aksi editor
-│   │   ├── useDocumentState.ts       # State dokumen aktif, autosave IndexedDB & struktur halaman
-│   │   ├── useEditorActions.ts       # Handler formatting, Format Painter, Mail Merge & ekspor/impor
-│   │   ├── useModalManager.ts        # State buka/tutup seluruh modal & panel secara terpusat
-│   │   ├── useKeyboardShortcuts.ts   # Pintasan keyboard penuh bergaya MS Word Desktop
-│   │   ├── useQuickCommands.ts       # Daftar perintah untuk pencarian cepat & menu klik kanan
-│   │   └── useUndoRedo.ts            # Riwayat Undo/Redo dokumen
-│   ├── utils/                        # Logika inti, konverter dokumen & unit test
-│   │   ├── docxExporter.ts           # Generator file Microsoft Word (.docx) & Markdown
-│   │   ├── documentImporter.ts       # Impor file .docx, .md, .txt & proyek .json
-│   │   ├── documentLogic.ts          # Penomoran halaman Romawi/Arab, Daftar Isi, sitasi & PUEBI
-│   │   ├── documentStorage.ts        # Penyimpanan multi-dokumen lokal berbasis IndexedDB
-│   │   ├── appOptions.ts             # Penyimpanan & baca preferensi Opsi AwanDocs (localStorage)
-│   │   ├── pasteSanitizer.ts         # Pembersih format tempelan dari PDF/web (Smart Paste)
-│   │   ├── documentLogic.test.ts     # Unit test logika penomoran, TOC, sitasi & struktur
-│   │   └── docxRoundtrip.test.ts     # Unit test integrasi ekspor & impor ulang .docx
+│   │   │   ├── WordDesktopModals.tsx    # Font/paragraf detail, gambar, tesaurus, makro, alat akademik
+│   │   │   ├── WordFeatureModals.tsx    # Bookmark, caption, Mail Merge & pemeriksa ejaan PUEBI
+│   │   │   └── Modals.tsx               # Modal tambah bab, pilih template, tabel, gambar & hyperlink
+│   │   ├── A4PaperRenderer.tsx          # Kanvas A4 multi-section (kolom, continuous break, landscape, footnotes)
+│   │   ├── AppModalsHost.tsx            # Wadah <Suspense> untuk seluruh modal lazy-loaded
+│   │   ├── EditorContextMenu.tsx        # Menu klik kanan kontekstual teks & media
+│   │   ├── FindReplaceBar.tsx           # Bilah Cari & Ganti teks (Ctrl+F / Ctrl+H)
+│   │   ├── HorizontalRuler.tsx          # Penggaris horizontal interaktif (margin, indent, tab stops)
+│   │   ├── InteractiveMediaOverlay.tsx  # Overlay drag, resize 8 titik, putar & crop gambar/objek
+│   │   ├── MiniSelectionToolbar.tsx     # Mini toolbar melayang saat teks diblok di kertas
+│   │   ├── MobileUnsupportedScreen.tsx  # Layar pembatasan sementara untuk perangkat HP (< 768px)
+│   │   ├── ReviewCommentsPanel.tsx      # Panel kanan untuk catatan komentar revisi
+│   │   ├── StatusBar.tsx                # Status bar bawah (Go To Ctrl+G, statistik kata, bahasa & zoom)
+│   │   ├── StructureDrawer.tsx          # Sidebar kiri navigasi Bab, Sub-bab & progres dokumen
+│   │   ├── TableToolbar.tsx             # Toolbar melayang saat menyunting tabel di kertas
+│   │   ├── TemplateFormCard.tsx         # Form Metadata Otomatis untuk cover & halaman depan
+│   │   ├── TopAppBar.tsx                # Bilah judul atas, Undo/Redo, cari cepat (Alt+Q) & ekspor
+│   │   ├── VerticalRuler.tsx            # Penggaris vertikal interaktif (margin atas & bawah)
+│   │   └── WordRibbon.tsx               # Kerangka Ribbon 2–3 baris klasik & mode ringkas 1 baris
 │   ├── data/
-│   │   ├── templates.ts              # 19 template siap pakai (Skripsi, Makalah, CV, Invoice, dll.)
-│   │   └── wordArtPresets.ts         # Preset WordArt & Quick Parts akademik
+│   │   ├── templates.ts                 # 19 template siap pakai (Skripsi, Makalah, CV, Invoice, dll.)
+│   │   └── wordArtPresets.ts            # Preset WordArt & Quick Parts akademik
+│   ├── hooks/                           # Custom React hooks untuk state & aksi editor
+│   │   ├── useDocumentState.ts          # State dokumen aktif, autosave IndexedDB & struktur halaman
+│   │   ├── useEditorActions.ts          # Handler formatting, Format Painter, Mail Merge & ekspor/impor
+│   │   ├── useKeyboardShortcuts.ts      # Pintasan keyboard penuh bergaya MS Word Desktop
+│   │   ├── useModalManager.ts           # State buka/tutup seluruh modal & panel secara terpusat
+│   │   ├── useQuickCommands.ts          # Daftar perintah untuk pencarian cepat & menu klik kanan
+│   │   └── useUndoRedo.ts               # Riwayat Undo/Redo dokumen
 │   ├── types/
-│   │   └── document.ts               # Definisi tipe TypeScript untuk dokumen & pengaturan halaman
-│   ├── App.tsx                       # Orkestrator layout utama editor AwanDocs
-│   ├── index.css                     # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
-│   └── main.tsx                      # Entry point aplikasi React
-├── index.html                        # Template HTML utama Vite
-├── package.json                      # Daftar dependensi & skrip npm
-├── tsconfig.json                     # Konfigurasi TypeScript
-├── vite.config.ts                    # Konfigurasi bundler & code-splitting Vite
-└── LICENSE                           # Ketentuan lisensi pemakaian non-komersial
+│   │   └── document.ts                  # Definisi tipe TypeScript (dokumen, pageSetupOverride, dll.)
+│   ├── utils/                           # Mesin impor/ekspor, logika inti & unit test
+│   │   ├── appOptions.ts                # Penyimpanan preferensi Opsi AwanDocs (localStorage)
+│   │   ├── docLegacyImporter.ts         # Importer .doc legacy lazy-load (DOCX/RTF/HTML/OLE2 via cfb)
+│   │   ├── documentImporter.ts          # Parser OOXML .docx generik & router impor .doc/.pdf/.md/.txt/.json
+│   │   ├── documentLogic.ts             # Penomoran halaman Romawi/Arab, Daftar Isi, sitasi & PUEBI
+│   │   ├── documentStorage.ts           # Penyimpanan multi-dokumen lokal berbasis IndexedDB
+│   │   ├── docxExporter.ts              # Generator .docx multi-section, native footnotes & custom numbering
+│   │   ├── pasteSanitizer.ts            # Pembersih format tempelan dari PDF/web (Smart Paste)
+│   │   ├── pdfImporter.ts               # Konverter .pdf client-side lazy-load (pdfjs-dist + worker Vite)
+│   │   ├── documentLogic.test.ts        # Unit test penomoran, TOC, sitasi & struktur dokumen
+│   │   ├── docxRoundtrip.test.ts        # Unit test audit XML roundtrip .docx (multi-section, numbering, dll.)
+│   │   └── legacyAndPdfImport.test.ts   # Unit test deteksi magic bytes .doc, RTF/HTML/binary & parser PDF
+│   ├── App.tsx                          # Orkestrator layout utama editor & viewport guard (>= 768px)
+│   ├── index.css                        # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
+│   └── main.tsx                         # Entry point aplikasi React
+├── index.html                           # Template HTML utama Vite
+├── package.json                         # Daftar dependensi & skrip npm (v2.0.0)
+├── tsconfig.json                        # Konfigurasi TypeScript
+├── vite.config.ts                       # Konfigurasi bundler & code-splitting Vite
+└── LICENSE                              # Ketentuan lisensi pemakaian non-komersial
 ```
 
-### Cara Jalanin di Lokal
+### Cara Menjalankan di Lokal
 
-Pastikan sudah terpasang [Node.js](https://nodejs.org/), lalu jalankan:
+Pastikan sudah terpasang [Node.js](https://nodejs.org/) (v20+), lalu jalankan:
 
 ```bash
 git clone https://github.com/gueawan/AwanDocs.git
@@ -144,20 +176,28 @@ npm install
 npm run dev
 ```
 
-Kalau mau build versi produksinya:
+Menjalankan unit test:
+
+```bash
+# Unit test logika inti
+npm test
+
+# Seluruh rangkaian 46 unit test (logika inti, roundtrip OOXML .docx, .doc legacy, & .pdf)
+npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
+```
+
+Build versi produksi:
 
 ```bash
 npm run build
 ```
 
-### Status & Aturan Pakai
+### Aturan Pakai & Lisensi
 
-Proyek ini bakal terus jalan pelan-pelan: bug yang ketemu bakal dibenerin bertahap sambil nambah fitur baru kalau ada ide lagi.
-
-Soal aturan pakai (cek detail di [`LICENSE`](./LICENSE)):
-- **Gratis buat siapa aja** untuk keperluan pribadi, belajar, tugas, atau akademik.
-- **Dilarang keras buat keperluan komersial** (dijual ulang, dijadiin layanan berbayar, dll.).
-- **Wajib cantumin credit atau IB (Inspired By)** ke **Awan (`@gueawan`)** kalau kode atau idenya dipakai ulang.
+Cek detail lengkap di [`LICENSE`](./LICENSE):
+- **Gratis untuk siapa saja** untuk keperluan pribadi, belajar, tugas, atau akademik.
+- **Dilarang keras untuk keperluan komersial** (dijual ulang, dijadikan layanan berbayar, dll.).
+- **Wajib mencantumkan kredit / IB (Inspired By)** ke **Awan (`@gueawan`)** apabila kode atau idenya digunakan ulang.
 
 ---
 
@@ -165,118 +205,149 @@ Soal aturan pakai (cek detail di [`LICENSE`](./LICENSE)):
 
 ## 🇬🇧 English
 
-### Why AwanDocs?
+### About AwanDocs (v2.0.0)
 
-AwanDocs is a web-based word processor along the lines of Microsoft Word, Google Docs, and WPS Office.
+**AwanDocs** is a web-based academic document editor that runs **100% client-side in the browser with no backend server**. Documents stay locally in your browser's IndexedDB, supporting structured authoring from ready-to-use templates (theses, papers, reports, CVs, invoices, exams) as well as importing and converting **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, and **`.pdf`** files.
 
-The reason I built it is simple: existing word processors are great for general typing, yet putting together a formal or academic report from scratch is still tedious. Even when built-in templates exist, they tend to feel stiff and rarely fit real school or university formats, so you end up fixing covers, margins, chapters, and tables of contents by hand anyway.
+> **Device Support Note:** AwanDocs is currently designed for **Tablets and Computers/Laptops (screen width >= 768px)** to keep A4 rulers, margins, and document layout accurate. Smaller mobile viewports (`< 768px`) display a dedicated notice screen with a quick copy-link action; responsive mobile phone support is planned for a future update.
 
-With AwanDocs, you just focus on writing the actual content. Open **Design → Metadata**, fill in your title, author details, ID number, advisors, and institution, and the **Cover Page**, **Chapters & Sub-chapters**, headers/footers, and **Table of Contents** fall into place automatically.
+### Two-Way Microsoft Word Compatibility
 
-### Current Features (v1.0.5)
+- **Native AwanDocs Documents (Create New / Built-In Templates):** Built on AwanDocs's clean native structure from the start so exported `.docx` files open cleanly in Microsoft Word without security prompts and roundtrip back smoothly.
+- **External Documents (`.docx`, `.doc`, `.pdf`):**
+  - **`.docx`:** Powered by a generic OOXML parser (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) to preserve structure, margins, columns, indentation, tab stops, tables, images, and footnotes.
+  - **`.doc` (Legacy):** Automatic magic-byte detection handles renamed `.docx`, RTF, HTML/MHTML, and genuine binary Word 97–2003 `.doc` files (FIB + Piece Table) via lazy-loaded `cfb`.
+  - **`.pdf`:** Converts text-layered PDF files into editable documents ready to export to `.docx` using lazy-loaded `pdfjs-dist` with a local Vite-bundled worker (zero CORS errors).
 
-- **Ribbon UI & Dark Mode:** 9-tab Ribbon (with a compact 1-row toggle), contextual right-click menu, and Light/Dark Mode.
-- **`.docx` Import & Export:** Open and export Word `.docx` files or print to PDF. Word layout parity is something I am still refining piece by piece.
-- **On-Page Image Editing:** Drag images freely, resize with 8 handles, rotate, crop, and switch *Wrap Text* modes directly on the page.
-- **Illustrations & Diagrams:** Full Shapes gallery (including Computer Science Flowchart shapes and *New Drawing Canvas*), SmartArt (27 layouts), interactive Charts with a mini spreadsheet, Math Equations, and Digital Signatures (eSignature).
-- **Academic Helpers:** Auto Citations & Bibliography (APA 7th, IEEE, Chicago, Harvard, MLA), Footnotes/Endnotes, Cross-references, and typo checks.
-- **Writing Comfort:** Unified Undo/Redo (`Ctrl+Z` / `Ctrl+Y`), centimeter Rulers, Split View, and Focus Mode.
+### What's New & Fixed in v2.0.0 (Changelog)
 
-### How It Differs from Microsoft Word
+- **Zero MS Word Security Warnings:** Removed `updateFields: true` from `word/settings.xml` and avoided raw `TOC`/`PAGEREF`/`HYPERLINK` field codes (TOC uses clean right tab stops + dot leaders with native `<w:tab/>`, links use standard `ExternalHyperlink` relationships).
+- **Native OOXML Footnotes:** Parses `word/footnotes.xml` into a dedicated bottom-of-page footnote area and exports native OOXML `FootnoteReferenceRun` + `footnotes` (never leaking footnote text mid-paragraph or injecting `[1]` brackets).
+- **Image, Spacing, & Typography Fidelity:** Reads exact EMU image dimensions (`wp:extent`) and binary natural PNG/JPEG/WebP aspect ratios (removing the hardcoded `0.62` ratio guess), preserves blank spacer paragraphs (`<w:p/>`), roundtrips `<w:tabs>` across paragraphs/lists/table cells, and inherits spacing (`w:after=0`, dominant auto `w:line`, `w:lineRule="exact"`) and font sizes (`w:sz`) from `word/styles.xml`.
+- **Multi-Section Layout (`pageSetupOverride`) & Custom Auto-Numbering:** Supports mixed 1-column and multi-column sections on the same page via continuous section breaks (`<w:type w:val="continuous"/>`), mixed Portrait & Landscape sections with independent margins, and custom numbering formats (`I.`, `A.`, `[1]`, multi-level lists, and deduplicated bullets).
+- **Imported Table, Heading, & Structure Integrity:** Captures tables inside `<w:txbxContent>` textboxes and floating `<w:tblpPr>` frames, supports negative `<w:tblInd>` + `tblGrid` widths, `vertical-align: top`, explicit `<w:cantSplit/>`, preserves `<br>` inside 2-line headings, keeps isolated `"1."` paragraphs intact, normalizes stacked leading tabs, and preserves original section ordering and Tables of Contents without overwriting them.
+- **New `.doc` & `.pdf` Import Support:** Added lazy-loaded client-side `.doc` (`cfb`) and `.pdf` (`pdfjs-dist`) converters integrated across file pickers, Drag & Drop, Backstage view, and loading indicators.
 
-While desktop Microsoft Word is built with C/C++ as a heavy native app you have to download and install first, AwanDocs is built purely with web tech (**React, TypeScript, and Vite**) so it runs straight in your browser with zero installation.
+### Key Features
 
-To be honest, since it runs on the web instead of native C/C++, there are naturally some technical limits compared to the full desktop Word, especially for huge files or very complex layouts. On the flip side, it is much lighter and way more practical when you just want to open a browser and start typing a report right away.
+- **Word-Style Ribbon & Dark Mode:** Multi-tab Ribbon (with a compact 1-row toggle), contextual right-click menu, 5 tonal palettes, and Light/Dark Mode.
+- **On-Page Image & Media Editing:** Direct drag, 8-handle resize, rotation, cropping, and *Wrap Text* controls on the A4 canvas.
+- **Illustrations & Diagrams:** SVG Shapes gallery (including Flowcharts & *Drawing Canvas*), SmartArt (27 layouts), SVG Charts with a mini spreadsheet, Math Equations, and Digital Signatures (eSignature).
+- **Academic & Productivity Tools:** Auto Metadata (Covers, Chapters, Sub-chapters, TOC), Citations & Bibliography (APA 7th, IEEE, Chicago, Harvard, MLA), Footnotes/Endnotes, Mail Merge, Track Changes, Review Comments, spelling check, interactive cm Rulers, Split View, and Focus Mode.
+
+### Known Limitations & Roadmap
+
+#### Known Limitations
+- **Natural Browser Boundaries:** Cross-OS font metric differences and font substitution can cause ~2%–5% line-wrap drift compared to desktop Microsoft Word, and the web editor does not yet have a real-time MS Word auto-pagination engine (*widow/orphan control* or live multi-page table splitting while typing).
+- **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, OMML math equations (`<m:oMath>`), internal bookmark links (`<w:hyperlink w:anchor>`), and rich inline formatting (*bold/italic*) inside footnotes are not yet 1:1.
+- **`.doc` & `.pdf` Boundaries:** Legacy binary `.doc` import focuses on clean text and core structure (paragraphs, headings, simple tables); scanned/image-only `.pdf` files without a text layer are not yet supported (no built-in OCR).
+- **UI Language Switcher Bug (ID ↔ EN):** The Indonesian/English language option is available in the menu, but selecting English currently keeps the application interface in Indonesian (full UI i18n wiring is not yet completed). Full UI localization is planned for an upcoming update.
+
+#### Roadmap
+- Migrate the editing core from `contentEditable`/`execCommand` to an AST-based editor using **TipTap / ProseMirror**.
+- Complete full UI localization (**ID ↔ EN** i18n) across Ribbon menus, modals, and toasts.
+- Add rich formatting inside footnotes, internal bookmark links, and floating image anchor coordinates (`<wp:anchor>`).
+- Introduce responsive mobile phone support (`< 768px`).
 
 ### A Quick Note on AI
 
-To be completely upfront: this project was built with AI assistance. That said, all the concepts, feature decisions, UI tweaks, and bug fixes were directed by hand (and funded out of pocket with my own **Google AI Pro** subscription).
+To be upfront: this project was built with AI assistance — **assisted, not blindly generated**. All concepts, UX flows, real-world document stress tests, architecture audits, and bug verifications were directed manually (self-funded with a personal **Google AI Pro / Antigravity** subscription).
+
+### Architecture & Tech Stack
+
+- **Hybrid Architecture (React + Native Editor):** While the AwanDocs UI and application framework are built with **React, TypeScript, Vite, and Tailwind CSS**, the core A4 text editor engine currently runs on **vanilla/native browser APIs** (`contentEditable` + `execCommand`) without an external rich-text editor framework (prior to the planned TipTap/ProseMirror AST migration in a future release).
+- **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
+- **Document & Conversion:** `docx` v9, `jszip`, `mammoth`, `cfb` (lazy-loaded `.doc`), `pdfjs-dist` (lazy-loaded `.pdf`), `file-saver`
+- **UI & Storage:** `lucide-react`, IndexedDB (local document storage), `localStorage` (options)
+- **Testing:** Node.js Test Runner + `tsx` (46 automated unit tests)
 
 ### Project Structure
-
-If you want to poke around the codebase, here is how the folders and main files are laid out:
 
 ```text
 AwanDocs/
 ├── public/
-│   └── logo.svg                      # App icon and AwanDocs logo
+│   └── logo.svg                         # App icon and AwanDocs logo
 ├── src/
-│   ├── components/                   # Core editor UI components
-│   │   ├── ribbon/                   # MS Word-style Ribbon tabs (Home through Help)
-│   │   │   ├── HomeTab.tsx           # Clipboard, Font, Paragraph, Styles, Editing, Academic
-│   │   │   ├── InsertTab.tsx         # Tables, Images, Shapes, SmartArt, Charts, eSignature, Math
-│   │   │   ├── DesignTab.tsx         # Document themes, accent colors, watermarks, page borders
-│   │   │   ├── LayoutTab.tsx         # Margins, orientation, paper size, columns, indentation
-│   │   │   ├── ReferencesTab.tsx     # Table of Contents, footnotes, citations, captions, TOA
-│   │   │   ├── MailingsTab.tsx       # Mail Merge, envelopes, labels, recipient preview
-│   │   │   ├── ReviewTab.tsx         # Spell/PUEBI check, Read Aloud, Comments, Track Changes
-│   │   │   ├── ViewTab.tsx           # View modes, rulers, zoom, split view, macros
-│   │   │   ├── HelpTab.tsx           # Keyboard shortcuts, interactive tour, release notes, bug report
-│   │   │   ├── RibbonControls.tsx    # Shared Ribbon buttons, groups, color/theme presets & types
-│   │   │   └── RibbonPopovers.tsx    # Floating portal popovers for Ribbon menus
-│   │   ├── modals/                   # All dialogs & full-screen overlays (lazy-loaded on demand)
-│   │   │   ├── FileBackstageView.tsx # Full-screen File view (Home, 19 templates, Open, Save/Save As)
+│   ├── components/                      # Core editor UI components
+│   │   ├── ribbon/                      # MS Word-style Ribbon tabs (Home through Help)
+│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraph, Styles, Editing, Academic
+│   │   │   ├── InsertTab.tsx            # Tables, Images, Shapes, SmartArt, Charts, eSignature, Math
+│   │   │   ├── DesignTab.tsx            # Document themes, accent colors, watermarks, page borders
+│   │   │   ├── LayoutTab.tsx            # Margins, orientation, paper size, columns, indentation
+│   │   │   ├── ReferencesTab.tsx        # Table of Contents, footnotes, citations, captions, TOA
+│   │   │   ├── MailingsTab.tsx          # Mail Merge, envelopes, labels, recipient preview
+│   │   │   ├── ReviewTab.tsx            # Spell/PUEBI check, Read Aloud, Comments, Track Changes
+│   │   │   ├── ViewTab.tsx              # View modes, rulers, zoom, split view, macros
+│   │   │   ├── HelpTab.tsx              # Keyboard shortcuts, interactive tour, release notes, bug report
+│   │   │   ├── RibbonControls.tsx       # Shared Ribbon buttons, groups, color/theme presets & types
+│   │   │   └── RibbonPopovers.tsx       # Floating portal popovers for Ribbon menus
+│   │   ├── modals/                      # Dialogs & full-screen overlays (lazy-loaded)
+│   │   │   ├── FileBackstageView.tsx    # Full-screen File view (Home, 19 templates, Open .docx/.doc/.pdf, Save)
 │   │   │   ├── AwanDocsOptionsModal.tsx # 10-category persistent AwanDocs Options dialog
-│   │   │   ├── HelpCenterModals.tsx  # Searchable shortcuts, 4-step tour, changelog, bug report, Go To
-│   │   │   ├── PageSetupModal.tsx    # Paper size, margins, columns & citation style modal
-│   │   │   ├── RibbonToolsModals.tsx # Page borders, BibTeX import, accessibility, compare & protect
-│   │   │   ├── WordShapesCatalog.tsx # SVG Shapes gallery, Drawing Canvas & Freeform Scribble
-│   │   │   ├── WordSmartArtModal.tsx # SmartArt diagram builder (27 layouts)
-│   │   │   ├── WordChartModal.tsx    # SVG Chart builder with a mini spreadsheet
-│   │   │   ├── WordInsertBuilders.tsx # Vector icons, online video, cross-reference & eSignature
+│   │   │   ├── HelpCenterModals.tsx     # Searchable shortcuts, 4-step tour, changelog, bug report, Go To
+│   │   │   ├── PageSetupModal.tsx       # Paper size, margins, columns & citation style modal
+│   │   │   ├── RibbonToolsModals.tsx    # Page borders, BibTeX import, accessibility, compare & protect
+│   │   │   ├── WordShapesCatalog.tsx    # SVG Shapes gallery, Drawing Canvas & Freeform Scribble
+│   │   │   ├── WordSmartArtModal.tsx    # SmartArt diagram builder (27 layouts)
+│   │   │   ├── WordChartModal.tsx       # SVG Chart builder with a mini spreadsheet
+│   │   │   ├── WordInsertBuilders.tsx   # Vector icons, online video, cross-reference & eSignature
 │   │   │   ├── CitationEquationModals.tsx # APA/IEEE citation manager & equation editor
-│   │   │   ├── WordDesktopModals.tsx # Detailed font/paragraph, picture tools, thesaurus & macros
-│   │   │   ├── WordFeatureModals.tsx # Bookmarks, captions, Mail Merge & spelling checker
-│   │   │   └── Modals.tsx            # Add chapter, template picker, table, image & hyperlink modals
-│   │   ├── A4PaperRenderer.tsx       # Interactive A4 sheet, two-way inline headings & Header/Footer
-│   │   ├── AppModalsHost.tsx         # Centralized <Suspense> host for lazy-loaded modals
-│   │   ├── WordRibbon.tsx            # Classic 2-3 row Ribbon shell & compact 1-row toggle
-│   │   ├── TopAppBar.tsx             # Title bar, Undo/Redo, quick search (Alt+Q) & export menu
-│   │   ├── StructureDrawer.tsx       # Left sidebar for chapters, sub-chapters & progress
-│   │   ├── HorizontalRuler.tsx       # Interactive horizontal ruler (margins, indents, tab stops)
-│   │   ├── VerticalRuler.tsx         # Interactive vertical ruler (top & bottom margins)
-│   │   ├── MiniSelectionToolbar.tsx  # Floating selection toolbar above highlighted text
-│   │   ├── EditorContextMenu.tsx     # Right-click contextual menu for text & media
-│   │   ├── InteractiveMediaOverlay.tsx # Drag, 8-handle resize, rotate & crop media overlay
-│   │   ├── TableToolbar.tsx          # Floating toolbar when editing tables on paper
-│   │   ├── TemplateFormCard.tsx      # Auto Metadata form for covers & front-matter pages
-│   │   ├── FindReplaceBar.tsx        # Find & Replace bar (Ctrl+F / Ctrl+H)
-│   │   ├── ReviewCommentsPanel.tsx   # Right docked panel for review comments
-│   │   └── StatusBar.tsx             # Interactive bottom bar (Go To Ctrl+G, word stats, language, zoom)
-│   ├── hooks/                        # Custom React hooks for editor state & behavior
-│   │   ├── useDocumentState.ts       # Active document state, IndexedDB autosave & page layout
-│   │   ├── useEditorActions.ts       # Formatting, Format Painter, Mail Merge & import/export actions
-│   │   ├── useModalManager.ts        # Centralized open/close state for all modals & panels
-│   │   ├── useKeyboardShortcuts.ts   # Full desktop MS Word keyboard shortcut engine
-│   │   ├── useQuickCommands.ts       # Command list for quick search & right-click menu
-│   │   └── useUndoRedo.ts            # Document Undo/Redo history stack
-│   ├── utils/                        # Core logic, document converters & unit tests
-│   │   ├── docxExporter.ts           # Microsoft Word (.docx) & Markdown exporter
-│   │   ├── documentImporter.ts       # Importer for .docx, .md, .txt & .json project files
-│   │   ├── documentLogic.ts          # Roman/Arabic page numbering, TOC, citations & spelling scan
-│   │   ├── documentStorage.ts        # Local multi-document IndexedDB persistence
-│   │   ├── appOptions.ts             # Persistent AwanDocs Options helpers (localStorage)
-│   │   ├── pasteSanitizer.ts         # Smart Paste cleaner for PDF/web clipboard content
-│   │   ├── documentLogic.test.ts     # Unit tests for pagination, TOC, citations & structure
-│   │   └── docxRoundtrip.test.ts     # Integration tests for .docx export & roundtrip import
+│   │   │   ├── WordDesktopModals.tsx    # Detailed font/paragraph, picture tools, thesaurus & macros
+│   │   │   ├── WordFeatureModals.tsx    # Bookmarks, captions, Mail Merge & spelling checker
+│   │   │   └── Modals.tsx               # Add chapter, template picker, table, image & hyperlink modals
+│   │   ├── A4PaperRenderer.tsx          # Multi-section A4 sheet (columns, continuous breaks, landscape, footnotes)
+│   │   ├── AppModalsHost.tsx            # Centralized <Suspense> host for lazy-loaded modals
+│   │   ├── EditorContextMenu.tsx        # Right-click contextual menu for text & media
+│   │   ├── FindReplaceBar.tsx           # Find & Replace bar (Ctrl+F / Ctrl+H)
+│   │   ├── HorizontalRuler.tsx          # Interactive horizontal ruler (margins, indents, tab stops)
+│   │   ├── InteractiveMediaOverlay.tsx  # Drag, 8-handle resize, rotate & crop media overlay
+│   │   ├── MiniSelectionToolbar.tsx     # Floating selection toolbar above highlighted text
+│   │   ├── MobileUnsupportedScreen.tsx  # Temporary notice screen for phone viewports (< 768px)
+│   │   ├── ReviewCommentsPanel.tsx      # Right docked panel for review comments
+│   │   ├── StatusBar.tsx                # Interactive bottom bar (Go To Ctrl+G, word stats, language, zoom)
+│   │   ├── StructureDrawer.tsx          # Left sidebar for chapters, sub-chapters & progress
+│   │   ├── TableToolbar.tsx             # Floating toolbar when editing tables on paper
+│   │   ├── TemplateFormCard.tsx         # Auto Metadata form for covers & front-matter pages
+│   │   ├── TopAppBar.tsx                # Title bar, Undo/Redo, quick search (Alt+Q) & export menu
+│   │   ├── VerticalRuler.tsx            # Interactive vertical ruler (top & bottom margins)
+│   │   └── WordRibbon.tsx               # Classic 2–3 row Ribbon shell & compact 1-row toggle
 │   ├── data/
-│   │   ├── templates.ts              # 19 ready-to-use templates (Thesis, Papers, CV, Invoice, etc.)
-│   │   └── wordArtPresets.ts         # WordArt & academic Quick Parts presets
+│   │   ├── templates.ts                 # 19 ready-to-use templates (Thesis, Papers, CV, Invoice, etc.)
+│   │   └── wordArtPresets.ts            # WordArt & academic Quick Parts presets
+│   ├── hooks/                           # Custom React hooks for editor state & behavior
+│   │   ├── useDocumentState.ts          # Active document state, IndexedDB autosave & page layout
+│   │   ├── useEditorActions.ts          # Formatting, Format Painter, Mail Merge & import/export actions
+│   │   ├── useKeyboardShortcuts.ts      # Full desktop MS Word keyboard shortcut engine
+│   │   ├── useModalManager.ts           # Centralized open/close state for all modals & panels
+│   │   ├── useQuickCommands.ts          # Command list for quick search & right-click menu
+│   │   └── useUndoRedo.ts               # Document Undo/Redo history stack
 │   ├── types/
-│   │   └── document.ts               # TypeScript interfaces for documents & page setup
-│   ├── App.tsx                       # Main workspace layout orchestrator
-│   ├── index.css                     # Tailwind v4 styles, color themes, A4 paper & UI motion
-│   └── main.tsx                      # React application entry point
-├── index.html                        # Vite root HTML template
-├── package.json                      # Dependencies & npm scripts
-├── tsconfig.json                     # TypeScript configuration
-├── vite.config.ts                    # Vite bundler & chunk-splitting config
-└── LICENSE                           # Non-commercial license terms
+│   │   └── document.ts                  # TypeScript interfaces (documents, pageSetupOverride, etc.)
+│   ├── utils/                           # Import/export engines, core logic & unit tests
+│   │   ├── appOptions.ts                # Persistent AwanDocs Options helpers (localStorage)
+│   │   ├── docLegacyImporter.ts         # Lazy-loaded legacy .doc importer (DOCX/RTF/HTML/OLE2 via cfb)
+│   │   ├── documentImporter.ts          # Generic OOXML .docx parser & router for .doc/.pdf/.md/.txt/.json
+│   │   ├── documentLogic.ts             # Roman/Arabic page numbering, TOC, citations & spelling scan
+│   │   ├── documentStorage.ts           # Local multi-document IndexedDB persistence
+│   │   ├── docxExporter.ts              # Multi-section .docx exporter, native footnotes & custom numbering
+│   │   ├── pasteSanitizer.ts            # Smart Paste cleaner for PDF/web clipboard content
+│   │   ├── pdfImporter.ts               # Lazy-loaded client-side .pdf converter (pdfjs-dist + Vite worker)
+│   │   ├── documentLogic.test.ts        # Unit tests for pagination, TOC, citations & structure
+│   │   ├── docxRoundtrip.test.ts        # XML roundtrip integration tests for .docx fidelity
+│   │   └── legacyAndPdfImport.test.ts   # Unit tests for .doc magic bytes, RTF/HTML/binary & PDF layout
+│   ├── App.tsx                          # Main workspace layout orchestrator & viewport guard (>= 768px)
+│   ├── index.css                        # Tailwind v4 styles, color themes, A4 paper & UI motion
+│   └── main.tsx                         # React application entry point
+├── index.html                           # Vite root HTML template
+├── package.json                         # Dependencies & npm scripts (v2.0.0)
+├── tsconfig.json                        # TypeScript configuration
+├── vite.config.ts                       # Vite bundler & chunk-splitting config
+└── LICENSE                              # Non-commercial license terms
 ```
 
 ### Run Locally
 
-Make sure [Node.js](https://nodejs.org/) is installed, then run:
+Make sure [Node.js](https://nodejs.org/) (v20+) is installed, then run:
 
 ```bash
 git clone https://github.com/gueawan/AwanDocs.git
@@ -285,17 +356,25 @@ npm install
 npm run dev
 ```
 
-To build for production:
+Run unit tests:
+
+```bash
+# Core logic tests
+npm test
+
+# Full 46-test suite (core logic, OOXML .docx roundtrip, legacy .doc, & .pdf)
+npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
+```
+
+Build for production:
 
 ```bash
 npm run build
 ```
 
-### Status & License
+### License & Usage Terms
 
-Development moves at a steady pace: bugs get fixed bit by bit while new features are added over time.
-
-Usage terms (see [`LICENSE`](./LICENSE) for full details):
+See [`LICENSE`](./LICENSE) for full details:
 - **Free for everyone** for personal, learning, or academic use.
 - **Strictly non-commercial** (no resale, paid hosting, or commercial monetization).
 - **Credit / IB (Inspired By) is required:** please credit **Awan (`@gueawan`)** if you reuse or adapt this project.
