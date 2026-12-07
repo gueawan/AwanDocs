@@ -772,9 +772,9 @@ function parseInlineRuns(
   if (node.nodeType === Node.TEXT_NODE) {
     const val = node.textContent || '';
     if (!val) return [];
-    // Normalize em-space placeholders imported from Word tabs back to real Word tabs.
-    if (val.includes('\u2003')) {
-      const parts = val.split('\u2003');
+    // Normalize em-space placeholders and raw tabs into explicit Word tab runs while keeping all Unicode diacritics/superscripts intact.
+    if (val.includes('\u2003') || val.includes('\t')) {
+      const parts = val.split(/\u2003|\t/);
       const out: ParagraphChild[] = [];
       parts.forEach((part, idx) => {
         if (idx > 0) out.push(makeRun('\t', ctx.fontName, ctx.defaultHalfPt, inherited));
@@ -913,9 +913,22 @@ function cloneAndStripLeadingIndentFromElement(el: HTMLElement): HTMLElement {
 function extractParagraphIndent(
   el: HTMLElement,
   ctx: DocxRenderContext,
-  isTableCaption: boolean
+  isTableCaption: boolean,
+  forceHangingIndent = false
 ): { left?: number; right?: number; firstLine?: number; hanging?: number } | undefined {
   if (isTableCaption) return undefined;
+
+  const explicitAlign = (el.style?.textAlign || '').trim().toLowerCase();
+  if ((forceHangingIndent || el.classList.contains('bib-hanging')) && explicitAlign !== 'center') {
+    const styleLeftBib = parseCssLengthToTwips(el.style?.marginLeft || el.style?.paddingLeft);
+    const styleHangBib = parseCssLengthToTwips(el.style?.textIndent);
+    const hangTwips = styleHangBib && styleHangBib < 0 ? Math.abs(styleHangBib) : 720;
+    const leftTwips = styleLeftBib && styleLeftBib >= hangTwips ? styleLeftBib : Math.max(720, hangTwips);
+    return {
+      left: leftTwips,
+      hanging: hangTwips,
+    };
+  }
 
   const styleLeft = parseCssLengthToTwips(el.style?.marginLeft || el.style?.paddingLeft);
   const styleRight = parseCssLengthToTwips(el.style?.marginRight);
@@ -928,7 +941,6 @@ function extractParagraphIndent(
   let firstLine: number | undefined;
   let hanging: number | undefined;
 
-  const explicitAlign = (el.style?.textAlign || '').trim().toLowerCase();
   if (styleTextIndent !== undefined) {
     if (styleTextIndent < 0) {
       hanging = Math.abs(styleTextIndent);
@@ -958,6 +970,47 @@ function extractParagraphIndent(
     firstLine,
     hanging,
   };
+}
+
+export function computeDocxColumnWidthsDxa(
+  usableTableWidth: number,
+  pctHints: Array<number | null>,
+  maxCols: number
+): number[] {
+  if (maxCols <= 0) return [];
+  const safeWidth = Math.max(2400, Math.round(usableTableWidth));
+  const columnWidths: number[] = [];
+
+  if (pctHints.length === maxCols && pctHints.some((p) => p !== null && p > 0)) {
+    const definedSum = pctHints.reduce<number>((s, p) => s + (p && p > 0 ? p : 0), 0);
+    const missingCount = pctHints.filter((p) => !p || p <= 0).length;
+    const fallbackPct = missingCount > 0 ? Math.max(5, (100 - definedSum) / missingCount) : 0;
+    const normalized = pctHints.map((p) => (p && p > 0 ? p : fallbackPct));
+    const normSum = normalized.reduce((a, b) => a + b, 0) || 100;
+    let allocated = 0;
+    normalized.forEach((pct, idx) => {
+      if (idx === normalized.length - 1) {
+        columnWidths.push(Math.max(400, safeWidth - allocated));
+      } else {
+        const w = Math.max(400, Math.round((safeWidth * pct) / normSum));
+        columnWidths.push(w);
+        allocated += w;
+      }
+    });
+  } else {
+    const equalW = Math.floor(safeWidth / maxCols);
+    let allocated = 0;
+    for (let i = 0; i < maxCols; i++) {
+      if (i === maxCols - 1) {
+        columnWidths.push(Math.max(400, safeWidth - allocated));
+      } else {
+        columnWidths.push(equalW);
+        allocated += equalW;
+      }
+    }
+  }
+
+  return columnWidths;
 }
 
 function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null {
@@ -999,9 +1052,19 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
   const trEls = Array.from(el.querySelectorAll('tr'));
   if (trEls.length === 0) return null;
 
-  // Measure column count and optional percentage widths from the first full row to populate w:tblGrid.
+  // Measure column count and prefer <colgroup><col style="width:...%"> before row-cell widths for w:tblGrid.
   let maxCols = 0;
+  const colgroupCols = Array.from(el.querySelectorAll('colgroup > col')) as HTMLElement[];
   const pctHints: Array<number | null> = [];
+  if (colgroupCols.length > 0) {
+    colgroupCols.forEach((col) => {
+      const wRaw = col.style?.width || col.getAttribute('width') || '';
+      const wMatch = wRaw.match(/(\d+(?:\.\d+)?)%/);
+      pctHints.push(wMatch ? parseFloat(wMatch[1]) : null);
+    });
+    maxCols = colgroupCols.length;
+  }
+
   for (const tr of trEls) {
     const cells = Array.from(tr.children).filter(
       (c) => c.tagName.toLowerCase() === 'td' || c.tagName.toLowerCase() === 'th'
@@ -1018,20 +1081,10 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
   if (maxCols === 0) return null;
 
   const usableTableWidth = Math.max(2400, ctx.contentWidthTwips);
-  const columnWidths: number[] = [];
-  if (pctHints.length === maxCols && pctHints.some((p) => p !== null)) {
-    const definedSum = pctHints.reduce<number>((s, p) => s + (p ?? 0), 0);
-    const missingCount = pctHints.filter((p) => p === null).length;
-    const fallbackPct = missingCount > 0 ? Math.max(5, (100 - definedSum) / missingCount) : 0;
-    const normalized = pctHints.map((p) => p ?? fallbackPct);
-    const normSum = normalized.reduce((a, b) => a + b, 0) || 100;
-    normalized.forEach((pct) => {
-      columnWidths.push(Math.max(400, Math.round((usableTableWidth * pct) / normSum)));
-    });
-  } else {
-    const equalW = Math.round(usableTableWidth / maxCols);
-    for (let i = 0; i < maxCols; i++) columnWidths.push(equalW);
-  }
+  const columnWidths = computeDocxColumnWidthsDxa(usableTableWidth, pctHints, maxCols);
+  const cellMarginsDxa = isBorderless
+    ? { top: 40, bottom: 40, left: 60, right: 60 }
+    : { top: 80, bottom: 80, left: 120, right: 120 };
 
   const repeatHeaderAttr = el.getAttribute('data-repeat-header');
   const rows: TableRow[] = [];
@@ -1104,6 +1157,7 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
           columnSpan: colSpan > 1 ? colSpan : undefined,
           rowSpan: rowSpan > 1 ? rowSpan : undefined,
           width: spanWidthTwips > 0 ? { size: spanWidthTwips, type: WidthType.DXA } : undefined,
+          margins: cellMarginsDxa,
           verticalAlign: VerticalAlignTable.CENTER,
           shading: shadingFill ? { type: ShadingType.CLEAR, fill: shadingFill, color: 'auto' } : undefined,
           borders: cellBorders,
@@ -1150,7 +1204,8 @@ function getListReference(el: HTMLElement): string {
 function htmlToDocxBlocks(
   html: string,
   ctx: DocxRenderContext,
-  italicDefault = false
+  italicDefault = false,
+  forceHangingIndent = false
 ): Array<Paragraph | Table> {
   if (!html || !html.trim()) return [];
   if (typeof DOMParser === 'undefined') return [];
@@ -1516,12 +1571,23 @@ function htmlToDocxBlocks(
     }
 
     if (tag === 'p' || tag === 'div') {
+      if (el.classList.contains('toc-row')) {
+        const spans = Array.from(el.children) as HTMLElement[];
+        const label = spans[0]?.textContent?.trim() || el.textContent?.trim() || '';
+        const pg = el.querySelector('.toc-page')?.textContent?.trim() || '';
+        if (label) {
+          const padLeft = parseFloat(el.style?.paddingLeft || '0') || 0;
+          const isBoldRow = el.style?.fontWeight === '700' || el.style?.fontWeight === 'bold';
+          blocks.push(buildTocLine(label, pg, padLeft > 4 ? 1 : 0, ctx, isBoldRow));
+          return;
+        }
+      }
       const isTableCaption = el.classList.contains('table-caption');
       if (tag === 'div' && el.querySelector('p, div, table, ul, ol, figure, h1, h2, h3, blockquote, hr, pre')) {
         el.childNodes.forEach(processNode);
         return;
       }
-      const indentObj = extractParagraphIndent(el, ctx, isTableCaption);
+      const indentObj = extractParagraphIndent(el, ctx, isTableCaption, forceHangingIndent);
       const cloneForRuns =
         indentObj?.firstLine && indentObj.firstLine > 0
           ? cloneAndStripLeadingIndentFromElement(el)
@@ -1688,17 +1754,17 @@ function buildCoverBlocks(doc: AwanDocument, ctx: DocxRenderContext): Array<Para
   const blocks: Paragraph[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 320, line: 360, lineRule: LineRuleType.AUTO },
+      spacing: { before: 0, after: 320, line: 360, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.documentTitle.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 240, after: 120 },
+      spacing: { before: 240, after: 120, line: 320, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.documentType.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 480, line: 320, lineRule: LineRuleType.AUTO },
+      spacing: { before: 0, after: 480, line: 320, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.purposeStatement, ctx.fontName, ctx.defaultHalfPt, { size: 22 })],
     }),
   ];
@@ -1707,7 +1773,7 @@ function buildCoverBlocks(doc: AwanDocument, ctx: DocxRenderContext): Array<Para
     blocks.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { before: 120, after: 240 },
+        spacing: { before: 120, after: 240, line: 240, lineRule: LineRuleType.AUTO },
         children: [
           new ImageRun({
             type: logoRun.type,
@@ -1722,37 +1788,37 @@ function buildCoverBlocks(doc: AwanDocument, ctx: DocxRenderContext): Array<Para
   blocks.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 480, after: 120 },
+      spacing: { before: 480, after: 120, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun('Disusun Oleh:', ctx.fontName, ctx.defaultHalfPt)],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 60 },
+      spacing: { before: 0, after: 60, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.authorName, ctx.fontName, ctx.defaultHalfPt, { bold: true })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 840 },
+      spacing: { before: 0, after: 840, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(`NIM. ${m.nim}`, ctx.fontName, ctx.defaultHalfPt)],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 480, after: 40 },
+      spacing: { before: 480, after: 40, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.studyProgram.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 40 },
+      spacing: { before: 0, after: 40, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.faculty.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 60 },
+      spacing: { before: 0, after: 60, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(m.university.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 26 })],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 40 },
+      spacing: { before: 0, after: 40, line: 300, lineRule: LineRuleType.AUTO },
       children: [makeRun(`${m.city}, ${m.year}`, ctx.fontName, ctx.defaultHalfPt, { bold: true })],
     })
   );
@@ -1993,7 +2059,7 @@ function buildSectionBlocks(
           indent: { left: 0, right: 0, firstLine: 0 },
           children: [makeRun(sec.title.toUpperCase(), ctx.fontName, ctx.defaultHalfPt, { bold: true, size: 28, color: '000000' })],
         }),
-        ...htmlToDocxBlocks(sec.contentHtml, ctx),
+        ...htmlToDocxBlocks(sec.contentHtml, ctx, false, true),
       ];
     }
 
@@ -2011,10 +2077,10 @@ function buildSectionBlocks(
         doc.citationStyle === 'IEEE'
           ? new Paragraph({
               alignment: AlignmentType.JUSTIFIED,
-              spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+              spacing: { before: 0, after: 140, line: 300, lineRule: LineRuleType.AUTO },
               indent: {
-                left: mmToTwips(10),
-                hanging: mmToTwips(10),
+                left: 720,
+                hanging: 720,
               },
               children: [
                 makeRun(`[${idx + 1}] ${item.author}, "${item.title}," `, ctx.fontName, ctx.defaultHalfPt),
@@ -2025,10 +2091,10 @@ function buildSectionBlocks(
           : doc.citationStyle === 'APA'
             ? new Paragraph({
                 alignment: AlignmentType.JUSTIFIED,
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+                spacing: { before: 0, after: 140, line: 300, lineRule: LineRuleType.AUTO },
                 indent: {
-                  left: mmToTwips(12.7),
-                  hanging: mmToTwips(12.7),
+                  left: 720,
+                  hanging: 720,
                 },
                 children: [
                   makeRun(`${item.author} (${item.year}). `, ctx.fontName, ctx.defaultHalfPt),
@@ -2038,10 +2104,10 @@ function buildSectionBlocks(
               })
             : new Paragraph({
                 alignment: AlignmentType.JUSTIFIED,
-                spacing: { line: 300, lineRule: LineRuleType.AUTO, after: 140 },
+                spacing: { before: 0, after: 140, line: 300, lineRule: LineRuleType.AUTO },
                 indent: {
-                  left: mmToTwips(12.7),
-                  hanging: mmToTwips(12.7),
+                  left: 720,
+                  hanging: 720,
                 },
                 children: [
                   makeRun(formatBibliographyEntryText(item, doc.citationStyle, idx), ctx.fontName, ctx.defaultHalfPt),

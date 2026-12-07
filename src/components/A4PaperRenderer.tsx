@@ -1466,7 +1466,16 @@ const EditableInlineSpan: React.FC<{
   );
 };
 
-export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
+export /**
+ * Calibrates Word's single/1.15/1.5/2.0 line-spacing multiplier to browser CSS line-height
+ * (e.g. MS Word 1.5 spacing for Times New Roman maps closely to ~1.72 CSS line-height).
+ */
+function wordLineSpacingToCss(wordSpacing: number): number {
+  const safe = Number.isFinite(wordSpacing) && wordSpacing > 0 ? wordSpacing : 1.5;
+  return Math.round(safe * 1.147 * 100) / 100;
+}
+
+function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
   const orientation = doc.pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
   const {
@@ -1514,7 +1523,7 @@ export function buildPaperCssVars(doc: AwanDocument): React.CSSProperties {
     '--margin-right': `${margins.right * 10}mm`,
     '--doc-font': getFontCssStack(defaultFontFamily),
     '--doc-font-size': `${defaultFontSizePt}pt`,
-    '--doc-line-height': String(defaultLineSpacing),
+    '--doc-line-height': String(wordLineSpacingToCss(defaultLineSpacing)),
     '--para-before': `${paragraphSpacingBeforePt}pt`,
     '--para-after': `${paragraphSpacingAfterPt}pt`,
     '--para-indent-left': `${

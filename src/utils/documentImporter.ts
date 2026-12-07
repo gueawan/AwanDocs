@@ -96,11 +96,25 @@ function normalizeParagraphFirstLineHtml(el: HTMLElement, sectionKind?: DocSecti
   if (sectionKind === 'cover' || sectionKind === 'daftar_isi') {
     return el.outerHTML;
   }
+  if (sectionKind === 'daftar_pustaka') {
+    const clone = el.cloneNode(true) as HTMLElement;
+    const align = (clone.style?.textAlign || '').trim().toLowerCase();
+    const plain = stripHtml(clone.innerHTML).trim();
+    if (plain && align !== 'center') {
+      clone.classList.add('no-indent', 'bib-hanging');
+      if (!clone.style.marginLeft) clone.style.marginLeft = '1.27cm';
+      if (!clone.style.textIndent) clone.style.textIndent = '-1.27cm';
+      const { html } = stripLeadingIndentArtifactsFromHtml(clone.innerHTML, { stripLeadingSpaces: true });
+      clone.innerHTML = html;
+    }
+    return clone.outerHTML;
+  }
   const hasNoIndentClass =
     el.classList.contains('no-indent') ||
     el.classList.contains('no-spacing') ||
     el.classList.contains('drop-cap') ||
-    el.classList.contains('table-caption');
+    el.classList.contains('table-caption') ||
+    el.classList.contains('bib-hanging');
   const styleTextIndent = (el.style?.textIndent || '').trim();
   const hasExplicitPositiveIndent =
     /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(?:cm|mm|pt|in|px|em|rem)\s*$/i.test(styleTextIndent) &&
@@ -117,6 +131,47 @@ function normalizeParagraphFirstLineHtml(el: HTMLElement, sectionKind?: DocSecti
   const { html } = stripLeadingIndentArtifactsFromHtml(clone.innerHTML, { stripLeadingSpaces: true });
   clone.innerHTML = html;
   return clone.outerHTML;
+}
+
+/**
+ * Normalizes a bibliography paragraph HTML string to guarantee 1.27cm hanging indent
+ * while preserving Unicode diacritics, superscripts, and inline formatting.
+ */
+export function applyBibliographyHangingIndentHtml(paragraphHtml: string): string {
+  const trimmed = paragraphHtml.trim();
+  if (!trimmed || !/^<p\b/i.test(trimmed)) return paragraphHtml;
+  const openTagEnd = trimmed.indexOf('>');
+  if (openTagEnd < 0) return paragraphHtml;
+  const openTag = trimmed.slice(0, openTagEnd + 1);
+  const closeIdx = trimmed.toLowerCase().lastIndexOf('</p>');
+  const inner = closeIdx > openTagEnd ? trimmed.slice(openTagEnd + 1, closeIdx) : trimmed.slice(openTagEnd + 1);
+  const { html: cleanInner } = stripLeadingIndentArtifactsFromHtml(inner, { stripLeadingSpaces: true });
+
+  let updatedOpen = openTag;
+  if (/\bclass="([^"]*)"/i.test(updatedOpen)) {
+    updatedOpen = updatedOpen.replace(/\bclass="([^"]*)"/i, (_, cls: string) => {
+      const tokens = new Set(cls.split(/\s+/).filter(Boolean));
+      tokens.add('no-indent');
+      tokens.add('bib-hanging');
+      return `class="${Array.from(tokens).join(' ')}"`;
+    });
+  } else {
+    updatedOpen = updatedOpen.replace(/^<p\b/i, '<p class="no-indent bib-hanging"');
+  }
+
+  if (/\bstyle="([^"]*)"/i.test(updatedOpen)) {
+    updatedOpen = updatedOpen.replace(/\bstyle="([^"]*)"/i, (_, st: string) => {
+      const cleanSt = st.replace(/;+$/, '');
+      const additions: string[] = [];
+      if (!/\bmargin-left\s*:/i.test(cleanSt)) additions.push('margin-left:1.27cm');
+      if (!/\btext-indent\s*:/i.test(cleanSt)) additions.push('text-indent:-1.27cm');
+      return `style="${[cleanSt, ...additions].filter(Boolean).join(';')}"`;
+    });
+  } else {
+    updatedOpen = updatedOpen.replace(/>$/, ' style="margin-left:1.27cm;text-indent:-1.27cm">');
+  }
+
+  return `${updatedOpen}${cleanInner}</p>`;
 }
 
 function escapeHtml(raw: string): string {
@@ -303,6 +358,8 @@ function parseSectPrElement(sectPr: Element): ParsedSectionPr {
 function parseStylesXml(xml: string | null): {
   defaultFont?: string;
   defaultSizePt?: number;
+  defaultColorHex?: string;
+  defaultJc?: string;
   defaultLineSpacing?: number;
   defaultBeforePt?: number;
   defaultAfterPt?: number;
@@ -311,6 +368,8 @@ function parseStylesXml(xml: string | null): {
   const styles = new Map<string, ParsedStyleDef>();
   let defaultFont: string | undefined;
   let defaultSizePt: number | undefined;
+  let defaultColorHex: string | undefined;
+  let defaultJc: string | undefined;
   let defaultLineSpacing: number | undefined;
   let defaultBeforePt: number | undefined;
   let defaultAfterPt: number | undefined;
@@ -332,9 +391,13 @@ function parseStylesXml(xml: string | null): {
     if (font) defaultFont = font;
     const sz = Number(getAttr(firstChild(rPrDef, 'sz'), 'val'));
     if (sz > 0) defaultSizePt = sz / 2;
+    const clr = normalizeWordHexColor(getAttr(firstChild(rPrDef, 'color'), 'val'));
+    if (clr) defaultColorHex = clr;
   }
 
   if (pPrDef) {
+    const jcDef = getAttr(firstChild(pPrDef, 'jc'), 'val');
+    if (jcDef) defaultJc = jcDef;
     const sp = firstChild(pPrDef, 'spacing');
     if (sp) {
       const before = Number(getAttr(sp, 'before'));
@@ -416,6 +479,8 @@ function parseStylesXml(xml: string | null): {
     if (id === 'Normal' || getAttr(styleEl, 'default') === '1') {
       if (font) defaultFont = font;
       if (sizeHalfPt && sizeHalfPt > 0) defaultSizePt = sizeHalfPt / 2;
+      if (colorHex) defaultColorHex = colorHex;
+      if (jc) defaultJc = jc;
       if (spacingBefore !== undefined) defaultBeforePt = Math.round((spacingBefore / 20) * 10) / 10;
       if (spacingAfter !== undefined) defaultAfterPt = Math.round((spacingAfter / 20) * 10) / 10;
       if (lineSpacing && (!lineRule || lineRule === 'auto')) {
@@ -427,6 +492,8 @@ function parseStylesXml(xml: string | null): {
   return {
     defaultFont,
     defaultSizePt,
+    defaultColorHex,
+    defaultJc,
     defaultLineSpacing,
     defaultBeforePt,
     defaultAfterPt,
@@ -434,10 +501,15 @@ function parseStylesXml(xml: string | null): {
   };
 }
 
-function resolveStyle(styleId: string | undefined, styles: Map<string, ParsedStyleDef>): ParsedStyleDef | undefined {
-  if (!styleId) return undefined;
+function resolveStyle(
+  styleId: string | undefined,
+  styles: Map<string, ParsedStyleDef>,
+  fallbackToNormal = true
+): ParsedStyleDef | undefined {
+  const effectiveId = styleId || (fallbackToNormal ? 'Normal' : undefined);
+  if (!effectiveId) return undefined;
   const chain: ParsedStyleDef[] = [];
-  let cursor: string | undefined = styleId;
+  let cursor: string | undefined = effectiveId;
   const visited = new Set<string>();
   while (cursor && !visited.has(cursor) && chain.length < 8) {
     visited.add(cursor);
@@ -445,6 +517,10 @@ function resolveStyle(styleId: string | undefined, styles: Map<string, ParsedSty
     if (!def) break;
     chain.push(def);
     cursor = def.basedOn;
+  }
+  // Ensure Normal sits at the root of the inheritance chain when defined.
+  if (fallbackToNormal && !visited.has('Normal') && styles.has('Normal')) {
+    chain.push(styles.get('Normal')!);
   }
   if (chain.length === 0) return undefined;
   const merged: ParsedStyleDef = { id: chain[0].id, name: chain[0].name };
@@ -628,6 +704,48 @@ function mapJcToCss(jc: string | undefined): string | undefined {
   return undefined;
 }
 
+export function computeTableGridPercentages(gridWidthsTwips: number[]): number[] {
+  const valid = gridWidthsTwips.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
+  const total = valid.reduce((a, b) => a + b, 0);
+  if (total <= 0) return [];
+  return valid.map((w) => Math.round((w / total) * 1000) / 10);
+}
+
+function renderColgroupHtml(colPcts: number[]): string {
+  if (colPcts.length === 0) return '';
+  return `<colgroup>${colPcts.map((pct) => `<col style="width:${pct}%" />`).join('')}</colgroup>`;
+}
+
+function extractLeadingManualListMarker(
+  plainText: string,
+  inlineHtml: string
+): { kind: 'ul' | 'ol'; contentHtml: string } | null {
+  const clean = plainText.trim();
+  if (!clean || clean.length < 3) return null;
+  // Never misclassify sub-chapter headings like "1.1 Latar Belakang" as a manual list item.
+  if (/^\d+\.\d+/.test(clean)) return null;
+
+  const bulletMatch = clean.match(/^([•◦▪–—\-*])\s+(.+)$/);
+  if (bulletMatch) {
+    const stripped = inlineHtml.replace(
+      /^(\s*(?:<(?:strong|b|em|i|u|span)[^>]*>\s*)*)[•◦▪–—\-*]\s+/i,
+      '$1'
+    );
+    return { kind: 'ul', contentHtml: stripped };
+  }
+
+  const numMatch = clean.match(/^(\d{1,2})[.)]\s+(.+)$/);
+  if (numMatch) {
+    const stripped = inlineHtml.replace(
+      /^(\s*(?:<(?:strong|b|em|i|u|span)[^>]*>\s*)*)\d{1,2}[.)]\s+/i,
+      '$1'
+    );
+    return { kind: 'ol', contentHtml: stripped };
+  }
+
+  return null;
+}
+
 function inferMimeFromPath(targetPath: string): string {
   const ext = targetPath.split('.').pop()?.toLowerCase() || '';
   if (ext === 'png') return 'image/png';
@@ -768,7 +886,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
           inner += escapeHtml(child.textContent || '');
           break;
         case 'tab':
-          inner += '&emsp;';
+          inner += '\t';
           break;
         case 'br': {
           const brType = (getAttr(child, 'type') || '').toLowerCase();
@@ -982,11 +1100,32 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     }
 
     const tblGrid = firstChild(tblEl, 'tblGrid');
-    const gridWidths = childElements(tblGrid, 'gridCol').map((gc) => Number(getAttr(gc, 'w')) || 0);
-    const totalGridWidth = gridWidths.reduce((acc, w) => acc + w, 0);
+    let gridWidths = childElements(tblGrid, 'gridCol').map((gc) => Number(getAttr(gc, 'w')) || 0);
+    let totalGridWidth = gridWidths.reduce((acc, w) => acc + w, 0);
 
     const trEls = childElements(tblEl, 'tr');
     if (trEls.length === 0) return '';
+
+    // Fallback: if Word omitted w:tblGrid, derive column ratios from the first unmerged row's w:tcW.
+    if (totalGridWidth <= 0) {
+      for (const tr of trEls) {
+        const tcs = childElements(tr, 'tc');
+        const hasMerged = tcs.some((tc) => Number(getAttr(firstChild(firstChild(tc, 'tcPr'), 'gridSpan'), 'val') || 1) > 1);
+        if (!hasMerged && tcs.length > 0) {
+          const derived = tcs.map((tc) => {
+            const tcW = firstChild(firstChild(tc, 'tcPr'), 'tcW');
+            return Number(getAttr(tcW, 'w')) || 0;
+          });
+          const derivedSum = derived.reduce((a, b) => a + b, 0);
+          if (derivedSum > 0) {
+            gridWidths = derived;
+            totalGridWidth = derivedSum;
+            break;
+          }
+        }
+      }
+    }
+    const colPcts = computeTableGridPercentages(gridWidths);
 
     interface CellInfo {
       tag: 'th' | 'td';
@@ -1115,9 +1254,10 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
       else bodyRows.push(renderRowHtml(cells));
     });
 
+    const colgroupHtml = renderColgroupHtml(colPcts);
     const theadHtml = headRows.length > 0 ? `<thead>${headRows.join('')}</thead>` : '';
     const tbodyHtml = bodyRows.length > 0 ? `<tbody>${bodyRows.join('')}</tbody>` : '';
-    return `<table class="${tableClass}">${theadHtml}${tbodyHtml}</table>`;
+    return `<table class="${tableClass}">${colgroupHtml}${theadHtml}${tbodyHtml}</table>`;
   };
 
   // Partition body blocks into Word sections so 1-col <-> 2-col transitions are preserved cleanly.
@@ -1319,84 +1459,113 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             openList = { tag: listTag, numId: effectiveNumId, typeAttr, items: [] };
           }
           const liStyles: string[] = [];
-          if (effectiveIlvl > 0) liStyles.push(`margin-left:${effectiveIlvl * 0.75}cm`);
+          const levelIndentLeftCm =
+            numLevelDef.indLeft && numLevelDef.indLeft > 100
+              ? twipsToCm(numLevelDef.indLeft)
+              : effectiveIlvl > 0
+                ? effectiveIlvl * 0.75
+                : 0;
+          if (levelIndentLeftCm > 0 && effectiveIlvl > 0) {
+            liStyles.push(`margin-left:${levelIndentLeftCm}cm`);
+          }
           if (jc) liStyles.push(`text-align:${jc}`);
           const padStyle = liStyles.length > 0 ? ` style="${liStyles.join(';')}"` : '';
           openList.items.push(`<li${padStyle}>${inlineHtml}</li>`);
         }
       } else {
-        flushOpenList(activeSectionIdx);
-        const indEl = firstChild(pPr, 'ind');
-        const indLeft = getAttr(indEl, 'left') !== null ? Number(getAttr(indEl, 'left')) : styleDef?.indLeft;
-        const indRight = getAttr(indEl, 'right') !== null ? Number(getAttr(indEl, 'right')) : styleDef?.indRight;
-        const indFirstLine =
-          getAttr(indEl, 'firstLine') !== null ? Number(getAttr(indEl, 'firstLine')) : styleDef?.indFirstLine;
-        const indHanging =
-          getAttr(indEl, 'hanging') !== null ? Number(getAttr(indEl, 'hanging')) : styleDef?.indHanging;
-
-        const classes: string[] = [];
-        const styles: string[] = [];
-        if (jc) styles.push(`text-align:${jc}`);
-        if (styleDef?.colorHex && styleDef.colorHex !== '000000') {
-          styles.push(`color:#${styleDef.colorHex}`);
-        }
-        if (
-          styleDef?.font &&
-          styleInfo.defaultFont &&
-          styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
-        ) {
-          styles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
-        }
-        if (
-          styleDef?.sizeHalfPt &&
-          styleDef.sizeHalfPt >= 12 &&
-          Math.abs(styleDef.sizeHalfPt - (styleInfo.defaultSizePt || 12) * 2) >= 1
-        ) {
-          styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
-        }
-        styles.push(...buildSpacingCss());
-
-        const hasXmlHanging = Boolean(indHanging && indHanging > 100);
-        const hasXmlFirstLine = Boolean(indFirstLine && indFirstLine > 100);
-        const convertsLeadingTabToAcademicIndent =
-          !hasXmlHanging &&
-          !hasXmlFirstLine &&
-          hadLeadingTab &&
-          jc !== 'center' &&
-          jc !== 'right' &&
-          !isTocStyle &&
-          !isTocEntryLine(plainText) &&
-          plainText.length > 45;
-
-        if (hasXmlHanging) {
-          classes.push('no-indent');
-          const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
-          const hangCm = twipsToCm(indHanging!);
-          styles.push(`margin-left:${leftCm}cm`);
-          styles.push(`text-indent:-${hangCm}cm`);
-        } else if (hasXmlFirstLine) {
-          const flCm = twipsToCm(indFirstLine!);
-          if (Math.abs(flCm - 1.27) > 0.12) {
-            styles.push(`text-indent:${flCm}cm`);
+        // Detect manual bullet or numbered list paragraphs (not headings/TOC) and group them cleanly into <ul>/<ol>.
+        const manualList =
+          !isTocStyle && !isTocEntryLine(plainText) && jc !== 'center' && jc !== 'right'
+            ? extractLeadingManualListMarker(plainText, inlineHtml)
+            : null;
+        if (manualList) {
+          const syntheticNumId = `manual-${manualList.kind}`;
+          if (!openList || openList.tag !== manualList.kind || openList.numId !== syntheticNumId) {
+            flushOpenList(activeSectionIdx);
+            openList = { tag: manualList.kind, numId: syntheticNumId, items: [] };
           }
-          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-        } else if (convertsLeadingTabToAcademicIndent) {
-          // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
-          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          const liStyle = jc ? ` style="text-align:${jc}"` : '';
+          openList.items.push(`<li${liStyle}>${manualList.contentHtml}</li>`);
         } else {
-          classes.push('no-indent');
-          if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
-        }
+          flushOpenList(activeSectionIdx);
+          const indEl = firstChild(pPr, 'ind');
+          const indLeft = getAttr(indEl, 'left') !== null ? Number(getAttr(indEl, 'left')) : styleDef?.indLeft;
+          const indRight = getAttr(indEl, 'right') !== null ? Number(getAttr(indEl, 'right')) : styleDef?.indRight;
+          const indFirstLine =
+            getAttr(indEl, 'firstLine') !== null ? Number(getAttr(indEl, 'firstLine')) : styleDef?.indFirstLine;
+          const indHanging =
+            getAttr(indEl, 'hanging') !== null ? Number(getAttr(indEl, 'hanging')) : styleDef?.indHanging;
 
-        if (indRight && indRight > 100) {
-          styles.push(`margin-right:${twipsToCm(indRight)}cm`);
-        }
+          const classes: string[] = [];
+          const styles: string[] = [];
+          const effectiveJc = jc || mapJcToCss(styleInfo.defaultJc);
+          if (effectiveJc) styles.push(`text-align:${effectiveJc}`);
+          const effectiveColor = styleDef?.colorHex || styleInfo.defaultColorHex;
+          if (effectiveColor && effectiveColor !== '000000') {
+            styles.push(`color:#${effectiveColor}`);
+          }
+          if (
+            styleDef?.font &&
+            styleInfo.defaultFont &&
+            styleDef.font.toLowerCase() !== styleInfo.defaultFont.toLowerCase()
+          ) {
+            styles.push(`font-family:'${styleDef.font.replace(/['"]/g, '')}'`);
+          }
+          if (
+            styleDef?.sizeHalfPt &&
+            styleDef.sizeHalfPt >= 12 &&
+            Math.abs(styleDef.sizeHalfPt - (styleInfo.defaultSizePt || 12) * 2) >= 1
+          ) {
+            styles.push(`font-size:${styleDef.sizeHalfPt / 2}pt`);
+          }
+          styles.push(...buildSpacingCss());
 
-        const paragraphHtml =
-          hasXmlHanging || hasXmlFirstLine || convertsLeadingTabToAcademicIndent ? inlineHtml : rawInlineHtml;
-        const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
-        const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
-        sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${paragraphHtml}</p>`);
+          const hasXmlHanging = Boolean(indHanging && indHanging > 100);
+          const hasXmlFirstLine = Boolean(indFirstLine && indFirstLine > 100);
+          const convertsLeadingTabToAcademicIndent =
+            !hasXmlHanging &&
+            !hasXmlFirstLine &&
+            hadLeadingTab &&
+            effectiveJc !== 'center' &&
+            effectiveJc !== 'right' &&
+            !isTocStyle &&
+            !isTocEntryLine(plainText) &&
+            plainText.length > 45;
+
+          if (hasXmlHanging) {
+            classes.push('no-indent', 'bib-hanging');
+            const leftCm = twipsToCm(Math.max(indLeft || indHanging!, indHanging!));
+            const hangCm = twipsToCm(indHanging!);
+            styles.push(`margin-left:${leftCm}cm`);
+            styles.push(`text-indent:-${hangCm}cm`);
+          } else if (hasXmlFirstLine) {
+            const flCm = twipsToCm(indFirstLine!);
+            if (Math.abs(flCm - 1.27) > 0.12) {
+              styles.push(`text-indent:${flCm}cm`);
+            }
+            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          } else if (convertsLeadingTabToAcademicIndent) {
+            // Convert author's manual leading tab on a body paragraph into clean 1.27cm CSS indent instead of stacking.
+            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          } else {
+            classes.push('no-indent');
+            if (indLeft && indLeft > 100) styles.push(`margin-left:${twipsToCm(indLeft)}cm`);
+          }
+
+          if (indRight && indRight > 100) {
+            styles.push(`margin-right:${twipsToCm(indRight)}cm`);
+          }
+
+          const paragraphHtml =
+            hasXmlHanging || hasXmlFirstLine || convertsLeadingTabToAcademicIndent ? inlineHtml : rawInlineHtml;
+          const hasInternalTab = /\t|\u2003|&emsp;/.test(paragraphHtml);
+          if (hasInternalTab) {
+            classes.push('tab-preserved');
+          }
+          const classAttr = classes.length > 0 ? ` class="${classes.join(' ')}"` : '';
+          const styleAttr = styles.length > 0 ? ` style="${styles.join(';')}"` : '';
+          sectionBuckets[activeSectionIdx]?.blocks.push(`<p${classAttr}${styleAttr}>${paragraphHtml}</p>`);
+        }
       }
     }
 
@@ -1512,9 +1681,10 @@ function isAuthenticCoverContent(html: string, title = ''): boolean {
   if (isSyntheticPlaceholderCover({ id: '', title, kind: 'cover', region: 'cover', contentHtml: html, removable: false })) {
     return false;
   }
-  const hasCoverType = /\b(MAKALAH|SKRIPSI|TESIS|DISERTASI|PROPOSAL|LAPORAN)\b/.test(text);
-  const hasUniOrAuthor = /\b(UNIVERSITAS|FAKULTAS|PROGRAM STUDI|PRODI|DI\s*SUSUN\s*OLEH|DISUSUN\s*OLEH|INSTITUT|POLITEKNIK)\b/.test(text);
-  return hasCoverType && hasUniOrAuthor;
+  const hasCoverType = /\b(MAKALAH|SKRIPSI|TESIS|DISERTASI|PROPOSAL|LAPORAN|TUGAS\s+AKHIR)\b/.test(text);
+  const hasUniOrAuthor = /\b(UNIVERSITAS|FAKULTAS|PROGRAM STUDI|PRODI|DI\s*SUSUN\s*OLEH|DISUSUN\s*OLEH|KELOMPOK\s*\d+|OLEH\s*:|INSTITUT|POLITEKNIK|NIM|NPM)\b/.test(text);
+  const hasMultiAuthorList = (text.match(/\b(?:NIM|NPM)\b/g) || []).length >= 2;
+  return (hasCoverType && hasUniOrAuthor) || hasMultiAuthorList;
 }
 
 function stripTrailingSyntheticSignatureFromPreface(html: string): string {
@@ -1540,7 +1710,7 @@ function isBabHeadingText(text: string): boolean {
     /^BAB\s+[IVXLCDM0-9]+\b/i.test(clean) ||
     /^CHAPTER\s+[IVXLCDM0-9]+\b/i.test(clean) ||
     /^PART\s+[IVXLCDM0-9]+\b/i.test(clean) ||
-    /^(DAFTAR PUSTAKA|REFERENCES|DAFTAR ISI|DAFTAR GAMBAR|DAFTAR TABEL|LEMBAR PERSETUJUAN|LEMBAR PENGESAHAN|ABSTRAK|ABSTRACT|KATA PENGANTAR|LAMPIRAN|APPENDIX)$/i.test(
+    /^(DAFTAR PUSTAKA|REFERENSI|REFERENCES|BIBLIOGRAPHY|DAFTAR ISI|DAFTAR GAMBAR|DAFTAR TABEL|LEMBAR PERSETUJUAN|LEMBAR PENGESAHAN|ABSTRAK|ABSTRACT|KATA PENGANTAR|LAMPIRAN|APPENDIX)$/i.test(
       clean
     )
   );
@@ -1989,7 +2159,7 @@ function splitHtmlIntoSections(html: string, fallbackTitle: string): DocSection[
         sections.push(currentSection);
         continue;
       }
-      if (/^(DAFTAR PUSTAKA|REFERENCES)$/i.test(upper)) {
+      if (/^(DAFTAR PUSTAKA|REFERENSI|REFERENCES|BIBLIOGRAPHY)$/i.test(upper)) {
         currentSection = {
           id: `daftar-pustaka-import-${sections.length}`,
           title: upper,

@@ -4,6 +4,8 @@ import JSZip from 'jszip';
 import { createDocumentFromTemplate } from '../data/templates';
 import type { AwanDocument, DocSection } from '../types/document';
 import {
+  applyBibliographyHangingIndentHtml,
+  computeTableGridPercentages,
   deduplicateImportedFrontMatter,
   isTocEntryLine,
   stripLeadingIndentArtifactsFromHtml,
@@ -14,7 +16,7 @@ import {
   generateTocEntries,
   stripLeadingParagraphWhitespaceAndTabs,
 } from './documentLogic';
-import { buildDocxUint8Array } from './docxExporter';
+import { buildDocxUint8Array, computeDocxColumnWidthsDxa } from './docxExporter';
 import { normalizePdfLineBreaks, plainTextToSanitizedHtml } from './pasteSanitizer';
 
 function extractParagraphXmlBlocks(documentXml: string): string[] {
@@ -331,5 +333,122 @@ test('Auto Daftar Gambar/Tabel captions and Smart Paste PDF sanitizer work clean
   assert.equal(
     plainTextToSanitizedHtml(pdfCopy),
     '<p>Penelitian ini membahas optimasi performa pada aplikasi pengolah kata berbasis web.</p><p>Paragraf kedua dimulai di sini.</p>'
+  );
+});
+
+test('DOCX table column widths (tblGrid -> colgroup -> DXA) and multi-line cells preserve ratios accurately', async () => {
+  // 1. Importer tblGrid twips -> percentage ratios
+  const gridTwips = [1587, 3969, 2381]; // 20% / 50% / 30% on 7937 twips (A4 4-4-3-3 usable width)
+  const pcts = computeTableGridPercentages(gridTwips);
+  assert.deepEqual(pcts, [20, 50, 30]);
+
+  // 2. Exporter colgroup pct -> exact DXA columnWidths summing to usable width
+  const usableA4Twips = 11906 - 2268 - 1701; // 7937 twips
+  const dxaWidths = computeDocxColumnWidthsDxa(usableA4Twips, pcts, 3);
+  assert.equal(dxaWidths.length, 3);
+  assert.equal(
+    dxaWidths.reduce((a, b) => a + b, 0),
+    usableA4Twips,
+    'Sum of exported columnWidths must match usable page width exactly'
+  );
+  assert.ok(dxaWidths[1] > dxaWidths[2] && dxaWidths[2] > dxaWidths[0], 'Column ratio 50% > 30% > 20% preserved');
+
+  // 3. Verify exported styles.xml locks default document font, size (half-pt), black color, and line spacing
+  const base = createDocumentFromTemplate('skripsi');
+  const doc: AwanDocument = {
+    ...base,
+    pageSetup: {
+      ...base.pageSetup,
+      defaultFontFamily: 'Times New Roman',
+      defaultFontSizePt: 12,
+      defaultLineSpacing: 1.5,
+      paragraphSpacingBeforePt: 0,
+      paragraphSpacingAfterPt: 6,
+    },
+  };
+  const bytes = await buildDocxUint8Array(doc);
+  const zip = await JSZip.loadAsync(bytes);
+  const stylesXml = await zip.file('word/styles.xml')?.async('string');
+  assert.ok(stylesXml, 'word/styles.xml must exist');
+  assert.ok(stylesXml.includes('Times New Roman'), 'styles.xml must lock default font family');
+  assert.ok(/w:sz\s+w:val="24"/.test(stylesXml), 'styles.xml must lock 12pt as 24 half-points');
+  assert.ok(/w:line="360"/.test(stylesXml), 'styles.xml must lock 1.5 line spacing as 360 twips');
+  assert.ok(/w:color\s+w:val="000000"/.test(stylesXml), 'styles.xml must lock default black text color');
+});
+
+test('Internal tabs in Cover/TOC survive intact while leading double tabs on body paragraphs normalize cleanly', () => {
+  // Cover multi-author key-value lines with raw tabs must keep every internal tab
+  const coverRow1 = stripLeadingIndentArtifactsFromHtml('Nama\t: Aulia Rahman &amp; Budi Santoso');
+  assert.equal(coverRow1.hadLeadingTab, false);
+  assert.equal(coverRow1.html, 'Nama\t: Aulia Rahman &amp; Budi Santoso');
+
+  const coverRow2 = stripLeadingIndentArtifactsFromHtml('NIM\t: 210411100142 / 210411100143');
+  assert.equal(coverRow2.hadLeadingTab, false);
+  assert.equal(coverRow2.html, 'NIM\t: 210411100142 / 210411100143');
+
+  // TOC entry with internal tab is recognized and keeps internal tab
+  assert.equal(isTocEntryLine('BAB I PENDAHULUAN\t1'), true);
+  assert.equal(isTocEntryLine('1.1 Latar Belakang\t2'), true);
+
+  // Leading raw tab + spaces on body paragraph are cleanly stripped (prevents double-indent with w:firstLine)
+  const bodyDoubleIndent = stripLeadingIndentArtifactsFromHtml('\t  \tParagraf isi dengan tab ganda di awal.');
+  assert.equal(bodyDoubleIndent.hadLeadingTab, true);
+  assert.equal(bodyDoubleIndent.html, 'Paragraf isi dengan tab ganda di awal.');
+});
+
+test('Daftar Pustaka hanging indent (720/720 twips) and Unicode diacritics/superscripts remain intact in DOCX roundtrip', async () => {
+  const diacriticTitle = 'Kajian Al-Qur’ān, Ḥadīth Ṣaḥīḥ, dan ḍamīr pada Naskah Klasik¹²';
+  const diacriticAuthor = 'Al-Bukhārī, M. I.';
+
+  // 1. HTML bibliography helper applies 1.27cm hanging indent without corrupting Unicode diacritics or superscripts
+  const bibHtml = applyBibliographyHangingIndentHtml(
+    `<p>\t${diacriticAuthor} (2024). <em>${diacriticTitle}</em><sup>1</sup>. Pustaka Ṣāliḥ.</p>`
+  );
+  assert.ok(bibHtml.includes('bib-hanging'), 'Bibliography paragraph must receive bib-hanging class');
+  assert.ok(bibHtml.includes('margin-left:1.27cm'), 'Bibliography paragraph must set 1.27cm left margin');
+  assert.ok(bibHtml.includes('text-indent:-1.27cm'), 'Bibliography paragraph must set -1.27cm hanging indent');
+  assert.ok(bibHtml.includes('Al-Qur’ān'), 'Unicode ā diacritic must be preserved');
+  assert.ok(bibHtml.includes('Ḥadīth Ṣaḥīḥ'), 'Unicode Ḥ, ī, Ṣ, ḥ diacritics must be preserved');
+  assert.ok(bibHtml.includes('ḍamīr'), 'Unicode ḍ diacritic must be preserved');
+  assert.ok(bibHtml.includes('¹²') && bibHtml.includes('<sup>1</sup>'), 'Superscripts must be preserved');
+
+  // 2. Smart Paste sanitizer also preserves Unicode diacritics & superscripts untouched
+  const sanitized = plainTextToSanitizedHtml(`${diacriticTitle} (Catatan ṭālib & ẓāhir).`);
+  assert.ok(sanitized.includes('Al-Qur’ān') && sanitized.includes('ṭālib') && sanitized.includes('ẓāhir') && sanitized.includes('¹²'));
+
+  // 3. Export real .docx with diacritics/superscripts in bibliography and verify exact hanging indent 720/720 in XML
+  const base = createDocumentFromTemplate('skripsi');
+  const doc: AwanDocument = {
+    ...base,
+    citationStyle: 'APA',
+    bibliography: [
+      {
+        id: 'bib-uni-1',
+        author: diacriticAuthor,
+        year: '2024',
+        title: diacriticTitle,
+        publisher: 'Pustaka Ṣāliḥ',
+      },
+    ],
+  };
+
+  const bytes = await buildDocxUint8Array(doc);
+  const zip = await JSZip.loadAsync(bytes);
+  const docXml = await zip.file('word/document.xml')?.async('string');
+  assert.ok(docXml, 'word/document.xml must exist');
+
+  // Verify Unicode diacritics & superscripts survived UTF-8 OOXML packaging
+  assert.ok(docXml.includes('Al-Qur’ān'), 'DOCX XML must preserve ā diacritic');
+  assert.ok(docXml.includes('Ḥadīth Ṣaḥīḥ'), 'DOCX XML must preserve Ḥ, ī, Ṣ, ḥ diacritics');
+  assert.ok(docXml.includes('ḍamīr'), 'DOCX XML must preserve ḍ diacritic');
+  assert.ok(docXml.includes('¹²'), 'DOCX XML must preserve Unicode superscripts ¹²');
+
+  // Verify bibliography paragraph carries exact hanging indent w:left="720" w:hanging="720" (1.27 cm)
+  const paragraphs = extractParagraphXmlBlocks(docXml);
+  const bibPara = paragraphs.find((p) => getParagraphPlainText(p).includes('Al-Bukhārī'));
+  assert.ok(bibPara, 'Exported DOCX must contain the bibliography entry paragraph');
+  assert.ok(
+    /w:left="720"[^>]*w:hanging="720"|w:hanging="720"[^>]*w:left="720"/.test(bibPara),
+    `Daftar Pustaka entry must have exact 720/720 twips hanging indent, got: ${bibPara.slice(0, 260)}`
   );
 });

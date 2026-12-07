@@ -524,10 +524,41 @@ html.dark .a4-sheet {
 .a4-content {
   font-family: var(--doc-font, 'Times New Roman', Times, Georgia, serif);
   font-size: var(--doc-font-size, 12pt);
-  line-height: var(--doc-line-height, 1.5);
+  line-height: var(--doc-line-height, 1.72);
   color: #000000;
   text-align: justify;
   outline: none;
+}
+
+/* Stabilize line height when footnote markers, superscripts, or diacritics appear inline */
+.a4-content sup,
+.a4-content sub {
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+  font-size: 0.72em;
+}
+
+.a4-content sup {
+  top: -0.4em;
+}
+
+.a4-content sub {
+  bottom: -0.22em;
+}
+
+/* Preserve internal Word tab stops (e.g. Cover key:value rows) without collapsing to 1 space */
+.a4-content .tab-preserved {
+  white-space: pre-wrap;
+  tab-size: 6;
+  -moz-tab-size: 6;
+}
+
+/* Automatic 1.27cm hanging indent for Daftar Pustaka / Referensi entries */
+.a4-content p.bib-hanging {
+  margin-left: 1.27cm;
+  text-indent: -1.27cm;
+  text-align: justify;
 }
 
 .a4-content p {
@@ -1058,20 +1089,28 @@ html.dark.dark-paper-enabled .a4-sheet .a4-content {
   text-align: justify;
 }
 
+.a4-content table,
 .a4-content table.academic-table {
+  table-layout: fixed;
   width: 100%;
   border-collapse: collapse;
+  box-sizing: border-box;
   margin: 8pt 0 12pt 0;
   font-size: 11pt;
   line-height: 1.35;
 }
 
+.a4-content table th,
+.a4-content table td,
 .a4-content table.academic-table th,
 .a4-content table.academic-table td {
   border: 1px solid #000000;
   padding: 5pt 7pt;
   text-align: left;
   vertical-align: top;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
 
 .a4-content table.academic-table.borderless th,
