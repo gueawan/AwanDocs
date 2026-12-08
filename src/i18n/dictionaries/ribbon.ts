@@ -266,6 +266,11 @@ export const ribbonId = {
   'ribbon.design.templatesTitle': 'Pilih Preset Template Akademik (Skripsi, Makalah, Proposal, Laporan)',
   'ribbon.design.quickJump': 'Lompat',
   'ribbon.design.quickJumpTitle': 'Lompat Cepat ke Halaman Cover, Pengesahan, Abstrak, Daftar Isi',
+  'ribbon.design.themesGalleryTitle': 'Tema Dokumen (12 Preset)',
+  'ribbon.design.themesGalleryHint': 'Hanya mengubah tipografi & aksen kertas A4, tidak mengubah tema UI editor.',
+  'ribbon.design.resetTheme': 'Kembalikan ke Tema Default',
+  'ribbon.design.styleSetsGalleryTitle': 'Format Dokumen / Set Gaya (10 Preset)',
+  'ribbon.design.resetStyleSet': 'Kembalikan ke Set Gaya Default',
 
   // Layout Tab
   'ribbon.layout.pageSetupDialog': 'Buka Dialog Pengaturan Halaman (Page Setup)',
@@ -818,6 +823,11 @@ export const ribbonEn: Record<keyof typeof ribbonId, string> = {
   'ribbon.design.templatesTitle': 'Choose Academic Template Preset (Thesis, Paper, Proposal, Report)',
   'ribbon.design.quickJump': 'Quick Jump',
   'ribbon.design.quickJumpTitle': 'Quick Jump to Cover, Approval, Abstract, Table of Contents',
+  'ribbon.design.themesGalleryTitle': 'Document Themes (12 Built-in)',
+  'ribbon.design.themesGalleryHint': 'Changes only A4 paper fonts & accents without altering the app UI theme.',
+  'ribbon.design.resetTheme': 'Reset to Default Theme',
+  'ribbon.design.styleSetsGalleryTitle': 'Document Formatting / Style Sets (10 Presets)',
+  'ribbon.design.resetStyleSet': 'Reset to Default Style Set',
 
   // Layout Tab
   'ribbon.layout.pageSetupDialog': 'Open Page Setup Dialog',

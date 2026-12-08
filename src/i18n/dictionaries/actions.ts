@@ -322,6 +322,9 @@ export const actionsId = {
   'toast.borderInsideHApplied': 'Garis batas horizontal dalam diterapkan.',
   'toast.borderInsideVApplied': 'Garis batas vertikal dalam diterapkan.',
   'toast.horizontalLineInserted': 'Garis horizontal disisipkan.',
+  'toast.styleSetApplied': 'Set Gaya "{label}" diterapkan pada dokumen.',
+  'toast.themeResetDefault': 'Tema dokumen dikembalikan ke default (Akademik / Office).',
+  'toast.styleSetResetDefault': 'Set Gaya dokumen dikembalikan ke default.',
 } as const;
 
 export const actionsEn: Record<keyof typeof actionsId, string> = {
@@ -648,4 +651,7 @@ export const actionsEn: Record<keyof typeof actionsId, string> = {
   'toast.borderInsideHApplied': 'Inside horizontal border applied.',
   'toast.borderInsideVApplied': 'Inside vertical border applied.',
   'toast.horizontalLineInserted': 'Horizontal line inserted.',
+  'toast.styleSetApplied': 'Style Set "{label}" applied to document.',
+  'toast.themeResetDefault': 'Document theme reset to default.',
+  'toast.styleSetResetDefault': 'Document Style Set reset to default.',
 };

@@ -19,9 +19,10 @@ import type {
 import { DOC_ACCENT_HEX, PAGE_COLOR_HEX, PAPER_SIZES_MM, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
 import { WORDART_STYLES, type WordArtStyleId } from '../../data/wordArtPresets';
 import {
-  CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, DOCUMENT_THEMES, HIGHLIGHT_SWATCHES, isMarginEqual, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, STYLE_SETS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, WATERMARK_PRESETS, WordRibbonProps
+  CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, HIGHLIGHT_SWATCHES, isMarginEqual, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, WATERMARK_PRESETS, WordRibbonProps
 } from './RibbonControls';
 import { HomeGalleryPopovers } from './HomeGalleryPopovers';
+import { DesignGalleryPopovers } from './DesignGalleryPopovers';
 
 const LazyShapesGalleryPopoverContent = React.lazy(() =>
   import('../modals/WordShapesCatalog').then((m) => ({ default: m.ShapesGalleryPopoverContent }))
@@ -780,50 +781,22 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
 
       {/* ================= NEW 5-TAB 1:1 DESKTOP PARITY POPOVERS ================= */}
 
-      {/* DESIGN: Document Themes */}
-      <RibbonPortalPopover open={openPopover === 'docThemes'} anchorEl={popoverAnchor} widthPx={268} ariaLabel={pick('Tema Dokumen', 'Document Themes')} className="p-2 space-y-1">
-        <div className="px-2 py-0.5 text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)]">{pick('Tema Dokumen Terpadu', 'Built-in Document Themes')}</div>
-        {DOCUMENT_THEMES.map((theme) => {
-          const active = pageSetup.documentThemeId === theme.id;
-          return (
-            <button key={theme.id} type="button" role="menuitem" onClick={() => { onApplyDocumentTheme?.(theme); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
-              <span className="w-5 h-5 rounded-lg border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: theme.accentHex }} />
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold truncate">{pick(theme.label, theme.labelEn)}</div>
-                <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate">{pick(theme.desc, theme.descEn)}</div>
-              </div>
-              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)] shrink-0" />}
-            </button>
-          );
-        })}
-      </RibbonPortalPopover>
-
-      {/* DESIGN: Expanded Style Sets */}
-      <RibbonPortalPopover open={openPopover === 'docStyleSets'} anchorEl={popoverAnchor} widthPx={310} role="dialog" ariaLabel={pick('Galeri Style Set Penuh', 'Full Style Set Gallery')} className="p-2.5 space-y-2">
-        <div className="text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)] px-1">{pick('Galeri Style Set Dokumen', 'Document Style Set Gallery')}</div>
-        <div className="grid grid-cols-2 gap-2">
-          {STYLE_SETS.map((set) => (
-            <button key={set.id} type="button" onClick={() => { onApplyStyleSet(set.id); closePopover(); }} className="m3-tactile p-2.5 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left cursor-pointer">
-              <div style={{ fontFamily: set.fontFamily }}>
-                <div className="text-xs font-bold" style={{ color: set.accentHex }}>Title</div>
-                <div className="text-[10.5px] font-semibold text-[var(--m3-on-surface)]">Heading 1</div>
-                <div className="text-[9.5px] text-[var(--m3-on-surface-variant)]">{pick('Paragraf isi standar...', 'Standard body text...')}</div>
-              </div>
-              <div className="mt-1.5 pt-1 border-t border-[var(--m3-outline-variant)]/70 text-[10.5px] font-bold text-[var(--m3-on-surface)]">{pick(set.label, set.labelEn)}</div>
-              <div className="text-[9.5px] text-[var(--m3-on-surface-variant)]">{pick(set.desc, set.descEn)}</div>
-            </button>
-          ))}
-        </div>
-      </RibbonPortalPopover>
+      {/* DESIGN: Document Themes (12 Presets) & Document Formatting Style Sets (10 Presets) */}
+      <DesignGalleryPopovers
+        ribbonProps={ribbonProps}
+        openPopover={openPopover}
+        popoverAnchor={popoverAnchor}
+        closePopover={closePopover}
+      />
 
       {/* DESIGN: Document Accent Colors */}
       <RibbonPortalPopover open={openPopover === 'docColors'} anchorEl={popoverAnchor} widthPx={220} ariaLabel={pick('Palet Warna Tema', 'Theme Color Palette')} className="p-1.5 space-y-0.5">
         <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">{pick('Warna Aksen Dokumen', 'Document Accent Colors')}</div>
         {(Object.keys(DOC_ACCENT_HEX) as DocAccentColor[]).map((key) => {
           const item = DOC_ACCENT_HEX[key];
-          const active = (pageSetup.docAccentColor || 'ocean') === key;
+          const active = (pageSetup.docAccentColor || 'ocean') === key && !pageSetup.docAccentCustomHex;
           return (
-            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ docAccentColor: key }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
+            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ docAccentColor: key, docAccentCustomHex: undefined, docAccentSoftHex: undefined }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
               <span className="flex items-center gap-2">
                 <span className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: item.primary }} />
                 <span>{pick(item.label, DOC_ACCENT_LABEL_EN[key])}</span>

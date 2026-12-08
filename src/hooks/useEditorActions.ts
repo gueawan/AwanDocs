@@ -18,6 +18,7 @@ import {
   MultilevelPresetId,
   NumberingPresetId,
   ParagraphBorderStyle,
+  STYLE_SETS,
   ShapeKind,
   TEXT_EFFECT_PRESETS,
   TextCaseMode,
@@ -1407,39 +1408,41 @@ export function useEditorActions(params: UseEditorActionsParams) {
   };
 
   const handleApplyStyleSet = (setId: DocStyleSetId) => {
-    if (setId === 'academic-classic') {
-      updatePageSetup({
-        defaultFontFamily: 'Times New Roman',
-        defaultFontSizePt: 12,
-        defaultLineSpacing: 1.5,
-        docAccentColor: 'ocean',
-      });
-      showToast(t('toast.styleSetClassic'));
-    } else if (setId === 'modern-clean') {
-      updatePageSetup({
-        defaultFontFamily: 'Calibri',
-        defaultFontSizePt: 11,
-        defaultLineSpacing: 1.15,
-        docAccentColor: 'emerald',
-      });
-      showToast(t('toast.styleSetModern'));
-    } else if (setId === 'journal-garamond') {
-      updatePageSetup({
-        defaultFontFamily: 'Garamond',
-        defaultFontSizePt: 12,
-        defaultLineSpacing: 1.15,
-        docAccentColor: 'violet',
-      });
-      showToast(t('toast.styleSetGaramond'));
-    } else {
-      updatePageSetup({
-        defaultFontFamily: 'Arial',
-        defaultFontSizePt: 11,
-        defaultLineSpacing: 1.15,
-        docAccentColor: 'classic-black',
-      });
-      showToast(t('toast.styleSetTech'));
-    }
+    const legacyAlias: Partial<Record<DocStyleSetId, DocStyleSetId>> = {
+      'modern-clean': 'basic-simple',
+      'journal-garamond': 'basic-elegant',
+      'tech-report': 'minimalist',
+    };
+    const resolvedId = legacyAlias[setId] || setId;
+    const preset = STYLE_SETS.find((s) => s.id === resolvedId) || STYLE_SETS[0];
+    updatePageSetup({
+      docStyleSetId: preset.id,
+      defaultFontFamily: preset.fontFamily,
+      headingFontFamily: preset.headingFont,
+      defaultFontSizePt: preset.fontSizePt,
+      defaultLineSpacing: preset.lineSpacing,
+      paragraphSpacingAfterPt: preset.paraAfterPt,
+      docAccentColor: preset.accentColor,
+      docAccentCustomHex: preset.id === 'bw-classic' ? '#111827' : undefined,
+      docAccentSoftHex: undefined,
+    });
+    showToast(t('toast.styleSetApplied', { label: pick(preset.label, preset.labelEn) }));
+  };
+
+  const handleResetStyleSet = () => {
+    updatePageSetup({
+      docStyleSetId: 'academic-classic',
+      defaultFontFamily: 'Times New Roman',
+      headingFontFamily: 'Times New Roman',
+      defaultFontSizePt: 12,
+      defaultLineSpacing: 1.5,
+      paragraphSpacingBeforePt: 0,
+      paragraphSpacingAfterPt: 6,
+      docAccentColor: 'ocean',
+      docAccentCustomHex: undefined,
+      docAccentSoftHex: undefined,
+    });
+    showToast(t('toast.styleSetResetDefault'));
   };
 
   const handleInsertCurrentDate = () => {
@@ -2740,10 +2743,32 @@ export function useEditorActions(params: UseEditorActionsParams) {
       defaultFontFamily: theme.fontFamily,
       headingFontFamily: theme.headingFont,
       docAccentColor: theme.accentColor,
+      docAccentCustomHex: theme.accentHex,
+      docAccentSoftHex: theme.softBg,
       defaultLineSpacing: theme.lineSpacing,
       paragraphSpacingAfterPt: theme.paraAfterPt,
     });
-    showToast(t('toast.themeApplied', { label: theme.label, desc: theme.desc }));
+    showToast(
+      t('toast.themeApplied', {
+        label: pick(theme.label, theme.labelEn),
+        desc: pick(theme.desc, theme.descEn),
+      })
+    );
+  };
+
+  const handleResetDocumentTheme = () => {
+    updatePageSetup({
+      documentThemeId: undefined,
+      defaultFontFamily: 'Times New Roman',
+      headingFontFamily: 'Times New Roman',
+      docAccentColor: 'ocean',
+      docAccentCustomHex: undefined,
+      docAccentSoftHex: undefined,
+      defaultLineSpacing: 1.5,
+      paragraphSpacingBeforePt: 0,
+      paragraphSpacingAfterPt: 6,
+    });
+    showToast(t('toast.themeResetDefault'));
   };
 
   const handleApplyTocPreset = (preset: 'classic' | 'modern') => {
@@ -3498,6 +3523,8 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleSaveAsPicture,
     handleArrangeMedia,
     handleApplyDocumentTheme,
+    handleResetDocumentTheme,
+    handleResetStyleSet,
     handleApplyTocPreset,
     handleRemoveToc,
     handleNavigateFootnote,

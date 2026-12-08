@@ -128,7 +128,10 @@ export interface PageSetupConfig {
   pageBorder: PageBorderStyle;
   pageBorderConfig?: PageBorderConfig;
   docAccentColor: DocAccentColor;
+  docAccentCustomHex?: string;
+  docAccentSoftHex?: string;
   documentThemeId?: string;
+  docStyleSetId?: string;
   headingFontFamily?: string;
   showLineNumbers: boolean;
   lineNumberMode?: LineNumberMode;

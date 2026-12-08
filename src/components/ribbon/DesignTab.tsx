@@ -24,6 +24,7 @@ import {
   STYLE_SETS,
   StackBtn,
 } from './RibbonControls';
+import { StyleSetMiniPaper } from './DesignGalleryPopovers';
 
 export const DesignTab: React.FC<RibbonTabRuntimeProps> = ({
   ribbonProps,
@@ -136,19 +137,11 @@ export const DesignTab: React.FC<RibbonTabRuntimeProps> = ({
           onClick={(e) => togglePopover('docThemes', e.currentTarget)}
         />
 
-        {/* Visual Mini Style Set Gallery + Expand Button */}
+        {/* Visual Mini Style Set Horizontal Strip (5 cards) + Expand Button */}
         <div className="flex items-stretch gap-1 p-1 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)]/80 h-[62px] box-border">
           <div className="flex items-center gap-1">
-            {STYLE_SETS.map((set) => {
-              const isSelected =
-                (pageSetup.docAccentColor || 'ocean') === set.accentColor &&
-                (set.id === 'academic-classic'
-                  ? pageSetup.defaultFontFamily === 'Times New Roman'
-                  : set.id === 'modern-clean'
-                    ? pageSetup.defaultFontFamily === 'Calibri'
-                    : set.id === 'journal-garamond'
-                      ? pageSetup.defaultFontFamily === 'Garamond' || pageSetup.defaultFontFamily === 'EB Garamond'
-                      : pageSetup.defaultFontFamily === 'Arial');
+            {STYLE_SETS.slice(0, 5).map((set) => {
+              const isSelected = (pageSetup.docStyleSetId || 'academic-classic') === set.id;
               const setLabel = pick(set.label, set.labelEn);
               const setDesc = pick(set.desc, set.descEn);
               return (
@@ -158,32 +151,14 @@ export const DesignTab: React.FC<RibbonTabRuntimeProps> = ({
                   title={`${setLabel}: ${setDesc}`}
                   aria-label={`Style Set ${setLabel}: ${setDesc}`}
                   onClick={() => onApplyStyleSet(set.id)}
-                  className={`m3-tactile w-[68px] h-full px-1.5 py-1 rounded-lg border flex flex-col justify-between text-left cursor-pointer shrink-0 transition-colors ${
+                  className={`m3-tactile w-[68px] h-full px-1 py-0.5 rounded-lg border flex flex-col justify-between items-center cursor-pointer shrink-0 transition-colors ${
                     isSelected
                       ? 'bg-[var(--m3-secondary-container)] border-[var(--m3-primary)] ring-1 ring-inset ring-[var(--m3-primary)]/45'
                       : 'bg-[var(--m3-surface-container-low)] border-[var(--m3-outline-variant)]/70 hover:border-[var(--m3-primary)]'
                   }`}
                 >
-                  <div
-                    className={`w-full flex flex-col ${set.lineGapClass}`}
-                    style={{ fontFamily: set.fontFamily }}
-                  >
-                    <span
-                      className={`text-[9.5px] font-bold leading-none truncate ${
-                        set.titleAlign === 'center' ? 'text-center' : 'text-left'
-                      }`}
-                      style={{ color: set.accentHex }}
-                    >
-                      Title
-                    </span>
-                    <span className="text-[7.5px] font-semibold leading-none text-[var(--m3-on-surface)] opacity-85 truncate">
-                      Heading 1
-                    </span>
-                    <span className="text-[6.5px] leading-none text-[var(--m3-on-surface-variant)] truncate">
-                      Body text...
-                    </span>
-                  </div>
-                  <span className="text-[8.5px] font-semibold leading-none text-[var(--m3-on-surface)] truncate">
+                  <StyleSetMiniPaper set={set} compact />
+                  <span className="text-[8.5px] font-semibold leading-none text-[var(--m3-on-surface)] truncate w-full text-center">
                     {pick(set.shortLabel, set.shortLabelEn)}
                   </span>
                 </button>
@@ -194,8 +169,9 @@ export const DesignTab: React.FC<RibbonTabRuntimeProps> = ({
             type="button"
             title={t('ribbon.design.openStyleSets')}
             aria-label={t('ribbon.design.openStyleSets')}
+            aria-expanded={openPopover === 'docStyleSets'}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => togglePopover('docStyleSets', e.currentTarget)}
+            onClick={(e) => togglePopover('docStyleSets', e.currentTarget.parentElement || e.currentTarget)}
             className="m3-tactile w-5 h-full rounded-md bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-secondary-container)] flex items-center justify-center cursor-pointer shrink-0"
           >
             <ChevronDown className="w-3.5 h-3.5" />

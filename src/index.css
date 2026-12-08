@@ -1301,15 +1301,139 @@ html.dark.dark-paper-enabled .a4-sheet .a4-content {
 .a4-content blockquote {
   margin: 10pt 1cm 10pt 1.27cm;
   padding: 6pt 12pt;
-  border-left: 2.5px solid var(--m3-primary);
-  background-color: #F8FAFC;
+  border-left: 2.5px solid var(--doc-accent, #0B57D0);
+  background-color: var(--doc-accent-soft, #F8FAFC);
   font-style: italic;
   text-indent: 0;
 }
 
 .a4-content h1,
+.a4-content h2,
+.a4-content h3 {
+  font-family: var(--doc-heading-font, var(--doc-font, 'Times New Roman', Times, Georgia, serif));
+}
+
+.a4-content h1,
 .a4-content h2 {
   color: var(--doc-accent, #000000);
+}
+
+/* ================= DOCUMENT FORMATTING STYLE SETS (A4 PAPER ONLY) ================= */
+.doc-styleset-basic-elegant .a4-content h1 {
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--doc-accent, #5B4596);
+  padding-bottom: 5pt;
+}
+
+.doc-styleset-basic-elegant .a4-content h2 {
+  border-bottom: 0.75px solid color-mix(in srgb, var(--doc-accent, #5B4596) 45%, transparent);
+  padding-bottom: 2.5pt;
+}
+
+.doc-styleset-basic-simple .a4-content h1 {
+  text-align: left;
+  text-transform: none;
+  font-size: 16pt;
+  margin-bottom: 10pt;
+}
+
+.doc-styleset-basic-simple .a4-content p {
+  text-indent: 0;
+}
+
+.doc-styleset-basic-stylish .a4-content h1 {
+  text-align: left;
+  border-left: 4px solid var(--doc-accent, #146C2E);
+  padding-left: 10pt;
+  letter-spacing: 0.05em;
+}
+
+.doc-styleset-basic-stylish .a4-content h2 {
+  border-left: 2.5px solid var(--doc-accent, #146C2E);
+  padding-left: 7pt;
+}
+
+.doc-styleset-bw-classic .a4-content h1,
+.doc-styleset-bw-classic .a4-content h2,
+.doc-styleset-bw-classic .a4-content h3 {
+  color: #111827;
+}
+
+.doc-styleset-bw-classic .a4-content h1 {
+  border-bottom: 1.5px solid #111827;
+  padding-bottom: 5pt;
+  letter-spacing: 0.04em;
+}
+
+.doc-styleset-casual .a4-content h1 {
+  text-align: left;
+  text-transform: none;
+  font-size: 16pt;
+  font-weight: 600;
+}
+
+.doc-styleset-casual .a4-content p {
+  text-indent: 0;
+  text-align: left;
+}
+
+.doc-styleset-centered .a4-content h1 {
+  text-align: center;
+  border-top: 1px solid var(--doc-accent, #1D4ED8);
+  border-bottom: 1px solid var(--doc-accent, #1D4ED8);
+  padding: 6pt 0;
+  letter-spacing: 0.06em;
+}
+
+.doc-styleset-centered .a4-content h2,
+.doc-styleset-centered .a4-content h3 {
+  text-align: center;
+}
+
+.doc-styleset-lines-distinctive .a4-content h1 {
+  text-align: left;
+  border-top: 1.5px solid var(--doc-accent, #9C4146);
+  border-bottom: 0.75px solid var(--doc-accent, #9C4146);
+  padding: 5pt 0;
+  letter-spacing: 0.05em;
+}
+
+.doc-styleset-lines-distinctive .a4-content h2 {
+  border-bottom: 1px solid var(--doc-accent, #9C4146);
+  padding-bottom: 3pt;
+}
+
+.doc-styleset-minimalist .a4-content h1 {
+  text-align: left;
+  font-weight: 400;
+  font-size: 15pt;
+  letter-spacing: 0.14em;
+}
+
+.doc-styleset-minimalist .a4-content h2 {
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 10.5pt;
+  letter-spacing: 0.1em;
+}
+
+.doc-styleset-minimalist .a4-content p {
+  text-indent: 0;
+}
+
+.doc-styleset-shaded .a4-content h1 {
+  text-align: left;
+  background-color: var(--doc-accent, #0B57D0);
+  color: #FFFFFF;
+  padding: 6pt 10pt;
+  border-radius: 2px;
+  letter-spacing: 0.04em;
+}
+
+.doc-styleset-shaded .a4-content h2 {
+  background-color: var(--doc-accent-soft, #EEF3FA);
+  border-left: 3px solid var(--doc-accent, #0B57D0);
+  padding: 4pt 8pt;
 }
 
 .a4-content h1 {

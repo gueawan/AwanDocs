@@ -1562,7 +1562,10 @@ function buildPaperCssVars(
   const borderWidthCss = pageBorderConfig
     ? `${pageBorderConfig.lineStyle === 'double' ? Math.max(3, pageBorderConfig.widthPx) : pageBorderConfig.widthPx}px`
     : '1.5px';
-  const borderColorCss = pageBorderConfig?.colorHex || accentCfg.primary;
+  const accentPrimary = doc.pageSetup.docAccentCustomHex || accentCfg.primary;
+  const accentSoft = doc.pageSetup.docAccentSoftHex || accentCfg.softBg;
+  const headingFontStack = getFontCssStack(doc.pageSetup.headingFontFamily || defaultFontFamily);
+  const borderColorCss = pageBorderConfig?.colorHex || accentPrimary;
   const borderShadowCss =
     pageBorderConfig?.boxType === 'shadow'
       ? `4px 4px 0 ${borderColorCss}55`
@@ -1578,6 +1581,7 @@ function buildPaperCssVars(
     '--margin-bottom': `${margins.bottom * 10}mm`,
     '--margin-right': `${margins.right * 10}mm`,
     '--doc-font': getFontCssStack(defaultFontFamily),
+    '--doc-heading-font': headingFontStack,
     '--doc-font-size': `${defaultFontSizePt}pt`,
     '--doc-line-height': String(wordLineSpacingToCss(defaultLineSpacing)),
     '--para-before': `${paragraphSpacingBeforePt}pt`,
@@ -1594,8 +1598,8 @@ function buildPaperCssVars(
         : paragraphFirstLineIndentCm
     }cm`,
     '--page-bg': effectivePageBg,
-    '--doc-accent': accentCfg.primary,
-    '--doc-accent-soft': accentCfg.softBg,
+    '--doc-accent': accentPrimary,
+    '--doc-accent-soft': accentSoft,
     '--page-border-style': borderStyleCss,
     '--page-border-width': borderWidthCss,
     '--page-border-color': borderColorCss,
@@ -1837,6 +1841,9 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     doc.pageSetup.lineNumberMode === 'continuous'
       ? Math.max(0, (pageInfo?.pageNumber ? pageInfo.pageNumber - 1 : 0) * LINE_NUMBER_ITEMS.length)
       : 0;
+  const docStyleSetClass = doc.pageSetup.docStyleSetId
+    ? `doc-styleset-${doc.pageSetup.docStyleSetId}`
+    : '';
   const shapeFxClass =
     doc.pageSetup.shapeEffectPreset && doc.pageSetup.shapeEffectPreset !== 'clean'
       ? `shape-fx-${doc.pageSetup.shapeEffectPreset}`
@@ -1878,7 +1885,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     <article
       data-testid={isPrint ? undefined : 'a4-paper-sheet'}
       style={paperVars}
-      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
+      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${docStyleSetClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
         !isPrint && showPilcrow ? 'show-pilcrow' : ''
       } ${!isPrint && showGridlines ? 'show-gridlines' : ''} ${
         !isPrint && showCropMarks ? 'show-crop-marks' : ''

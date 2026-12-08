@@ -7,6 +7,7 @@ import {
   PopoverKind,
   RIBBON_FONT_SIZES,
   RIBBON_MODE_STORAGE_KEY,
+  STYLE_SETS,
   TEXT_EFFECT_PRESETS,
   WordRibbonProps,
   normalizeHexColor,
@@ -22,7 +23,7 @@ import { ReviewTab } from './ribbon/ReviewTab';
 import { RibbonPopovers } from './ribbon/RibbonPopovers';
 import { ViewTab } from './ribbon/ViewTab';
 
-export { RIBBON_FONT_SIZES, TEXT_EFFECT_PRESETS };
+export { RIBBON_FONT_SIZES, STYLE_SETS, TEXT_EFFECT_PRESETS };
 export type {
   ActiveFormatState,
   ArrangeAction,

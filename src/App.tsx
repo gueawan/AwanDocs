@@ -912,6 +912,8 @@ export default function App() {
           restrictEditing={Boolean(doc.restrictEditing)}
           onToggleRestrictEditing={() => modals.setProtectModalOpen(true)}
           onApplyDocumentTheme={actions.handleApplyDocumentTheme}
+          onResetDocumentTheme={actions.handleResetDocumentTheme}
+          onResetStyleSet={actions.handleResetStyleSet}
           onOpenPageBordersModal={() => modals.setPageBordersModalOpen(true)}
           onOpenParagraphModal={() => modals.setParagraphModalOpen(true)}
           onApplyTocPreset={actions.handleApplyTocPreset}
