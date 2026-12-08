@@ -627,19 +627,253 @@ html.dark .a4-sheet {
   color: var(--doc-accent, #0B57D0);
 }
 
-.a4-content ol.multilevel-list {
+.a4-content ol.multilevel-list,
+.a4-content ol.multilevel-list ol {
   counter-reset: ml-item;
   list-style-type: none;
-  padding-left: 1.2cm;
+  padding-left: 1.1cm;
 }
 
-.a4-content ol.multilevel-list > li {
+.a4-content ol.multilevel-list li {
   counter-increment: ml-item;
+  text-indent: 0;
 }
 
-.a4-content ol.multilevel-list > li::before {
+.a4-content ol.multilevel-list li::before {
   content: counters(ml-item, '.') '. ';
   font-weight: 600;
+}
+
+/* Custom Bullet Glyphs (inherited from <ul> so Enter-created <li> keeps exact bullet) */
+.a4-content ul.custom-bullet {
+  list-style-type: none;
+  padding-left: 1.15cm;
+}
+
+.a4-content ul.custom-bullet > li {
+  position: relative;
+  text-indent: 0;
+}
+
+.a4-content ul.custom-bullet > li::before {
+  content: var(--bullet-glyph, '•');
+  position: absolute;
+  left: -0.6cm;
+  width: 0.5cm;
+  text-align: center;
+  font-style: normal;
+  font-weight: 400;
+}
+
+/* Parenthesized Ordered Lists: 1) 2) 3) and a) b) c) */
+.a4-content ol.ol-decimal-paren {
+  counter-reset: ol-paren calc(var(--ol-start, 1) - 1);
+  list-style-type: none;
+  padding-left: 1.15cm;
+}
+
+.a4-content ol.ol-decimal-paren > li {
+  counter-increment: ol-paren;
+  position: relative;
+  text-indent: 0;
+}
+
+.a4-content ol.ol-decimal-paren > li::before {
+  content: counter(ol-paren, decimal) ') ';
+  position: absolute;
+  left: -0.75cm;
+  width: 0.65cm;
+  text-align: right;
+}
+
+.a4-content ol.ol-lower-alpha-paren {
+  counter-reset: ol-aparen calc(var(--ol-start, 1) - 1);
+  list-style-type: none;
+  padding-left: 1.15cm;
+}
+
+.a4-content ol.ol-lower-alpha-paren > li {
+  counter-increment: ol-aparen;
+  position: relative;
+  text-indent: 0;
+}
+
+.a4-content ol.ol-lower-alpha-paren > li::before {
+  content: counter(ol-aparen, lower-alpha) ') ';
+  position: absolute;
+  left: -0.75cm;
+  width: 0.65cm;
+  text-align: right;
+}
+
+/* Multilevel Variant: 1) / a) / i) */
+.a4-content ol.ml-paren {
+  counter-reset: mlp1;
+  list-style-type: none;
+  padding-left: 1.1cm;
+}
+
+.a4-content ol.ml-paren > li {
+  counter-increment: mlp1;
+  text-indent: 0;
+}
+
+.a4-content ol.ml-paren > li::before {
+  content: counter(mlp1, decimal) ') ';
+  font-weight: 600;
+}
+
+.a4-content ol.ml-paren ol {
+  counter-reset: mlp2;
+  list-style-type: none;
+  padding-left: 0.9cm;
+}
+
+.a4-content ol.ml-paren ol > li {
+  counter-increment: mlp2;
+  text-indent: 0;
+}
+
+.a4-content ol.ml-paren ol > li::before {
+  content: counter(mlp2, lower-alpha) ') ';
+  font-weight: 500;
+}
+
+.a4-content ol.ml-paren ol ol {
+  counter-reset: mlp3;
+}
+
+.a4-content ol.ml-paren ol ol > li {
+  counter-increment: mlp3;
+}
+
+.a4-content ol.ml-paren ol ol > li::before {
+  content: counter(mlp3, lower-roman) ') ';
+  font-weight: 400;
+}
+
+/* Multilevel Variant: Symbol Hierarchy (❖ / ➢ / ▪) */
+.a4-content ul.ml-symbol,
+.a4-content ul.ml-symbol ul {
+  list-style-type: none;
+  padding-left: 1.1cm;
+}
+
+.a4-content ul.ml-symbol li {
+  position: relative;
+  text-indent: 0;
+}
+
+.a4-content ul.ml-symbol > li::before {
+  content: '❖';
+  position: absolute;
+  left: -0.6cm;
+}
+
+.a4-content ul.ml-symbol ul > li::before {
+  content: '➢';
+  position: absolute;
+  left: -0.6cm;
+}
+
+.a4-content ul.ml-symbol ul ul > li::before {
+  content: '▪';
+  position: absolute;
+  left: -0.6cm;
+}
+
+/* Multilevel Variant: Article I / Section 1.01 (Bab I / Pasal 1.01) */
+.a4-content ol.ml-article {
+  counter-reset: mlart;
+  list-style-type: none;
+  padding-left: 0.4cm;
+}
+
+.a4-content ol.ml-article > li {
+  counter-increment: mlart;
+  text-indent: 0;
+}
+
+.a4-content ol.ml-article > li::before {
+  content: var(--ml-l1-prefix, 'Article ') counter(mlart, upper-roman) '. ';
+  font-weight: 700;
+}
+
+.a4-content ol.ml-article ol {
+  counter-reset: mlsec;
+  list-style-type: none;
+  padding-left: 0.9cm;
+}
+
+.a4-content ol.ml-article ol > li {
+  counter-increment: mlsec;
+  text-indent: 0;
+}
+
+.a4-content ol.ml-article ol > li::before {
+  content: var(--ml-l2-prefix, 'Section ') counter(mlart, decimal) '.' counter(mlsec, decimal-leading-zero) ' ';
+  font-weight: 600;
+}
+
+/* Multilevel Variant: 1 Heading 1 / 1.1 Heading 2 */
+.a4-content ol.ml-heading,
+.a4-content ol.ml-heading ol {
+  counter-reset: mlh;
+  list-style-type: none;
+  padding-left: 0.9cm;
+}
+
+.a4-content ol.ml-heading > li {
+  counter-increment: mlh;
+  text-indent: 0;
+  font-weight: 700;
+  color: var(--doc-accent, #0B57D0);
+}
+
+.a4-content ol.ml-heading > li::before {
+  content: counters(mlh, '.') ' ';
+}
+
+.a4-content ol.ml-heading ol > li {
+  counter-increment: mlh;
+  text-indent: 0;
+  font-weight: 600;
+  color: #1E293B;
+}
+
+.a4-content ol.ml-heading ol > li::before {
+  content: counters(mlh, '.') ' ';
+}
+
+/* Horizontal Line Rule & Word Style Gallery Blocks */
+.a4-content hr.academic-hr {
+  border: none;
+  border-top: 1.5px solid #94A3B8;
+  margin: 10pt 0;
+}
+
+.a4-content blockquote.intense-quote {
+  border-left: none;
+  border-top: 1px solid var(--doc-accent, #0B57D0);
+  border-bottom: 1px solid var(--doc-accent, #0B57D0);
+  padding: 8pt 18pt;
+  margin: 10pt 12pt;
+  text-align: center;
+  font-style: italic;
+  color: var(--doc-accent, #0B57D0);
+  background: transparent;
+}
+
+.a4-content p.list-paragraph {
+  margin-left: 1.27cm;
+  text-indent: 0;
+}
+
+/* Table Gridlines when View Gridlines is active */
+.a4-sheet.show-gridlines .a4-content table td,
+.a4-sheet.show-gridlines .a4-content table th {
+  outline: 1px dashed rgba(100, 116, 139, 0.5);
+  outline-offset: -1px;
 }
 
 .a4-content .doc-bookmark {
@@ -757,6 +991,10 @@ html.dark .a4-sheet {
   column-gap: 6mm;
   column-rule: 1px solid #CBD5E1;
   column-fill: balance;
+}
+
+.a4-content.a4-columns-no-rule {
+  column-rule: none !important;
 }
 
 /* Asymmetric 2-column presets (Layout Tab: Kiri 1:2 & Kanan 2:1) */
@@ -890,6 +1128,22 @@ html.dark.high-contrast-ui {
 
 .a4-sheet.show-whitespace-marks .a4-content p {
   outline: 1px dotted rgba(100, 116, 139, 0.25);
+}
+
+/* Optional Editor Focus Outline around the active A4 typing area (default OFF) */
+.a4-sheet.show-editor-focus-ring .a4-editor-frame {
+  border-radius: 3px;
+  transition: box-shadow 150ms ease;
+}
+
+.a4-sheet.show-editor-focus-ring .a4-editor-frame:focus-within {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--m3-primary) 32%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .a4-sheet.show-editor-focus-ring .a4-editor-frame {
+    transition: none;
+  }
 }
 
 html.dark.dark-paper-enabled .a4-sheet {

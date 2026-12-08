@@ -2196,3 +2196,54 @@ test('Tahap 2 A.2: custom auto-numbering (upperRoman "%1.", decimal "[%1]", and 
   );
   assert.equal(docXml.includes('• Butir tanpa bullet ganda'), false, 'Exported XML must not duplicate bullet character');
 });
+
+test('Column divider (columnSep) syncs OOXML <w:cols w:sep> on export and import', async () => {
+  const baseDoc = createDocumentFromTemplate('kosong');
+  const buildXmlForColumnSep = async (columnSep: boolean): Promise<{ xml: string; bytes: Uint8Array }> => {
+    const doc: AwanDocument = {
+      ...baseDoc,
+      pageSetup: {
+        ...baseDoc.pageSetup,
+        columns: 2,
+        columnSep,
+      },
+      sections: [
+        {
+          id: 'sec-col-1',
+          title: 'Bagian Dua Kolom',
+          kind: 'bab',
+          region: 'body',
+          contentHtml: '<p>Paragraf kolom pertama.</p><p>Paragraf kolom kedua.</p>',
+          headingInContent: true,
+        },
+      ],
+    };
+    const bytes = await buildDocxUint8Array(doc);
+    const zip = await JSZip.loadAsync(bytes);
+    const xml = (await zip.file('word/document.xml')?.async('string')) || '';
+    return { xml, bytes };
+  };
+
+  const withRule = await buildXmlForColumnSep(true);
+  const colsWithRule = withRule.xml.match(/<w:cols\b[^>]*\/>/)?.[0] || '';
+  assert.ok(colsWithRule.includes('w:num="2"'), '2-col export must emit w:num="2"');
+  assert.ok(/w:sep="(1|true)"/.test(colsWithRule), `Expected w:sep="1" when columnSep=true, got: ${colsWithRule}`);
+
+  const withoutRule = await buildXmlForColumnSep(false);
+  const colsWithoutRule = withoutRule.xml.match(/<w:cols\b[^>]*\/>/)?.[0] || '';
+  assert.ok(colsWithoutRule.includes('w:num="2"'), '2-col export without rule must keep w:num="2"');
+  assert.equal(/w:sep="(1|true)"/.test(colsWithoutRule), false, `Expected no w:sep when columnSep=false, got: ${colsWithoutRule}`);
+
+  const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
+    const ab = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(ab).set(bytes);
+    return ab;
+  };
+
+  const { withSepImported, withoutSepImported } = await withDomShim(async () => ({
+    withSepImported: await importDocxArrayBuffer(toArrayBuffer(withRule.bytes), 'with-rule.docx'),
+    withoutSepImported: await importDocxArrayBuffer(toArrayBuffer(withoutRule.bytes), 'without-rule.docx'),
+  }));
+  assert.equal(withSepImported.document.pageSetup.columnSep, true, 'Re-importing w:sep="1" must set pageSetup.columnSep=true');
+  assert.equal(withoutSepImported.document.pageSetup.columnSep, false, 'Re-importing without w:sep must set pageSetup.columnSep=false');
+});

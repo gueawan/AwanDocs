@@ -221,7 +221,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
         top: `${state.top}px`,
         left: `${state.left}px`,
       }}
-      className="no-print m3-popover-animate z-[68] max-w-[calc(100vw-24px)] rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl px-1.5 py-1 flex items-center gap-0.5 text-[var(--m3-on-surface)]"
+      className="no-print m3-popover-animate z-50 max-w-[calc(100vw-24px)] rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl px-1.5 py-1 flex items-center gap-0.5 text-[var(--m3-on-surface)]"
     >
       {/* Font Family */}
       <select

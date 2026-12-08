@@ -1694,12 +1694,15 @@ function buildTableBlock(el: HTMLElement, ctx: DocxRenderContext): Table | null 
 function getListReference(el: HTMLElement): string {
   const tag = el.tagName.toLowerCase();
   if (tag === 'ul') return 'awandocs-bullet';
-  if (el.classList.contains('multilevel-list')) return 'awandocs-multilevel';
+  if (el.classList.contains('multilevel-list') || el.classList.contains('ml-heading')) {
+    return 'awandocs-multilevel';
+  }
   const typeAttr = (el.getAttribute('type') || '').trim();
-  if (typeAttr === 'a') return 'awandocs-alpha-lower';
-  if (typeAttr === 'A') return 'awandocs-alpha-upper';
-  if (typeAttr === 'i') return 'awandocs-roman-lower';
-  if (typeAttr === 'I') return 'awandocs-roman-upper';
+  const listStyle = (el.style?.listStyleType || '').toLowerCase();
+  if (typeAttr === 'a' || listStyle === 'lower-alpha') return 'awandocs-alpha-lower';
+  if (typeAttr === 'A' || listStyle === 'upper-alpha') return 'awandocs-alpha-upper';
+  if (typeAttr === 'i' || listStyle === 'lower-roman') return 'awandocs-roman-lower';
+  if (typeAttr === 'I' || listStyle === 'upper-roman') return 'awandocs-roman-upper';
   return 'awandocs-decimal';
 }
 
@@ -1886,6 +1889,24 @@ function htmlToDocxBlocks(
       if (brType === 'nextpage') {
         blocks.push(new Paragraph({ children: [new PageBreak()] }));
       }
+      return;
+    }
+
+    if (tag === 'hr') {
+      blocks.push(
+        new Paragraph({
+          spacing: { before: 120, after: 120 },
+          border: {
+            bottom: {
+              style: BorderStyle.SINGLE,
+              size: 6,
+              space: 1,
+              color: '94A3B8',
+            },
+          },
+          children: [],
+        })
+      );
       return;
     }
 
@@ -3150,9 +3171,20 @@ export function buildWordDocument(
       }
     : undefined;
 
+  const docColumnSep = doc.pageSetup.columnSep !== false;
   const oneColProps = { count: 1, space: 720, equalWidth: true };
-  const twoColProps = { count: 2, space: 450, separate: true, equalWidth: true };
-  const threeColProps = { count: 3, space: 360, separate: true, equalWidth: true };
+  const twoColProps = {
+    count: 2,
+    space: 450,
+    equalWidth: true,
+    ...(docColumnSep ? { separate: true } : {}),
+  };
+  const threeColProps = {
+    count: 3,
+    space: 360,
+    equalWidth: true,
+    ...(docColumnSep ? { separate: true } : {}),
+  };
   const activeMultiColProps = isThreeColumns ? threeColProps : isTwoColumns ? twoColProps : oneColProps;
 
   const wordSections: ISectionOptions[] = [];
@@ -3238,7 +3270,9 @@ export function buildWordDocument(
             count: secColCount,
             space: secColSpace,
             equalWidth: true,
-            ...(ov?.columnSep ? { separate: true } : {}),
+            ...(secColCount > 1 && (ov?.columnSep !== undefined ? ov.columnSep : docColumnSep)
+              ? { separate: true }
+              : {}),
           },
           lineNumbers: lineNumbersProp,
           page:

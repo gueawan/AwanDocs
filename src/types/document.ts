@@ -121,6 +121,8 @@ export interface PageSetupConfig {
   watermarkImageUrl?: string;
   columns: ColumnLayout;
   columnPreset?: ColumnPresetKind;
+  /** Whether to draw a vertical rule between columns (OOXML <w:cols w:sep="1"/>). */
+  columnSep?: boolean;
   pageColor: PageColorKind;
   pageColorCustomHex?: string;
   pageBorder: PageBorderStyle;

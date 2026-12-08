@@ -204,6 +204,21 @@ export function useDocumentState() {
             ? { ...prev.pageSetup.margins, ...patch.margins }
             : prev.pageSetup.margins,
         },
+        ...(patch.columnSep !== undefined
+          ? {
+              sections: prev.sections.map((s) =>
+                s.pageSetupOverride && (s.pageSetupOverride.columnCount ?? 1) > 1
+                  ? {
+                      ...s,
+                      pageSetupOverride: {
+                        ...s.pageSetupOverride,
+                        columnSep: patch.columnSep,
+                      },
+                    }
+                  : s
+              ),
+            }
+          : {}),
       }));
     },
     [setDoc]

@@ -499,6 +499,18 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
                   )}
                 />
                 <CheckboxRow
+                  checked={draft.showEditorFocusRing}
+                  onChange={(v) => patch({ showEditorFocusRing: v })}
+                  label={t('options.display.editorFocusRing')}
+                  desc={t('options.display.editorFocusRingDesc')}
+                />
+                <CheckboxRow
+                  checked={draft.showColumnRule}
+                  onChange={(v) => patch({ showColumnRule: v })}
+                  label={t('options.display.columnRule')}
+                  desc={t('options.display.columnRuleDesc')}
+                />
+                <CheckboxRow
                   checked={draft.printBackgroundColors}
                   onChange={(v) => patch({ printBackgroundColors: v })}
                   label={pick(

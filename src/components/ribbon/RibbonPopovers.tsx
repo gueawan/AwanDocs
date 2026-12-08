@@ -19,8 +19,9 @@ import type {
 import { DOC_ACCENT_HEX, PAGE_COLOR_HEX, PAPER_SIZES_MM, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
 import { WORDART_STYLES, type WordArtStyleId } from '../../data/wordArtPresets';
 import {
-  BORDER_OPTIONS, CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, DOCUMENT_THEMES, HIGHLIGHT_SWATCHES, isMarginEqual, LINE_SPACINGS, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, STYLE_SETS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, VISUAL_STYLES, WATERMARK_PRESETS, WordRibbonProps
+  CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, DOCUMENT_THEMES, HIGHLIGHT_SWATCHES, isMarginEqual, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, STYLE_SETS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, WATERMARK_PRESETS, WordRibbonProps
 } from './RibbonControls';
+import { HomeGalleryPopovers } from './HomeGalleryPopovers';
 
 const LazyShapesGalleryPopoverContent = React.lazy(() =>
   import('../modals/WordShapesCatalog').then((m) => ({ default: m.ShapesGalleryPopoverContent }))
@@ -93,6 +94,8 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
   const { t, pick, lang, setLang } = useI18n();
   const {
     pageSetup,
+    showColumnRule = true,
+    onToggleColumnRule,
     onJumpToSectionKind,
     onClipboardPaste,
     onExecCommand,
@@ -286,7 +289,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
           onClick={() => applyFontColor('#000000')}
           className="m3-tactile w-full h-8 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] flex items-center gap-2 text-xs font-semibold cursor-pointer"
         >
-          <span className="w-4 h-4 rounded-xs bg-[#000000] border border-black/25 shrink-0" />
+          <span className="w-4 h-4 rounded-xs bg-[#000000] border border-[var(--m3-on-surface)]/30 shrink-0" />
           <span>{pick('Otomatis (Hitam)', 'Automatic (Black)')}</span>
         </button>
 
@@ -314,7 +317,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
                       className={`w-full aspect-square rounded-[3px] border cursor-pointer transition-transform hover:scale-115 ${
                         isActive
                           ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40 z-10'
-                          : 'border-black/20'
+                          : 'border-[var(--m3-on-surface)]/25'
                       }`}
                       style={{ backgroundColor: swatch.hex }}
                     />
@@ -344,7 +347,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
                   className={`w-full aspect-square rounded-[3px] border cursor-pointer transition-transform hover:scale-115 ${
                     isActive
                       ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40 z-10'
-                      : 'border-black/20'
+                      : 'border-[var(--m3-on-surface)]/25'
                   }`}
                   style={{ backgroundColor: swatch.hex }}
                 />
@@ -415,7 +418,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
                 className={`h-7 w-full rounded-md border cursor-pointer transition-transform hover:scale-105 ${
                   isActive
                     ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40'
-                    : 'border-black/20'
+                    : 'border-[var(--m3-on-surface)]/25'
                 }`}
                 style={{ backgroundColor: swatch.hex }}
               />
@@ -433,17 +436,13 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </button>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'numberingStyle'} anchorEl={popoverAnchor} widthPx={196} ariaLabel={pick('Gaya Penomoran', 'Numbering Styles')} className="p-1.5 space-y-0.5">
-        {([
-          ['decimal', pick('1. 2. 3. (Angka)', '1. 2. 3. (Numbers)')],
-          ['lower-alpha', pick('a. b. c. (Huruf Kecil)', 'a. b. c. (Lowercase)')],
-          ['upper-alpha', pick('A. B. C. (Huruf Besar)', 'A. B. C. (Uppercase)')],
-          ['upper-roman', pick('I. II. III. (Romawi Besar)', 'I. II. III. (Upper Roman)')],
-          ['lower-roman', pick('i. ii. iii. (Romawi Kecil)', 'i. ii. iii. (Lower Roman)')],
-        ] as const).map(([lt, lbl]) => (
-          <button key={lt} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { if (onInsertNumberingStyle) onInsertNumberingStyle(lt); else onExecCommand('insertOrderedList'); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{lbl}</button>
-        ))}
-      </RibbonPortalPopover>
+      {/* Upgraded MS Word Home Tab Visual Preview Galleries (Bullets, Numbering, Multilevel, Spacing, Borders, 16 Styles) */}
+      <HomeGalleryPopovers
+        ribbonProps={ribbonProps}
+        openPopover={openPopover}
+        popoverAnchor={popoverAnchor}
+        closePopover={closePopover}
+      />
 
       <RibbonPortalPopover open={openPopover === 'sortMenu'} anchorEl={popoverAnchor} widthPx={186} ariaLabel={pick('Urutkan Paragraf', 'Sort Paragraphs')} className="p-1.5 space-y-0.5">
         <button type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { onSortText('asc'); closePopover(); }} className="m3-tactile w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">
@@ -454,49 +453,14 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </button>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'lineSpacing'} anchorEl={popoverAnchor} widthPx={176} role="listbox" ariaLabel={pick('Spasi Baris', 'Line Spacing')} className="p-1.5 space-y-0.5">
-        {LINE_SPACINGS.map((sp) => {
-          const selected = Math.abs(pageSetup.defaultLineSpacing - sp.value) < 0.05;
-          return (
-            <button key={sp.value} type="button" role="option" aria-selected={selected} onMouseDown={(e) => e.preventDefault()} onClick={() => { onChangeLineSpacing(sp.value); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer ${selected ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-bold' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)] font-medium'}`}>
-              <span><span className="font-mono mr-1.5">{sp.label}</span><span className="text-[11px] opacity-80">{pick(sp.desc, sp.descEn)}</span></span>
-              {selected && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
-            </button>
-          );
-        })}
-      </RibbonPortalPopover>
-
       <RibbonPortalPopover open={openPopover === 'shading'} anchorEl={popoverAnchor} widthPx={200} ariaLabel={pick('Shading Paragraf', 'Paragraph Shading')} className="p-2 space-y-1.5">
         <div className="text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)] px-1">{pick('Shading Paragraf', 'Paragraph Shading')}</div>
         <div className="grid grid-cols-6 gap-1.5 px-1">
           {SHADING_COLORS.map((sw) => {
             const swLabel = pick(sw.label, sw.labelEn);
             return (
-              <button key={sw.value} type="button" title={swLabel} aria-label={pick(`Shading ${sw.label}`, `Shading ${sw.labelEn}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => { onApplyParagraphShading(sw.value); closePopover(); }} className="w-6 h-6 rounded-full border border-black/20 cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-600" style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}>
+              <button key={sw.value} type="button" title={swLabel} aria-label={pick(`Shading ${sw.label}`, `Shading ${sw.labelEn}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => { onApplyParagraphShading(sw.value); closePopover(); }} className="w-6 h-6 rounded-full border border-[var(--m3-on-surface)]/25 cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-600" style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}>
                 {sw.value === 'transparent' ? '×' : ''}
-              </button>
-            );
-          })}
-        </div>
-      </RibbonPortalPopover>
-
-      <RibbonPortalPopover open={openPopover === 'borders'} anchorEl={popoverAnchor} widthPx={196} ariaLabel={pick('Garis Batas Paragraf', 'Paragraph Borders')} className="p-1.5 space-y-0.5">
-        {BORDER_OPTIONS.map((opt) => (
-          <button key={opt.id} type="button" role="menuitem" onMouseDown={(e) => e.preventDefault()} onClick={() => { onApplyParagraphBorder(opt.id); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">{pick(opt.label, opt.labelEn)}</button>
-        ))}
-      </RibbonPortalPopover>
-
-      <RibbonPortalPopover open={openPopover === 'stylesGallery'} anchorEl={popoverAnchor} widthPx={330} align="right" role="dialog" ariaLabel={pick('Galeri Styles Penuh', 'Full Styles Gallery')} className="p-2.5">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-2">
-          {pick('Galeri Styles Visual (9 Gaya)', 'Visual Styles Gallery (9 Styles)')}
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
-          {VISUAL_STYLES.map((st) => {
-            const isSelected = activeVisualStyle === st.id;
-            return (
-              <button key={st.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onApplyVisualStyle(st.id); closePopover(); }} className={`m3-tactile p-2 rounded-xl border text-left cursor-pointer ${isSelected ? 'bg-[var(--m3-secondary-container)] border-[var(--m3-primary)]' : 'bg-[var(--m3-surface-container-low)] border-[var(--m3-outline-variant)]/70 hover:border-[var(--m3-primary)]'}`}>
-                <div className={st.previewClass}>{pick(st.preview, st.previewEn)}</div>
-                <div className="text-[10px] font-semibold text-[var(--m3-on-surface-variant)] mt-1 truncate">{pick(st.label, st.labelEn)}</div>
               </button>
             );
           })}
@@ -692,7 +656,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
           const isSelected = !pageSetup.pageColorCustomHex && (pageSetup.pageColor || 'white') === key;
           return (
             <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageColor: key, pageColorCustomHex: '' }); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isSelected ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>
-              <span className="w-4 h-4 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: item.bg }} />
+              <span className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: item.bg }} />
               <span>{pick(item.label, PAGE_COLOR_LABEL_EN[key])}</span>
             </button>
           );
@@ -823,7 +787,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
           const active = pageSetup.documentThemeId === theme.id;
           return (
             <button key={theme.id} type="button" role="menuitem" onClick={() => { onApplyDocumentTheme?.(theme); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
-              <span className="w-5 h-5 rounded-lg border border-black/15 shrink-0" style={{ backgroundColor: theme.accentHex }} />
+              <span className="w-5 h-5 rounded-lg border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: theme.accentHex }} />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-bold truncate">{pick(theme.label, theme.labelEn)}</div>
                 <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate">{pick(theme.desc, theme.descEn)}</div>
@@ -861,7 +825,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
           return (
             <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ docAccentColor: key }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
               <span className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: item.primary }} />
+                <span className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: item.primary }} />
                 <span>{pick(item.label, DOC_ACCENT_LABEL_EN[key])}</span>
               </span>
               {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
@@ -927,8 +891,8 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </button>
       </RibbonPortalPopover>
 
-      {/* LAYOUT: Columns (1, 2, 3, Left 1:2, Right 2:1) */}
-      <RibbonPortalPopover open={openPopover === 'pageColumns'} anchorEl={popoverAnchor} widthPx={228} ariaLabel={pick('Pilihan Kolom', 'Columns')} className="p-1.5 space-y-0.5">
+      {/* LAYOUT: Columns (1, 2, 3, Left 1:2, Right 2:1) + Line Between Columns */}
+      <RibbonPortalPopover open={openPopover === 'pageColumns'} anchorEl={popoverAnchor} widthPx={248} ariaLabel={pick('Pilihan Kolom', 'Columns')} className="p-1.5 space-y-0.5">
         {([
           ['1', 1, pick('1 Kolom (Penuh)', 'One (Full Width)')],
           ['2', 2, pick('2 Kolom (Seimbang)', 'Two (Equal)')],
@@ -944,6 +908,39 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
             </button>
           );
         })}
+        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+        {(() => {
+          const columnSepActive =
+            pageSetup.columnSep !== undefined ? pageSetup.columnSep : showColumnRule;
+          return (
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={columnSepActive}
+              title={t('ribbon.layout.columnSepTitle')}
+              onClick={() => {
+                if (onToggleColumnRule) {
+                  onToggleColumnRule();
+                } else {
+                  onUpdatePageSetup({ columnSep: !columnSepActive });
+                }
+              }}
+              className="m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-surface-container)] cursor-pointer"
+            >
+              <span>{t('ribbon.layout.columnSep')}</span>
+              <span
+                aria-hidden="true"
+                className={`inline-flex items-center h-4 w-7 shrink-0 rounded-full p-0.5 transition-colors ${
+                  columnSepActive
+                    ? 'bg-[var(--m3-primary)] justify-end'
+                    : 'bg-[var(--m3-outline-variant)] justify-start'
+                }`}
+              >
+                <span className="h-3 w-3 rounded-full bg-white shadow-xs" />
+              </span>
+            </button>
+          );
+        })()}
       </RibbonPortalPopover>
 
       {/* LAYOUT: Line Numbers */}

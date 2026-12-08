@@ -103,7 +103,7 @@ const DesktopDialog: React.FC<DesktopDialogProps> = ({
 
   return (
     <div
-      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-[60] p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -937,7 +937,7 @@ export const FormatPicturePanel: React.FC<{
   return (
     <aside
       aria-label={t('formatPic.panelAria')}
-      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
+      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-30 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">
@@ -1101,7 +1101,7 @@ export const SelectionPanePanel: React.FC<{
   return (
     <aside
       aria-label={t('selPane.aria')}
-      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
+      className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-30 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">
@@ -1958,7 +1958,7 @@ export const ImmersiveReaderOverlay: React.FC<{
   const maxW = widthMode === 'narrow' ? 'max-w-xl' : widthMode === 'wide' ? 'max-w-4xl' : 'max-w-2xl';
 
   return (
-    <div className={`no-print fixed inset-0 z-50 flex flex-col ${themeClass} font-sans`}>
+    <div className={`no-print fixed inset-0 z-[60] flex flex-col ${themeClass} font-sans`}>
       <div className="shrink-0 px-4 py-3 border-b border-black/10 flex flex-wrap items-center justify-between gap-2">
         <div className="font-bold text-sm flex items-center gap-2">
           <BookOpen className="w-4 h-4" /> {t('immersive.title', { title })}

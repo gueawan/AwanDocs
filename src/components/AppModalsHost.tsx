@@ -297,6 +297,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <PageSetupModal
           open={modals.pageSetupModalOpen}
           pageSetup={doc.pageSetup}
+          defaultColumnSep={appOptions.showColumnRule}
           citationStyle={doc.citationStyle}
           onClose={() => modals.setPageSetupModalOpen(false)}
           onSave={(nextSetup, nextStyle) => {
@@ -304,8 +305,32 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               ...prev,
               pageSetup: nextSetup,
               citationStyle: nextStyle,
+              ...(nextSetup.columnSep !== undefined
+                ? {
+                    sections: prev.sections.map((s) =>
+                      s.pageSetupOverride && (s.pageSetupOverride.columnCount ?? 1) > 1
+                        ? {
+                            ...s,
+                            pageSetupOverride: {
+                              ...s.pageSetupOverride,
+                              columnSep: nextSetup.columnSep,
+                            },
+                          }
+                        : s
+                    ),
+                  }
+                : {}),
               updatedAt: new Date().toISOString(),
             }));
+            if (
+              nextSetup.columnSep !== undefined &&
+              nextSetup.columnSep !== appOptions.showColumnRule
+            ) {
+              actions.handleSaveAppOptions({
+                ...appOptions,
+                showColumnRule: nextSetup.columnSep,
+              });
+            }
             showToast(
               t('toast.pageSetupDetailUpdated', {
                 paper: nextSetup.paperSize,

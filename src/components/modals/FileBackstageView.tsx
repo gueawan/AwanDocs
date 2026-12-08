@@ -662,7 +662,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={t('backstage.ariaLabel')}
-      className={`no-print fixed inset-0 z-50 flex bg-[var(--m3-surface)] text-[var(--m3-on-surface)] overflow-hidden ${
+      className={`no-print fixed inset-0 z-[60] flex bg-[var(--m3-surface)] text-[var(--m3-on-surface)] overflow-hidden ${
         isClosing ? 'm3-backstage-exit' : ''
       }`}
     >

@@ -599,7 +599,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
       {snapGuideX !== null && (
         <div
           aria-hidden="true"
-          className="no-print pointer-events-none absolute top-0 bottom-0 z-30 border-l border-dashed border-[var(--m3-primary)]"
+          className="no-print pointer-events-none absolute top-0 bottom-0 z-[15] border-l border-dashed border-[var(--m3-primary)]"
           style={{ left: `${snapGuideX}px` }}
         />
       )}
@@ -607,7 +607,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
       {/* Selection Frame */}
       <div
         data-media-overlay="true"
-        className="no-print absolute z-30 pointer-events-none"
+        className="no-print absolute z-[15] pointer-events-none"
         style={{
           left: `${box.left}px`,
           top: `${box.top}px`,
@@ -788,7 +788,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             role="dialog"
             aria-label={pick('Opsi Tata Letak (Wrap Text)', 'Layout Options (Wrap Text)')}
             onClick={(e) => e.stopPropagation()}
-            className="m3-popover-animate pointer-events-auto absolute top-0 left-full ml-11 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
+            className="m3-popover-animate pointer-events-auto absolute top-0 left-full ml-11 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-20 font-sans text-[var(--m3-on-surface)]"
           >
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
               Layout Options (Wrap Text)
@@ -834,7 +834,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             role="dialog"
             aria-label={pick('Galeri Picture Styles', 'Picture Styles Gallery')}
             onClick={(e) => e.stopPropagation()}
-            className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
+            className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-20 font-sans text-[var(--m3-on-surface)]"
           >
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
               Picture Styles

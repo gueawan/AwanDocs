@@ -32,6 +32,8 @@ export interface AwanDocsOptions {
   showCropMarks: boolean;
   showPilcrow: boolean;
   showWhitespaceMarks: boolean;
+  showEditorFocusRing: boolean;
+  showColumnRule: boolean;
   printBackgroundColors: boolean;
 
   // 3. Pemeriksaan (Proofing)
@@ -87,6 +89,8 @@ export const DEFAULT_APP_OPTIONS: AwanDocsOptions = {
   showCropMarks: false,
   showPilcrow: false,
   showWhitespaceMarks: false,
+  showEditorFocusRing: false,
+  showColumnRule: true,
   printBackgroundColors: true,
 
   spellCheckAsYouType: true,

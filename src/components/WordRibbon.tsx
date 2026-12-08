@@ -27,8 +27,11 @@ export type {
   ActiveFormatState,
   ArrangeAction,
   BreakKind,
+  BulletPresetId,
   DocStyleSetId,
   DocumentThemePreset,
+  MultilevelPresetId,
+  NumberingPresetId,
   ParagraphBorderStyle,
   ShapeKind,
   TextCaseMode,
@@ -177,7 +180,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
   return (
     <div
       ref={ribbonRef}
-      className="no-print relative shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] z-20"
+      className="no-print relative shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] z-30"
     >
       {/* Row 1: Tab Strip + Unified View Pill */}
       <div className="px-3 sm:px-4 h-9 flex items-center justify-between gap-2 border-b border-[var(--m3-outline-variant)]/70 min-w-0">

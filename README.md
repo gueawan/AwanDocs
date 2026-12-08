@@ -8,7 +8,7 @@
   <p>Editor dokumen akademik berbasis web (100% client-side, tanpa server) untuk menulis makalah, laporan, dan skripsi dari template maupun mengimpor/mengonversi <code>.docx</code>, <code>.doc</code>, dan <code>.pdf</code>.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-2.0.0-0B57D0?style=flat-square" alt="Version 2.0.0" />
+    <img src="https://img.shields.io/badge/Version-2.0.5-0B57D0?style=flat-square" alt="Version 2.0.5" />
     <img src="https://img.shields.io/badge/Platform-100%25%20Client--Side%20Web-146C2E?style=flat-square" alt="100% Client-Side Web" />
     <img src="https://img.shields.io/badge/Device-Tablet%20%26%20Desktop%20(%E2%89%A5768px)-475569?style=flat-square" alt="Tablet and Desktop >= 768px" />
     <img src="https://img.shields.io/badge/License-Free%20Non--Commercial-9C4146?style=flat-square" alt="Free Non-Commercial" />
@@ -25,7 +25,7 @@
 
 ## 🇮🇩 Bahasa Indonesia
 
-### Tentang AwanDocs (v2.0.0)
+### Tentang AwanDocs (v2.0.5)
 
 **AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
@@ -41,6 +41,24 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
   - **`.docx`:** Menggunakan parser OOXML generik (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) untuk menjaga struktur, margin, kolom, indentasi, tab stops, tabel, gambar, dan catatan kaki.
   - **`.doc` (Legacy):** Mendukung deteksi otomatis berbasis *magic bytes* untuk file `.docx` yang di-rename, RTF, HTML/MHTML, serta `.doc` biner Word 97–2003 (FIB + Piece Table) menggunakan `cfb` (*lazy-load*).
   - **`.pdf`:** Mengonversi dokumen PDF berbasis lapisan teks menjadi dokumen siap edit & ekspor ke `.docx` menggunakan `pdfjs-dist` (*lazy-load* + worker lokal Vite tanpa error CORS).
+
+### Apa yang Baru & Perbaikan Bug di v2.0.5 (Changelog)
+
+#### Fitur Baru
+- **6 Visual Preview Gallery Tab Beranda ala Microsoft Word:**
+  - **Bullet Library (Split-Button):** Seksi *Baru Digunakan* (`localStorage`) + grid kartu preview *Pustaka Poin* (`None`, `●`, `○`, `■`, `❖`, `➢`, `✓`), aksi *Ubah Level Daftar*, serta input simbol kustom *Tentukan Poin Baru...* yang tersinkron ke OOXML `word/numbering.xml`.
+  - **Numbering Library (Split-Button):** 8 kartu preview penomoran (`None`, `1. 2. 3.`, `1) 2) 3)`, `I. II. III.`, `A. B. C.`, `a) b) c)`, `a. b. c.`, `i. ii. iii.`), *Ubah Level Daftar*, dan *Atur Nilai Penomoran...* (`start` tersinkron ke OOXML).
+  - **Multilevel List Library (Split-Button):** 6 kartu preview daftar bertingkat (`None`, `1) / a) / i)`, `1. / 1.1. / 1.1.1.`, simbol `❖ / ➢ / ▪`, `Bab I / Pasal 1.01`, dan `1 Heading 1 / 1.1`) dengan dukungan indentasi `Tab` / `Shift+Tab`.
+  - **Line & Paragraph Spacing:** Opsi cepat `1.0`, `1.15`, `1.5`, `2.0`, `2.5`, `3.0` lengkap dengan tombol *Tambah/Hapus Spasi Sebelum & Setelah Paragraf* serta pintasan *Opsi Spasi Baris...*.
+  - **Borders Dropdown (Ikon SVG Mini 16×16):** Pilihan sisi lengkap (*Bottom, Top, Left, Right, No Border, All, Outside, Inside, Inside Horizontal, Inside Vertical*) untuk paragraf maupun sel tabel, sisip *Garis Horizontal* (`<hr>` yang diekspor ke border OOXML), dan toggle *Tampilkan Garis Kisi* tabel.
+  - **Styles Gallery (16 Gaya Live-Preview):** Grid 4 kolom untuk 16 gaya MS Word (*Normal, Tanpa Spasi, Heading 1, Heading 2, Judul, Subjudul, Penekanan Halus/Standar/Kuat, Tebal Kuat, Kutipan, Kutipan Tegas, Referensi Halus/Tegas, Judul Buku, Paragraf Daftar*) + tombol *Hapus Pemformatan*.
+- **2 Opsi Toggle Tampilan Kertas Editor (On/Off + i18n ID ↔ EN):**
+  - **Garis Fokus Area Ketik (*Editor Focus Outline*):** Default `OFF` agar kanvas tetap bersih seperti MS Word / Google Docs; tersimpan permanen di `localStorage` dan dapat diaktifkan dari **Opsi → Tampilan** maupun **Tab Tampilan → Show**.
+  - **Garis Pemisah Kolom (*Line Between Columns*):** Menghidupkan/mematikan garis vertikal pemisah pada dokumen 2 atau 3 kolom dari **Tab Tata Letak → Kolom**, **Page Setup**, **Tab Tampilan → Show**, atau **Opsi → Tampilan**, serta tersinkron 2 arah ke atribut OOXML `<w:cols w:sep>` saat ekspor/impor `.docx`.
+
+#### Perbaikan Bug
+- **Perbaikan Layering (`z-index`) Penggaris Tembus Dropdown:** Menyeragamkan hierarki `z-index` global (`z-0`–`z-[80]`), mengisolasi stacking context `<main>`, menurunkan handle segitiga penggaris ke `z-20`, serta memportal seluruh dropdown `TopAppBar` (Tema, Ekspor, Pencarian Cepat) dan `StatusBar` (Statistik, Bahasa) melalui `PortalDropdown` (`createPortal` ke `document.body` pada `z-50`) dengan *viewport clamping* serta tutup otomatis saat klik di luar / `Esc`.
+- **Audit UI, Dark Mode, i18n, & Stabilitas:** Memperbaiki mutual exclusion popover StatusBar, kontras border swatch warna di Dark Mode (termasuk *Graphite Mono*), pembersihan event listener drag & `requestAnimationFrame` penggaris saat unmount, serta melokalisasi sisa teks hardcoded pada tooltip penggaris dan toast *Page Break*.
 
 ### Perbaikan Bug & Peningkatan di v2.0.0 (Changelog)
 
@@ -82,7 +100,7 @@ Biar transparan dari awal: proyek ini dibuat dengan bantuan AI, sekali lagi bant
 - **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
 - **Dokumen & Konversi:** `docx` v9, `jszip`, `mammoth`, `cfb` (*lazy-load* `.doc`), `pdfjs-dist` (*lazy-load* `.pdf`), `file-saver`
 - **UI & Penyimpanan:** `lucide-react`, IndexedDB (penyimpanan dokumen lokal), `localStorage` (preferensi)
-- **Pengujian:** Node.js Test Runner + `tsx` (46 unit test otomatis)
+- **Pengujian:** Node.js Test Runner + `tsx` (47 unit test otomatis)
 
 ### Struktur Proyek
 
@@ -93,7 +111,8 @@ AwanDocs/
 ├── src/
 │   ├── components/                      # Komponen UI utama editor
 │   │   ├── ribbon/                      # Tab Ribbon bergaya MS Word (Beranda s.d. Bantuan)
-│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraf, Styles, Sunting, Akademik
+│   │   │   ├── HomeGalleryPopovers.tsx  # 6 Visual Preview Gallery Tab Beranda (Bullet, Numbering, Multilevel, Spacing, Borders, 16 Styles)
+│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraf (split-button), Styles, Sunting, Akademik
 │   │   │   ├── InsertTab.tsx            # Tabel, Gambar, Shapes, SmartArt, Chart, TTD, Persamaan
 │   │   │   ├── DesignTab.tsx            # Tema dokumen, warna aksen, watermark, batas halaman
 │   │   │   ├── LayoutTab.tsx            # Margin, orientasi, ukuran kertas, kolom, indentasi
@@ -126,6 +145,7 @@ AwanDocs/
 │   │   ├── InteractiveMediaOverlay.tsx  # Overlay drag, resize 8 titik, putar & crop gambar/objek
 │   │   ├── MiniSelectionToolbar.tsx     # Mini toolbar melayang saat teks diblok di kertas
 │   │   ├── MobileUnsupportedScreen.tsx  # Layar pembatasan sementara untuk perangkat HP (< 768px)
+│   │   ├── PortalDropdown.tsx           # Dropdown portal universal (createPortal, z-50, clamp viewport, Esc/outside)
 │   │   ├── ReviewCommentsPanel.tsx      # Panel kanan untuk catatan komentar revisi
 │   │   ├── StatusBar.tsx                # Status bar bawah (Go To Ctrl+G, statistik kata, bahasa & zoom)
 │   │   ├── StructureDrawer.tsx          # Sidebar kiri navigasi Bab, Sub-bab & progres dokumen
@@ -167,7 +187,7 @@ AwanDocs/
 │   ├── index.css                        # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
 │   └── main.tsx                         # Entry point aplikasi React
 ├── index.html                           # Template HTML utama Vite
-├── package.json                         # Daftar dependensi & skrip npm (v2.0.0)
+├── package.json                         # Daftar dependensi & skrip npm (v2.0.5)
 ├── tsconfig.json                        # Konfigurasi TypeScript
 ├── vite.config.ts                       # Konfigurasi bundler & code-splitting Vite
 └── LICENSE                              # Ketentuan lisensi pemakaian non-komersial
@@ -190,7 +210,7 @@ Menjalankan unit test:
 # Unit test logika inti
 npm test
 
-# Seluruh rangkaian 46 unit test (logika inti, roundtrip OOXML .docx, .doc legacy, & .pdf)
+# Seluruh rangkaian 47 unit test (logika inti, roundtrip OOXML .docx, .doc legacy, & .pdf)
 npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
 ```
 
@@ -213,7 +233,7 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 
 ## 🇬🇧 English
 
-### About AwanDocs (v2.0.0)
+### About AwanDocs (v2.0.5)
 
 **AwanDocs** is a web-based academic document editor that runs **100% client-side in the browser with no backend server**. Documents stay locally in your browser's IndexedDB, supporting structured authoring from ready-to-use templates (theses, papers, reports, CVs, invoices, exams) as well as importing and converting **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, and **`.pdf`** files.
 
@@ -230,6 +250,24 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
   - **`.docx`:** Powered by a generic OOXML parser (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) to preserve structure, margins, columns, indentation, tab stops, tables, images, and footnotes.
   - **`.doc` (Legacy):** Automatic magic-byte detection handles renamed `.docx`, RTF, HTML/MHTML, and genuine binary Word 97–2003 `.doc` files (FIB + Piece Table) via lazy-loaded `cfb`.
   - **`.pdf`:** Converts text-layered PDF files into editable documents ready to export to `.docx` using lazy-loaded `pdfjs-dist` with a local Vite-bundled worker (zero CORS errors).
+
+### What's New & Fixed in v2.0.5 (Changelog)
+
+#### New Features
+- **6 MS Word-Style Visual Preview Galleries on the Home Tab:**
+  - **Bullet Library (Split-Button):** *Recently Used* section (`localStorage`) + visual preview *Bullet Library* grid (`None`, `●`, `○`, `■`, `❖`, `➢`, `✓`), *Change List Level* actions, and *Define New Bullet...* custom symbol picker synced to OOXML `word/numbering.xml`.
+  - **Numbering Library (Split-Button):** 8 visual numbering cards (`None`, `1. 2. 3.`, `1) 2) 3)`, `I. II. III.`, `A. B. C.`, `a) b) c)`, `a. b. c.`, `i. ii. iii.`), *Change List Level*, and *Set Numbering Value...* (`start` synced to OOXML).
+  - **Multilevel List Library (Split-Button):** 6 tiered preview cards (`None`, `1) / a) / i)`, `1. / 1.1. / 1.1.1.`, symbols `❖ / ➢ / ▪`, `Article I / Section 1.01`, and `1 Heading 1 / 1.1`) with `Tab` / `Shift+Tab` nested indentation support.
+  - **Line & Paragraph Spacing:** Quick presets (`1.0`, `1.15`, `1.5`, `2.0`, `2.5`, `3.0`) with active checkmark, *Add/Remove Space Before & After Paragraph* toggles, and *Line Spacing Options...* shortcut.
+  - **Borders Dropdown (16×16 Mini SVG Icons):** Complete side/box/grid menu (*Bottom, Top, Left, Right, No Border, All, Outside, Inside, Inside Horizontal, Inside Vertical*) for both paragraphs and table cells, *Horizontal Line* insertion (`<hr>` exported to OOXML bottom border), and *View Gridlines* toggle.
+  - **Styles Gallery (16 Live-Preview Cards):** 4-column gallery of 16 MS Word styles (*Normal, No Spacing, Heading 1, Heading 2, Title, Subtitle, Subtle/Standard/Intense Emphasis, Strong, Quote, Intense Quote, Subtle/Intense Reference, Book Title, List Paragraph*) + *Clear Formatting* footer action.
+- **2 Editor Paper Display Toggles (On/Off + Full ID ↔ EN i18n):**
+  - **Editor Focus Outline:** Defaults to `OFF` for a clean MS Word / Google Docs canvas; persisted in `localStorage` and toggleable from **Options → Display** and **View Tab → Show**.
+  - **Line Between Columns:** Toggle the vertical divider line on 2- or 3-column layouts from **Layout → Columns**, **Page Setup**, **View Tab → Show**, or **Options → Display**, fully synced two-way with OOXML `<w:cols w:sep>` on `.docx` export/import.
+
+#### Bug Fixes
+- **Fixed Ruler Layering (`z-index`) Bleeding Over Dropdowns:** Standardized the app-wide `z-index` hierarchy (`z-0`–`z-[80]`), isolated `<main>` stacking context, lowered horizontal ruler indent handles to `z-20`, and portalized all `TopAppBar` (Theme, Export, Quick Search) and `StatusBar` (Stats, Language) popovers via `PortalDropdown` (`createPortal` to `document.body` at `z-50`) with viewport clamping and automatic close on click outside / `Esc`.
+- **Workspace UI, Dark Mode, i18n, & Listener Stability Audit:** Enforced mutual exclusion on StatusBar popovers, improved Dark Mode color swatch border contrast (including *Graphite Mono*), added unmount cleanup for ruler drag listeners and `requestAnimationFrame`, and localized remaining hardcoded ruler tooltips and Page Break toast strings.
 
 ### What's New & Fixed in v2.0.0 (Changelog)
 
@@ -271,7 +309,7 @@ To be upfront: this project was built with AI assistance — **assisted, not bli
 - **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
 - **Document & Conversion:** `docx` v9, `jszip`, `mammoth`, `cfb` (lazy-loaded `.doc`), `pdfjs-dist` (lazy-loaded `.pdf`), `file-saver`
 - **UI & Storage:** `lucide-react`, IndexedDB (local document storage), `localStorage` (options)
-- **Testing:** Node.js Test Runner + `tsx` (46 automated unit tests)
+- **Testing:** Node.js Test Runner + `tsx` (47 automated unit tests)
 
 ### Project Structure
 
@@ -282,7 +320,8 @@ AwanDocs/
 ├── src/
 │   ├── components/                      # Core editor UI components
 │   │   ├── ribbon/                      # MS Word-style Ribbon tabs (Home through Help)
-│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraph, Styles, Editing, Academic
+│   │   │   ├── HomeGalleryPopovers.tsx  # 6 Home Tab Visual Preview Galleries (Bullets, Numbering, Multilevel, Spacing, Borders, 16 Styles)
+│   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraph (split-buttons), Styles, Editing, Academic
 │   │   │   ├── InsertTab.tsx            # Tables, Images, Shapes, SmartArt, Charts, eSignature, Math
 │   │   │   ├── DesignTab.tsx            # Document themes, accent colors, watermarks, page borders
 │   │   │   ├── LayoutTab.tsx            # Margins, orientation, paper size, columns, indentation
@@ -315,6 +354,7 @@ AwanDocs/
 │   │   ├── InteractiveMediaOverlay.tsx  # Drag, 8-handle resize, rotate & crop media overlay
 │   │   ├── MiniSelectionToolbar.tsx     # Floating selection toolbar above highlighted text
 │   │   ├── MobileUnsupportedScreen.tsx  # Temporary notice screen for phone viewports (< 768px)
+│   │   ├── PortalDropdown.tsx           # Shared portal dropdown (createPortal, z-50, viewport clamp, Esc/outside)
 │   │   ├── ReviewCommentsPanel.tsx      # Right docked panel for review comments
 │   │   ├── StatusBar.tsx                # Interactive bottom bar (Go To Ctrl+G, word stats, language, zoom)
 │   │   ├── StructureDrawer.tsx          # Left sidebar for chapters, sub-chapters & progress
@@ -356,7 +396,7 @@ AwanDocs/
 │   ├── index.css                        # Tailwind v4 styles, color themes, A4 paper & UI motion
 │   └── main.tsx                         # React application entry point
 ├── index.html                           # Vite root HTML template
-├── package.json                         # Dependencies & npm scripts (v2.0.0)
+├── package.json                         # Dependencies & npm scripts (v2.0.5)
 ├── tsconfig.json                        # TypeScript configuration
 ├── vite.config.ts                       # Vite bundler & chunk-splitting config
 └── LICENSE                              # Non-commercial license terms
@@ -379,7 +419,7 @@ Run unit tests:
 # Core logic tests
 npm test
 
-# Full 46-test suite (core logic, OOXML .docx roundtrip, legacy .doc, & .pdf)
+# Full 47-test suite (core logic, OOXML .docx roundtrip, legacy .doc, & .pdf)
 npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
 ```
 

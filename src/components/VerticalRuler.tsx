@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import type { PageSetupConfig } from '../types/document';
 import { getPaperDimensionsMm } from '../utils/documentLogic';
@@ -29,6 +29,14 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   const { pick } = useI18n();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const cleanupDragRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+      cleanupDragRef.current = null;
+    };
+  }, []);
 
   const orientation = pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(pageSetup.paperSize, orientation);
@@ -79,6 +87,7 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   const startMarginDrag = (side: 'top' | 'bottom', e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    cleanupDragRef.current?.();
     e.currentTarget.setPointerCapture(e.pointerId);
 
     const updateFromClientY = (clientY: number, altKey: boolean) => {
@@ -123,16 +132,23 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
       });
     };
 
-    const onUp = () => {
+    const detachListeners = () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
-      onGuideChange?.(null);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
     };
+
+    const onUp = () => {
+      onGuideChange?.(null);
+      detachListeners();
+      cleanupDragRef.current = null;
+    };
+
+    cleanupDragRef.current = detachListeners;
 
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -146,7 +162,7 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
         `Penggaris Vertikal (${pageSetup.paperSize} ${orientation}, margin atas ${topCm} cm, bawah ${bottomCm} cm)`,
         `Vertical Ruler (${pageSetup.paperSize} ${orientation}, top margin ${topCm} cm, bottom ${bottomCm} cm)`
       )}
-      className="no-print mr-1 sm:mr-2 shrink-0 select-none"
+      className="no-print relative z-20 mr-1 sm:mr-2 shrink-0 select-none"
       style={{ height: `${dim.heightMm}mm` }}
     >
       <div

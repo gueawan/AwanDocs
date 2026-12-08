@@ -235,18 +235,107 @@ export const HomeTab: React.FC<RibbonTabRuntimeProps> = ({
         {/* Paragraph: 2 Symmetrical Stacked Rows */}
         <RibbonGroup label={t('ribbon.group.paragraph')}>
           <div className="flex flex-col justify-between h-[62px]">
-            {/* Row 1: Bullets, Numbering▼, Multilevel, Decrease/Increase Indent, 1.27, Sort A-Z▼, ¶ */}
+            {/* Row 1: Bullets split▼, Numbering split▼, Multilevel split▼, Decrease/Increase Indent, 1.27, Sort A-Z▼, ¶ */}
             <div className="flex items-center justify-between gap-1 h-7 w-full">
-              <MiniBtn title={t('ribbon.home.bullets')} className="w-7 px-0" disabled={disabledFormatting} onClick={() => onExecCommand('insertUnorderedList')}>
-                <List className="w-3.5 h-3.5" />
-              </MiniBtn>
-              <MiniBtn title={t('ribbon.home.numbering')} className="w-9 px-1" disabled={disabledFormatting} active={openPopover === 'numberingStyle'} onClick={(e) => togglePopover('numberingStyle', e.currentTarget)}>
-                <ListOrdered className="w-3.5 h-3.5" />
-                <ChevronDown className="w-2.5 h-2.5 opacity-70" />
-              </MiniBtn>
-              <MiniBtn title={t('ribbon.home.multilevel')} className="w-7 px-0" disabled={disabledFormatting} onClick={onInsertMultilevelList}>
-                <ListTree className="w-3.5 h-3.5" />
-              </MiniBtn>
+              {/* Split Button: Bullets */}
+              <div
+                className={`inline-flex items-center h-7 rounded-md overflow-hidden border transition-colors ${
+                  openPopover === 'bulletLibrary'
+                    ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
+                    : 'border-transparent hover:border-[var(--m3-outline-variant)]'
+                }`}
+              >
+                <button
+                  type="button"
+                  title={t('ribbon.home.bullets')}
+                  aria-label={t('ribbon.home.bullets')}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onExecCommand('insertUnorderedList')}
+                  className="m3-tactile h-full w-6 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title={t('ribbon.home.bulletsMenuTitle')}
+                  aria-label={t('ribbon.home.bulletsMenuTitle')}
+                  aria-expanded={openPopover === 'bulletLibrary'}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => togglePopover('bulletLibrary', e.currentTarget.parentElement || e.currentTarget)}
+                  className="m3-tactile h-full w-3.5 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronDown className="w-2.5 h-2.5 opacity-75" />
+                </button>
+              </div>
+
+              {/* Split Button: Numbering */}
+              <div
+                className={`inline-flex items-center h-7 rounded-md overflow-hidden border transition-colors ${
+                  openPopover === 'numberingStyle'
+                    ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
+                    : 'border-transparent hover:border-[var(--m3-outline-variant)]'
+                }`}
+              >
+                <button
+                  type="button"
+                  title={t('ribbon.home.numbering')}
+                  aria-label={t('ribbon.home.numbering')}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onExecCommand('insertOrderedList')}
+                  className="m3-tactile h-full w-6 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ListOrdered className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title={t('ribbon.home.numberingMenuTitle')}
+                  aria-label={t('ribbon.home.numberingMenuTitle')}
+                  aria-expanded={openPopover === 'numberingStyle'}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => togglePopover('numberingStyle', e.currentTarget.parentElement || e.currentTarget)}
+                  className="m3-tactile h-full w-3.5 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronDown className="w-2.5 h-2.5 opacity-75" />
+                </button>
+              </div>
+
+              {/* Split Button: Multilevel List */}
+              <div
+                className={`inline-flex items-center h-7 rounded-md overflow-hidden border transition-colors ${
+                  openPopover === 'multilevelLibrary'
+                    ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
+                    : 'border-transparent hover:border-[var(--m3-outline-variant)]'
+                }`}
+              >
+                <button
+                  type="button"
+                  title={t('ribbon.home.multilevel')}
+                  aria-label={t('ribbon.home.multilevel')}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={onInsertMultilevelList}
+                  className="m3-tactile h-full w-6 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ListTree className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  title={t('ribbon.home.multilevelMenuTitle')}
+                  aria-label={t('ribbon.home.multilevelMenuTitle')}
+                  aria-expanded={openPopover === 'multilevelLibrary'}
+                  disabled={disabledFormatting}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={(e) => togglePopover('multilevelLibrary', e.currentTarget.parentElement || e.currentTarget)}
+                  className="m3-tactile h-full w-3.5 flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronDown className="w-2.5 h-2.5 opacity-75" />
+                </button>
+              </div>
+
               <MiniBtn title={t('ribbon.home.decreaseIndent')} className="w-7 px-0" disabled={disabledFormatting} onClick={() => onExecCommand('outdent')}>
                 <IndentDecrease className="w-3.5 h-3.5" />
               </MiniBtn>
@@ -404,8 +493,10 @@ export const HomeTab: React.FC<RibbonTabRuntimeProps> = ({
       <SimpleBtn title={t('ribbon.home.alignRight')} disabled={disabledFormatting} active={activeFormats.align === 'right'} onClick={() => onExecCommand('justifyRight')}><AlignRight className="w-3.5 h-3.5" /></SimpleBtn>
       <SimpleBtn title={t('ribbon.home.alignJustify')} disabled={disabledFormatting} active={activeFormats.align === 'justify'} onClick={() => onExecCommand('justifyFull')}><AlignJustify className="w-3.5 h-3.5" /></SimpleBtn>
       <SimpleBtn title={t('ribbon.home.lineSpacing')} active={openPopover === 'lineSpacing'} onClick={(e) => togglePopover('lineSpacing', e.currentTarget)}><span className="font-mono">{pageSetup.defaultLineSpacing}</span><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
-      <SimpleBtn title={t('ribbon.home.bulletsShort')} disabled={disabledFormatting} onClick={() => onExecCommand('insertUnorderedList')}><List className="w-3.5 h-3.5" /></SimpleBtn>
-      <SimpleBtn title={t('ribbon.home.numberingShort')} disabled={disabledFormatting} active={openPopover === 'numberingStyle'} onClick={(e) => togglePopover('numberingStyle', e.currentTarget)}><ListOrdered className="w-3.5 h-3.5" /></SimpleBtn>
+      <SimpleBtn title={t('ribbon.home.bulletsMenuTitle')} disabled={disabledFormatting} active={openPopover === 'bulletLibrary'} onClick={(e) => togglePopover('bulletLibrary', e.currentTarget)}><List className="w-3.5 h-3.5" /><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
+      <SimpleBtn title={t('ribbon.home.numberingMenuTitle')} disabled={disabledFormatting} active={openPopover === 'numberingStyle'} onClick={(e) => togglePopover('numberingStyle', e.currentTarget)}><ListOrdered className="w-3.5 h-3.5" /><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
+      <SimpleBtn title={t('ribbon.home.multilevelMenuTitle')} disabled={disabledFormatting} active={openPopover === 'multilevelLibrary'} onClick={(e) => togglePopover('multilevelLibrary', e.currentTarget)}><ListTree className="w-3.5 h-3.5" /><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
+      <SimpleBtn title={t('ribbon.home.borders')} disabled={disabledFormatting} active={openPopover === 'borders'} onClick={(e) => togglePopover('borders', e.currentTarget)}><SquareDashedBottom className="w-3.5 h-3.5" /></SimpleBtn>
       <SimpleBtn title={t('ribbon.group.styles')} disabled={disabledFormatting} active={openPopover === 'stylesGallery'} onClick={(e) => togglePopover('stylesGallery', e.currentTarget)}><span>{pick(activeStyleMeta.label, activeStyleMeta.labelEn)}</span><ChevronDown className="w-2.5 h-2.5" /></SimpleBtn>
       <SimpleDivider />
       <SimpleBtn title={t('ribbon.home.replaceTitle')} onClick={onToggleFindReplace}><Search className="w-3.5 h-3.5" /></SimpleBtn>

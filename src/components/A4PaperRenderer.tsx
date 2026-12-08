@@ -809,6 +809,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           : columns === 2
             ? 'a4-columns-2'
             : '';
+  const colRuleClass = columns > 1 && columnSep === false ? 'a4-columns-no-rule' : '';
   const colInlineStyle: React.CSSProperties | undefined =
     columns > 1 && columnPreset !== 'left' && columnPreset !== 'right'
       ? {
@@ -823,7 +824,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     return (
       <div
         style={colInlineStyle}
-        className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
+        className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${colRuleClass} ${hypClass}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
     );
@@ -1081,7 +1082,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       {/* Stable single-box editor frame holds min-height and overlay positioning */}
       <div
         ref={surfaceBoxRef}
-        className={`relative ${minHeightClass}`}
+        className={`a4-editor-frame relative ${minHeightClass}`}
       >
         <div
           ref={targetRef}
@@ -1105,7 +1106,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           onPaste={handlePaste}
           onInput={() => emitHtml(false)}
           style={colInlineStyle}
-          className={`a4-content outline-none focus:outline-none focus:ring-0 focus-visible:outline-none ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
+          className={`a4-content outline-none focus:outline-none focus:ring-0 focus-visible:outline-none ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${colRuleClass} ${hypClass}`}
         />
         <InteractiveMediaOverlay
           targetEl={selectedMediaEl}
@@ -1651,6 +1652,8 @@ interface SingleSheetProps {
   showGridlines?: boolean;
   showCropMarks?: boolean;
   showWhitespaceMarks?: boolean;
+  showEditorFocusRing?: boolean;
+  showColumnRule?: boolean;
   spellCheck?: boolean;
   readMode?: boolean;
   documentViewMode?: DocumentViewMode;
@@ -1702,6 +1705,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   showGridlines = false,
   showCropMarks = false,
   showWhitespaceMarks = false,
+  showEditorFocusRing = false,
+  showColumnRule = true,
   spellCheck = true,
   readMode = false,
   documentViewMode = 'print',
@@ -1797,7 +1802,12 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     section.pageSetupOverride?.columnSpaceTwips && section.pageSetupOverride.columnSpaceTwips > 0
       ? Math.round((section.pageSetupOverride.columnSpaceTwips / 56.6929) * 10) / 10
       : undefined;
-  const activeColumnSep = section.pageSetupOverride?.columnSep;
+  const effectiveDocColumnSep =
+    doc.pageSetup.columnSep !== undefined ? doc.pageSetup.columnSep : showColumnRule;
+  const activeColumnSep =
+    section.pageSetupOverride?.columnSep !== undefined
+      ? section.pageSetupOverride.columnSep
+      : effectiveDocColumnSep;
   const activeColumnPreset = section.pageSetupOverride?.columnCount ? undefined : doc.pageSetup.columnPreset;
   const hyphenationEnabled = Boolean(doc.pageSetup.hyphenation);
   const trackChangesEnabled = Boolean(doc.trackChangesEnabled);
@@ -1873,6 +1883,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       } ${!isPrint && showGridlines ? 'show-gridlines' : ''} ${
         !isPrint && showCropMarks ? 'show-crop-marks' : ''
       } ${!isPrint && showWhitespaceMarks ? 'show-whitespace-marks' : ''} ${
+        !isPrint && showEditorFocusRing ? 'show-editor-focus-ring' : ''
+      } ${
         !isPrint && formatPainterActive ? 'a4-format-painter-cursor' : ''
       }`}
       spellCheck={spellCheck}
@@ -1942,7 +1954,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           aria-label={pick('Alat Header & Footer', 'Header & Footer Tools')}
           data-testid="header-footer-toolbar"
           onMouseDown={(e) => e.stopPropagation()}
-          className="no-print m3-popover-animate absolute top-[calc(var(--margin-top,30mm)+6px)] left-3 right-3 z-30 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-primary)]/45 shadow-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-[var(--m3-on-surface)]"
+          className="no-print m3-popover-animate absolute top-[calc(var(--margin-top,30mm)+6px)] left-3 right-3 z-[15] rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-primary)]/45 shadow-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-[var(--m3-on-surface)]"
         >
           <div className="flex flex-wrap items-center gap-2.5">
             <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer select-none">
@@ -2018,7 +2030,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             e.stopPropagation();
             if (!isStaticView) setHeaderFooterMode('header');
           }}
-          className="absolute top-[11mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] text-right text-[9.5pt] text-[#5F6368] select-none z-20 flex items-center justify-between gap-2"
+          className="absolute top-[11mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] text-right text-[9.5pt] text-[#5F6368] select-none z-10 flex items-center justify-between gap-2"
         >
           <div className="flex-1">
             {isEditingHeaderFooter ? (
@@ -2607,7 +2619,10 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
               cont.pageSetupOverride?.columnSpaceTwips && cont.pageSetupOverride.columnSpaceTwips > 0
                 ? Math.round((cont.pageSetupOverride.columnSpaceTwips / 56.6929) * 10) / 10
                 : undefined;
-            const cSep = cont.pageSetupOverride?.columnSep;
+            const cSep =
+              cont.pageSetupOverride?.columnSep !== undefined
+                ? cont.pageSetupOverride.columnSep
+                : effectiveDocColumnSep;
             return (
               <div key={cont.id} data-continuous-section={cont.id}>
                 <EditableRichSurface
@@ -2717,7 +2732,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             e.stopPropagation();
             if (!isStaticView) setHeaderFooterMode('footer');
           }}
-          className="absolute bottom-[10mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] flex flex-col items-center gap-0.5 select-none z-20"
+          className="absolute bottom-[10mm] left-[var(--margin-left,40mm)] right-[var(--margin-right,30mm)] flex flex-col items-center gap-0.5 select-none z-10"
         >
           {isEditingHeaderFooter ? (
             <input
@@ -2767,6 +2782,7 @@ interface PrintDocumentStackProps {
   tocEntries: TocEntry[];
   figures: CaptionEntry[];
   tables: CaptionEntry[];
+  showColumnRule?: boolean;
   mailMergePrintRecipients?: MailMergeRecipient[] | null;
 }
 
@@ -2776,6 +2792,7 @@ export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
   tocEntries,
   figures,
   tables,
+  showColumnRule = true,
   mailMergePrintRecipients = null,
 }) => {
   const printableTopSections = doc.sections.filter((s) => s.kind !== 'subbab');
@@ -2800,6 +2817,7 @@ export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
               tables={tables}
               editorMode="template"
               syncToken={0}
+              showColumnRule={showColumnRule}
               mailMergeRecipient={recipient}
               isPrint
             />
@@ -2823,6 +2841,7 @@ export const PrintDocumentStack: React.FC<PrintDocumentStackProps> = ({
           tables={tables}
           editorMode="template"
           syncToken={0}
+          showColumnRule={showColumnRule}
           isPrint
         />
       ))}

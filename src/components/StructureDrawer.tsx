@@ -106,7 +106,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
 
       <aside
         aria-label={t('drawer.title')}
-        className="no-print m3-slide-in-left fixed lg:static inset-y-0 left-0 z-40 lg:z-10 w-[288px] max-w-[85vw] shrink-0 bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
+        className="no-print m3-slide-in-left fixed lg:static inset-y-0 left-0 z-40 lg:z-30 w-[288px] max-w-[85vw] shrink-0 bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
       >
         {/* Drawer Header + Completion Progress Bar */}
         <div className="px-4 pt-3.5 pb-3 bg-[var(--m3-surface-container-low)] border-b border-[var(--m3-outline-variant)] space-y-2">

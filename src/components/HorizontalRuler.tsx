@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import type { PageSetupConfig, RulerTabStop, TabStopAlignment } from '../types/document';
 import { getPaperDimensionsMm } from '../utils/documentLogic';
@@ -85,7 +85,15 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
   const trackRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const dragRef = useRef<DragKind | null>(null);
+  const cleanupDragRef = useRef<(() => void) | null>(null);
   const [removingTabId, setRemovingTabId] = useState<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupDragRef.current?.();
+      cleanupDragRef.current = null;
+    };
+  }, []);
 
   const orientation = pageSetup.orientation || 'portrait';
   const dim = getPaperDimensionsMm(pageSetup.paperSize, orientation);
@@ -165,6 +173,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
   const startDrag = (kind: DragKind, e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    cleanupDragRef.current?.();
     dragRef.current = kind;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 
@@ -204,7 +213,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (leftMarginCm + clampedRel) * 10,
-          title: 'First-Line Indent',
+          title: pick('Indentasi Baris Pertama', 'First-Line Indent'),
           label: formatLengthFromCm(clampedRel, measurementUnit),
         });
       } else if (active.type === 'hanging') {
@@ -220,7 +229,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (leftMarginCm + nextHangingLeft) * 10,
-          title: 'Hanging Indent',
+          title: pick('Indentasi Menggantung', 'Hanging Indent'),
           label: formatLengthFromCm(nextHangingLeft, measurementUnit),
         });
       } else if (active.type === 'left-indent') {
@@ -234,7 +243,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (leftMarginCm + nextLeft) * 10,
-          title: 'Left Indent',
+          title: pick('Indentasi Kiri', 'Left Indent'),
           label: formatLengthFromCm(nextLeft, measurementUnit),
         });
       } else if (active.type === 'right-indent') {
@@ -248,7 +257,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (totalCm - rightMarginCm - nextRight) * 10,
-          title: 'Right Indent',
+          title: pick('Indentasi Kanan', 'Right Indent'),
           label: formatLengthFromCm(nextRight, measurementUnit),
         });
       } else if (active.type === 'tab-stop') {
@@ -289,11 +298,17 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
       });
     };
 
-    const onUp = (ev: PointerEvent) => {
+    const detachListeners = () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    const onUp = (ev: PointerEvent) => {
       const active = dragRef.current;
       if (active?.type === 'tab-stop') {
         const rect = trackRef.current?.getBoundingClientRect();
@@ -304,9 +319,13 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
       dragRef.current = null;
       setRemovingTabId(null);
       onGuideChange?.(null);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
+      detachListeners();
+      cleanupDragRef.current = null;
+    };
+
+    cleanupDragRef.current = () => {
+      dragRef.current = null;
+      detachListeners();
     };
 
     window.addEventListener('pointermove', onMove);
@@ -338,7 +357,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         `Penggaris Horizontal (${pageSetup.paperSize} ${orientation}, margin kiri ${leftMarginCm} cm, kanan ${rightMarginCm} cm)`,
         `Horizontal Ruler (${pageSetup.paperSize} ${orientation}, left margin ${leftMarginCm} cm, right ${rightMarginCm} cm)`
       )}
-      className="no-print select-none shrink-0"
+      className="no-print relative z-20 select-none shrink-0"
       style={{ width: `${dim.widthMm}mm` }}
     >
       <div
@@ -406,7 +425,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
           )}
           onPointerDown={(e) => startDrag({ type: 'margin-left' }, e)}
           style={{ left: `${leftPct}%` }}
-          className="absolute inset-y-0 -translate-x-[75%] w-3 cursor-ew-resize z-20 hover:bg-[var(--m3-primary)]/20"
+          className="absolute inset-y-0 -translate-x-[75%] w-3 cursor-ew-resize z-10 hover:bg-[var(--m3-primary)]/20"
         />
 
         {/* Draggable Right Margin Boundary (ew-resize, biased slightly into gray margin so 0cm right indent never occludes it) */}
@@ -421,7 +440,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
           )}
           onPointerDown={(e) => startDrag({ type: 'margin-right' }, e)}
           style={{ right: `${rightPct}%` }}
-          className="absolute inset-y-0 translate-x-[75%] w-3 cursor-ew-resize z-20 hover:bg-[var(--m3-primary)]/20"
+          className="absolute inset-y-0 translate-x-[75%] w-3 cursor-ew-resize z-10 hover:bg-[var(--m3-primary)]/20"
         />
 
         {/* Tab Stops (Click white area to add, drag to move, drag down to remove) */}
@@ -441,7 +460,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
                 startDrag({ type: 'tab-stop', tabId: ts.id, alignment: ts.alignment }, e)
               }
               style={{ left: `${posPct}%` }}
-              className={`absolute bottom-0.5 -translate-x-1/2 w-3.5 h-3.5 flex items-center justify-center text-[var(--m3-on-surface)] hover:text-[var(--m3-primary)] cursor-ew-resize z-20 ${
+              className={`absolute bottom-0.5 -translate-x-1/2 w-3.5 h-3.5 flex items-center justify-center text-[var(--m3-on-surface)] hover:text-[var(--m3-primary)] cursor-ew-resize z-10 ${
                 isRemoving ? 'opacity-25 translate-y-2' : 'opacity-100'
               }`}
             >
@@ -454,12 +473,15 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="First-Line Indent"
+          aria-label={pick('Indentasi Baris Pertama', 'First-Line Indent')}
           aria-valuenow={Math.round((paraLeftCm + paraFirstDeltaCm) * 100) / 100}
-          title={`First-Line Indent (${formatLengthFromCm(Math.max(0, paraLeftCm + paraFirstDeltaCm), measurementUnit)})`}
+          title={pick(
+            `Indentasi Baris Pertama (${formatLengthFromCm(Math.max(0, paraLeftCm + paraFirstDeltaCm), measurementUnit)})`,
+            `First-Line Indent (${formatLengthFromCm(Math.max(0, paraLeftCm + paraFirstDeltaCm), measurementUnit)})`
+          )}
           onPointerDown={(e) => startDrag({ type: 'first-line' }, e)}
           style={{ left: `${firstLinePct}%` }}
-          className="absolute top-0 -translate-x-1/2 w-3.5 h-3 flex items-start justify-center cursor-ew-resize z-30 group"
+          className="absolute top-0 -translate-x-1/2 w-3.5 h-3 flex items-start justify-center cursor-ew-resize z-20 group"
         >
           <span
             aria-hidden="true"
@@ -471,12 +493,15 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="Hanging Indent"
+          aria-label={pick('Indentasi Menggantung', 'Hanging Indent')}
           aria-valuenow={paraLeftCm}
-          title={`Hanging Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)})`}
+          title={pick(
+            `Indentasi Menggantung (${formatLengthFromCm(paraLeftCm, measurementUnit)})`,
+            `Hanging Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)})`
+          )}
           onPointerDown={(e) => startDrag({ type: 'hanging', fixedFirstLineAbsCm: firstLineAbsCm }, e)}
           style={{ left: `${hangingPct}%` }}
-          className="absolute bottom-[5px] -translate-x-1/2 w-3.5 h-2.5 flex items-end justify-center cursor-ew-resize z-30 group"
+          className="absolute bottom-[5px] -translate-x-1/2 w-3.5 h-2.5 flex items-end justify-center cursor-ew-resize z-20 group"
         >
           <span
             aria-hidden="true"
@@ -488,15 +513,15 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="Left Indent"
+          aria-label={pick('Indentasi Kiri', 'Left Indent')}
           aria-valuenow={paraLeftCm}
           title={pick(
-            `Left Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - geser baris pertama & hanging bersamaan`,
+            `Indentasi Kiri (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - geser baris pertama & hanging bersamaan`,
             `Left Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - move first-line & hanging indent together`
           )}
           onPointerDown={(e) => startDrag({ type: 'left-indent', preservedDeltaCm: paraFirstDeltaCm }, e)}
           style={{ left: `${hangingPct}%` }}
-          className="absolute -bottom-[2px] -translate-x-1/2 w-3.5 h-2 flex items-center justify-center cursor-ew-resize z-30 group"
+          className="absolute -bottom-[2px] -translate-x-1/2 w-3.5 h-2 flex items-center justify-center cursor-ew-resize z-20 group"
         >
           <span
             aria-hidden="true"
@@ -508,12 +533,15 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="Right Indent"
+          aria-label={pick('Indentasi Kanan', 'Right Indent')}
           aria-valuenow={paraRightCm}
-          title={`Right Indent (${formatLengthFromCm(paraRightCm, measurementUnit)})`}
+          title={pick(
+            `Indentasi Kanan (${formatLengthFromCm(paraRightCm, measurementUnit)})`,
+            `Right Indent (${formatLengthFromCm(paraRightCm, measurementUnit)})`
+          )}
           onPointerDown={(e) => startDrag({ type: 'right-indent' }, e)}
           style={{ left: `${rightIndentPct}%` }}
-          className="absolute bottom-0 -translate-x-1/2 w-3.5 h-3.5 flex items-end justify-center cursor-ew-resize z-30 group"
+          className="absolute bottom-0 -translate-x-1/2 w-3.5 h-3.5 flex items-end justify-center cursor-ew-resize z-20 group"
         >
           <span
             aria-hidden="true"

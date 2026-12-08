@@ -35,6 +35,10 @@ export const modalsCoreId = {
   'options.cat.customizeRibbon': 'Sesuaikan Ribbon',
   'options.cat.qat': 'Toolbar Akses Cepat',
   'options.cat.trustCenter': 'Pusat Kepercayaan',
+  'options.display.editorFocusRing': 'Garis Fokus Area Ketik',
+  'options.display.editorFocusRingDesc': 'Tampilkan bingkai fokus halus di sekeliling area ketik kertas A4 saat aktif (default mati agar bersih seperti MS Word / Google Docs).',
+  'options.display.columnRule': 'Garis Pemisah Kolom',
+  'options.display.columnRuleDesc': 'Tampilkan garis vertikal pemisah di antara kolom pada dokumen 2 atau 3 kolom (tersinkron ke OOXML Word).',
 
   // Backstage navigation & core labels
   'backstage.ariaLabel': 'Menu File Backstage AwanDocs',
@@ -84,6 +88,8 @@ export const modalsCoreId = {
   'pageSetup.col1': '1 Kolom',
   'pageSetup.col2': '2 Kolom',
   'pageSetup.col3': '3 Kolom',
+  'pageSetup.columnSep': 'Garis Pemisah Kolom',
+  'pageSetup.columnSepDesc': 'Tampilkan garis vertikal tipis di antara kolom (berlaku untuk 2 atau 3 kolom)',
   'pageSetup.marginPresets': 'Preset Margin Akademik',
   'pageSetup.margin.top': 'Atas (cm)',
   'pageSetup.margin.left': 'Kiri (cm)',
@@ -261,6 +267,10 @@ export const modalsCoreEn: Record<keyof typeof modalsCoreId, string> = {
   'options.cat.customizeRibbon': 'Customize Ribbon',
   'options.cat.qat': 'Quick Access Toolbar',
   'options.cat.trustCenter': 'Trust Center',
+  'options.display.editorFocusRing': 'Editor Focus Outline',
+  'options.display.editorFocusRingDesc': 'Show a subtle focus outline around the active A4 typing area (off by default for a clean MS Word / Google Docs canvas).',
+  'options.display.columnRule': 'Line Between Columns',
+  'options.display.columnRuleDesc': 'Show a vertical divider line between columns on 2- or 3-column layouts (synced with Word OOXML).',
 
   // Backstage navigation & core labels
   'backstage.ariaLabel': 'AwanDocs File Backstage Menu',
@@ -310,6 +320,8 @@ export const modalsCoreEn: Record<keyof typeof modalsCoreId, string> = {
   'pageSetup.col1': '1 Column',
   'pageSetup.col2': '2 Columns',
   'pageSetup.col3': '3 Columns',
+  'pageSetup.columnSep': 'Line Between Columns',
+  'pageSetup.columnSepDesc': 'Show a vertical divider line between columns (applies to 2- or 3-column layouts)',
   'pageSetup.marginPresets': 'Academic Margin Presets',
   'pageSetup.margin.top': 'Top (cm)',
   'pageSetup.margin.left': 'Left (cm)',

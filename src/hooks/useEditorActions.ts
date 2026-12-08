@@ -12,8 +12,11 @@ import {
   ActiveFormatState,
   ArrangeAction,
   BreakKind,
+  BulletPresetId,
   DocStyleSetId,
   DocumentThemePreset,
+  MultilevelPresetId,
+  NumberingPresetId,
   ParagraphBorderStyle,
   ShapeKind,
   TEXT_EFFECT_PRESETS,
@@ -627,6 +630,104 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
   const handleApplyParagraphBorder = (border: ParagraphBorderStyle) => {
     const el = manualEditorRef.current;
+    if (border === 'horizontal-line') {
+      handleInsertHtmlBlock(
+        '<hr class="academic-hr" /><p><br/></p>',
+        t('toast.horizontalLineInserted')
+      );
+      return;
+    }
+
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    const anchorEl = anchor instanceof HTMLElement ? anchor : anchor?.parentElement || null;
+    const activeCell = el && anchorEl ? (anchorEl.closest('td, th') as HTMLElement | null) : null;
+    const activeTable =
+      activeCell && el?.contains(activeCell)
+        ? (activeCell.closest('table') as HTMLTableElement | null)
+        : null;
+
+    if (el && activeSection && activeTable && activeCell) {
+      const solid = '1px solid #334155';
+      const rows = Array.from(activeTable.rows);
+      const clearCellBorders = (cell: HTMLElement) => {
+        cell.style.border = '';
+        cell.style.borderTop = '';
+        cell.style.borderBottom = '';
+        cell.style.borderLeft = '';
+        cell.style.borderRight = '';
+      };
+
+      if (border === 'none') {
+        rows.forEach((r) => Array.from(r.cells).forEach((c) => {
+          clearCellBorders(c);
+          c.style.border = 'none';
+        }));
+        showToast(t('toast.borderRemoved'));
+      } else if (border === 'all') {
+        rows.forEach((r) => Array.from(r.cells).forEach((c) => {
+          clearCellBorders(c);
+          c.style.border = solid;
+        }));
+        showToast(t('toast.borderBoxApplied'));
+      } else if (border === 'outside') {
+        rows.forEach((r, rIdx) => {
+          const cells = Array.from(r.cells);
+          cells.forEach((c, cIdx) => {
+            clearCellBorders(c);
+            c.style.borderTop = rIdx === 0 ? solid : 'none';
+            c.style.borderBottom = rIdx === rows.length - 1 ? solid : 'none';
+            c.style.borderLeft = cIdx === 0 ? solid : 'none';
+            c.style.borderRight = cIdx === cells.length - 1 ? solid : 'none';
+          });
+        });
+        showToast(t('toast.borderOutsideApplied'));
+      } else if (border === 'inside') {
+        rows.forEach((r, rIdx) => {
+          const cells = Array.from(r.cells);
+          cells.forEach((c, cIdx) => {
+            clearCellBorders(c);
+            c.style.borderTop = rIdx > 0 ? solid : 'none';
+            c.style.borderBottom = rIdx < rows.length - 1 ? solid : 'none';
+            c.style.borderLeft = cIdx > 0 ? solid : 'none';
+            c.style.borderRight = cIdx < cells.length - 1 ? solid : 'none';
+          });
+        });
+        showToast(t('toast.borderInsideApplied'));
+      } else if (border === 'inside-h') {
+        rows.forEach((r, rIdx) => {
+          Array.from(r.cells).forEach((c) => {
+            c.style.borderTop = rIdx > 0 ? solid : c.style.borderTop;
+            c.style.borderBottom = rIdx < rows.length - 1 ? solid : c.style.borderBottom;
+          });
+        });
+        showToast(t('toast.borderInsideHApplied'));
+      } else if (border === 'inside-v') {
+        rows.forEach((r) => {
+          const cells = Array.from(r.cells);
+          cells.forEach((c, cIdx) => {
+            c.style.borderLeft = cIdx > 0 ? solid : c.style.borderLeft;
+            c.style.borderRight = cIdx < cells.length - 1 ? solid : c.style.borderRight;
+          });
+        });
+        showToast(t('toast.borderInsideVApplied'));
+      } else if (border === 'bottom') {
+        activeCell.style.borderBottom = '1.5px solid #1F2937';
+        showToast(t('toast.borderBottomApplied'));
+      } else if (border === 'top') {
+        activeCell.style.borderTop = '1.5px solid #1F2937';
+        showToast(t('toast.borderTopApplied'));
+      } else if (border === 'left') {
+        activeCell.style.borderLeft = '1.5px solid #1F2937';
+        showToast(t('toast.borderLeftApplied'));
+      } else if (border === 'right') {
+        activeCell.style.borderRight = '1.5px solid #1F2937';
+        showToast(t('toast.borderRightApplied'));
+      }
+      commitFocusedEditorHtml(el.innerHTML);
+      return;
+    }
+
     const target = getActiveBlockElement();
     if (!el || !activeSection || !target) {
       showToast(t('toast.selectParagraphForBorder'));
@@ -641,11 +742,11 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (border === 'none') {
       if (!target.style.backgroundColor) target.style.padding = '';
       showToast(t('toast.borderRemoved'));
-    } else if (border === 'all') {
+    } else if (border === 'all' || border === 'outside') {
       target.style.border = '1px solid #334155';
       target.style.padding = '6pt 8pt';
       target.style.borderRadius = '3px';
-      showToast(t('toast.borderBoxApplied'));
+      showToast(t(border === 'outside' ? 'toast.borderOutsideApplied' : 'toast.borderBoxApplied'));
     } else if (border === 'bottom') {
       target.style.borderBottom = '1.5px solid #1F2937';
       target.style.paddingBottom = '4pt';
@@ -658,6 +759,22 @@ export function useEditorActions(params: UseEditorActionsParams) {
       target.style.borderLeft = '3px solid #0B57D0';
       target.style.paddingLeft = '10pt';
       showToast(t('toast.borderLeftApplied'));
+    } else if (border === 'right') {
+      target.style.borderRight = '3px solid #0B57D0';
+      target.style.paddingRight = '10pt';
+      showToast(t('toast.borderRightApplied'));
+    } else if (border === 'inside' || border === 'inside-h') {
+      target.style.borderTop = '1px solid #64748B';
+      target.style.borderBottom = '1px solid #64748B';
+      target.style.paddingTop = '4pt';
+      target.style.paddingBottom = '4pt';
+      showToast(t(border === 'inside' ? 'toast.borderInsideApplied' : 'toast.borderInsideHApplied'));
+    } else if (border === 'inside-v') {
+      target.style.borderLeft = '1px solid #64748B';
+      target.style.borderRight = '1px solid #64748B';
+      target.style.paddingLeft = '8pt';
+      target.style.paddingRight = '8pt';
+      showToast(t('toast.borderInsideVApplied'));
     }
     commitFocusedEditorHtml(el.innerHTML);
   };
@@ -770,10 +887,44 @@ export function useEditorActions(params: UseEditorActionsParams) {
     el.focus();
     setActiveVisualStyle(styleId);
 
+    const accentHex = DOC_ACCENT_HEX[doc.pageSetup.docAccentColor || 'ocean']?.primary || '#0B57D0';
+
+    const applyInlineSpanStyle = (cssText: string) => {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) {
+        const selectedText = sel.toString();
+        document.execCommand(
+          'insertHTML',
+          false,
+          `<span style="${cssText}">${escapeHtml(selectedText)}</span>`
+        );
+      } else {
+        const target = getActiveBlockElement();
+        if (target && el.contains(target)) {
+          target.setAttribute('style', `${target.getAttribute('style') || ''};${cssText}`);
+        }
+      }
+    };
+
     if (styleId === 'h1' || styleId === 'h2' || styleId === 'h3') {
       document.execCommand('formatBlock', false, `<${styleId}>`);
     } else if (styleId === 'quote') {
       document.execCommand('formatBlock', false, '<blockquote>');
+      const targetBq = getActiveBlockElement();
+      if (targetBq?.tagName === 'BLOCKQUOTE') {
+        targetBq.classList.remove('intense-quote');
+      }
+    } else if (styleId === 'intense-quote') {
+      document.execCommand('formatBlock', false, '<blockquote>');
+      const targetBq = getActiveBlockElement();
+      if (targetBq?.tagName === 'BLOCKQUOTE') {
+        targetBq.classList.add('intense-quote');
+        targetBq.style.borderTop = `1px solid ${accentHex}`;
+        targetBq.style.borderBottom = `1px solid ${accentHex}`;
+        targetBq.style.color = accentHex;
+        targetBq.style.textAlign = 'center';
+        targetBq.style.fontStyle = 'italic';
+      }
     } else if (styleId === 'code') {
       const selText = window.getSelection()?.toString() || '// Tulis blok kode di sini';
       document.execCommand(
@@ -781,38 +932,64 @@ export function useEditorActions(params: UseEditorActionsParams) {
         false,
         `<pre class="academic-codeblock"><code>${escapeHtml(selText)}</code></pre><p><br/></p>`
       );
+    } else if (styleId === 'subtle-emphasis') {
+      applyInlineSpanStyle('font-style:italic;color:#525866;');
+    } else if (styleId === 'emphasis') {
+      applyInlineSpanStyle('font-style:italic;color:#1B1C1E;');
+    } else if (styleId === 'intense-emphasis') {
+      applyInlineSpanStyle(`font-style:italic;font-weight:600;color:${accentHex};`);
+    } else if (styleId === 'strong') {
+      applyInlineSpanStyle('font-weight:700;');
+    } else if (styleId === 'subtle-reference') {
+      applyInlineSpanStyle('font-variant:small-caps;letter-spacing:0.04em;color:#525866;');
+    } else if (styleId === 'intense-reference') {
+      applyInlineSpanStyle(
+        `font-variant:small-caps;font-weight:700;letter-spacing:0.05em;color:${accentHex};text-decoration:underline;`
+      );
+    } else if (styleId === 'book-title') {
+      applyInlineSpanStyle('font-weight:700;font-style:italic;letter-spacing:0.03em;');
     } else if (styleId === 'title' || styleId === 'subtitle') {
       document.execCommand('formatBlock', false, '<p>');
-      const sel = window.getSelection();
-      const anchor = sel?.anchorNode;
-      const targetP =
-        anchor instanceof HTMLElement ? anchor.closest('p') : anchor?.parentElement?.closest('p');
+      const targetP = getActiveBlockElement();
       if (targetP && el.contains(targetP)) {
         targetP.classList.add('no-indent');
+        targetP.classList.remove('no-spacing', 'list-paragraph');
         if (styleId === 'title') {
-          targetP.style.fontSize = '20pt';
+          targetP.style.fontSize = '22pt';
           targetP.style.fontWeight = '700';
+          targetP.style.fontStyle = '';
+          targetP.style.color = '';
           targetP.style.textAlign = 'center';
         } else {
           targetP.style.fontSize = '13pt';
+          targetP.style.fontWeight = '400';
           targetP.style.fontStyle = 'italic';
           targetP.style.color = '#475569';
           targetP.style.textAlign = 'center';
         }
       }
+    } else if (styleId === 'list-paragraph') {
+      document.execCommand('formatBlock', false, '<p>');
+      const targetP = getActiveBlockElement();
+      if (targetP && el.contains(targetP)) {
+        targetP.classList.add('list-paragraph', 'no-indent');
+        targetP.classList.remove('no-spacing');
+        targetP.style.marginLeft = '1.27cm';
+      }
     } else {
       document.execCommand('formatBlock', false, '<p>');
-      const sel = window.getSelection();
-      const anchor = sel?.anchorNode;
-      const targetP =
-        anchor instanceof HTMLElement ? anchor.closest('p') : anchor?.parentElement?.closest('p');
+      const targetP = getActiveBlockElement();
       if (targetP && el.contains(targetP)) {
+        targetP.classList.remove('list-paragraph');
+        targetP.style.fontSize = '';
+        targetP.style.fontWeight = '';
+        targetP.style.fontStyle = '';
+        targetP.style.color = '';
+        targetP.style.marginLeft = '';
         if (styleId === 'no-spacing') {
-          targetP.classList.add('no-spacing');
-          targetP.classList.add('no-indent');
+          targetP.classList.add('no-spacing', 'no-indent');
         } else {
-          targetP.classList.remove('no-spacing');
-          targetP.classList.remove('no-indent');
+          targetP.classList.remove('no-spacing', 'no-indent');
         }
       }
     }
@@ -2060,13 +2237,283 @@ export function useEditorActions(params: UseEditorActionsParams) {
     showToast(t('toast.paraDetailApplied'));
   };
 
-  const handleInsertNumberingStyle = (
-    listType: 'decimal' | 'lower-alpha' | 'upper-alpha' | 'upper-roman' | 'lower-roman'
-  ) => {
+  const handleApplyBulletStyle = (preset: BulletPresetId, customGlyph?: string) => {
+    const el = manualEditorRef.current;
+    if (!activeSection) return;
+
+    const glyphMap: Record<Exclude<BulletPresetId, 'none'>, string> = {
+      disc: '●',
+      circle: '○',
+      square: '■',
+      diamond: '❖',
+      arrow: '➢',
+      check: '✓',
+    };
+
+    const activeList = (() => {
+      const sel = window.getSelection();
+      const node = sel?.anchorNode;
+      const elem = node instanceof HTMLElement ? node : node?.parentElement || null;
+      return el && elem && el.contains(elem) ? (elem.closest('ul, ol') as HTMLElement | null) : null;
+    })();
+
+    if (preset === 'none') {
+      if (el && activeList?.tagName === 'UL') {
+        el.focus();
+        document.execCommand('insertUnorderedList');
+        commitFocusedEditorHtml(el.innerHTML);
+        refreshActiveFormats();
+      }
+      showToast(t('toast.bulletRemoved'));
+      return;
+    }
+
+    const glyph = (customGlyph && customGlyph.trim()) || glyphMap[preset] || '●';
+    const cssSafeGlyph = glyph.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+    const configureUl = (ul: HTMLElement) => {
+      ul.classList.remove('ml-symbol');
+      if (preset === 'disc' && !customGlyph) {
+        ul.classList.remove('custom-bullet');
+        ul.style.removeProperty('--bullet-glyph');
+        ul.style.listStyleType = 'disc';
+      } else {
+        ul.classList.add('custom-bullet');
+        ul.style.setProperty('--bullet-glyph', `'${cssSafeGlyph}'`);
+        ul.style.listStyleType = 'none';
+      }
+      ul.setAttribute('data-num-fmt', 'bullet');
+      ul.setAttribute('data-lvl-text', glyph);
+    };
+
+    if (el) {
+      el.focus();
+      const sel = window.getSelection();
+      const hasFocusInEditor = Boolean(sel?.anchorNode && el.contains(sel.anchorNode));
+      if (activeList && activeList.tagName === 'UL') {
+        configureUl(activeList);
+        commitFocusedEditorHtml(el.innerHTML);
+        refreshActiveFormats();
+        showToast(t('toast.bulletApplied', { label: glyph }));
+        return;
+      }
+      if (hasFocusInEditor) {
+        document.execCommand('insertUnorderedList');
+        const selAfter = window.getSelection();
+        const nodeAfter = selAfter?.anchorNode;
+        const elemAfter =
+          nodeAfter instanceof HTMLElement ? nodeAfter : nodeAfter?.parentElement || null;
+        const createdUl = elemAfter?.closest('ul') as HTMLElement | null;
+        if (createdUl && el.contains(createdUl)) {
+          configureUl(createdUl);
+          commitFocusedEditorHtml(el.innerHTML);
+          refreshActiveFormats();
+          showToast(t('toast.bulletApplied', { label: glyph }));
+          return;
+        }
+      }
+    }
+
+    const isDefaultDisc = preset === 'disc' && !customGlyph;
+    const ulHtml = isDefaultDisc
+      ? `<ul data-num-fmt="bullet" data-lvl-text="●"><li>${pick('Poin pertama', 'First item')}</li><li>${pick('Poin kedua', 'Second item')}</li></ul><p><br/></p>`
+      : `<ul class="custom-bullet" style="--bullet-glyph:'${escapeHtml(cssSafeGlyph)}';" data-num-fmt="bullet" data-lvl-text="${escapeHtml(glyph)}"><li>${pick('Poin pertama', 'First item')}</li><li>${pick('Poin kedua', 'Second item')}</li></ul><p><br/></p>`;
+    handleInsertHtmlBlock(ulHtml, t('toast.bulletApplied', { label: glyph }));
+  };
+
+  const handleInsertNumberingStyle = (preset: NumberingPresetId) => {
+    const el = manualEditorRef.current;
+    if (!activeSection) return;
+
+    const activeList = (() => {
+      const sel = window.getSelection();
+      const node = sel?.anchorNode;
+      const elem = node instanceof HTMLElement ? node : node?.parentElement || null;
+      return el && elem && el.contains(elem) ? (elem.closest('ol, ul') as HTMLElement | null) : null;
+    })();
+
+    if (preset === 'none') {
+      if (el && activeList?.tagName === 'OL') {
+        el.focus();
+        document.execCommand('insertOrderedList');
+        commitFocusedEditorHtml(el.innerHTML);
+        refreshActiveFormats();
+      }
+      showToast(t('toast.numberingRemoved'));
+      return;
+    }
+
+    const specMap: Record<
+      Exclude<NumberingPresetId, 'none'>,
+      {
+        label: string;
+        typeAttr: string;
+        listStyle: string;
+        cls: string;
+        numFmt: string;
+        lvlText: string;
+      }
+    > = {
+      decimal: { label: '1. 2. 3.', typeAttr: '1', listStyle: 'decimal', cls: '', numFmt: 'decimal', lvlText: '%1.' },
+      'decimal-paren': { label: '1) 2) 3)', typeAttr: '1', listStyle: 'none', cls: 'ol-decimal-paren', numFmt: 'decimal', lvlText: '%1)' },
+      'upper-roman': { label: 'I. II. III.', typeAttr: 'I', listStyle: 'upper-roman', cls: '', numFmt: 'upperRoman', lvlText: '%1.' },
+      'upper-alpha': { label: 'A. B. C.', typeAttr: 'A', listStyle: 'upper-alpha', cls: '', numFmt: 'upperLetter', lvlText: '%1.' },
+      'lower-alpha-paren': { label: 'a) b) c)', typeAttr: 'a', listStyle: 'none', cls: 'ol-lower-alpha-paren', numFmt: 'lowerLetter', lvlText: '%1)' },
+      'lower-alpha': { label: 'a. b. c.', typeAttr: 'a', listStyle: 'lower-alpha', cls: '', numFmt: 'lowerLetter', lvlText: '%1.' },
+      'lower-roman': { label: 'i. ii. iii.', typeAttr: 'i', listStyle: 'lower-roman', cls: '', numFmt: 'lowerRoman', lvlText: '%1.' },
+    };
+
+    const spec = specMap[preset];
+    const configureOl = (ol: HTMLElement) => {
+      ol.classList.remove(
+        'ol-decimal-paren',
+        'ol-lower-alpha-paren',
+        'multilevel-list',
+        'ml-paren',
+        'ml-article',
+        'ml-heading'
+      );
+      if (spec.cls) ol.classList.add(spec.cls);
+      ol.setAttribute('type', spec.typeAttr);
+      ol.style.listStyleType = spec.listStyle;
+      ol.setAttribute('data-num-fmt', spec.numFmt);
+      ol.setAttribute('data-lvl-text', spec.lvlText);
+    };
+
+    if (el) {
+      el.focus();
+      const sel = window.getSelection();
+      const hasFocusInEditor = Boolean(sel?.anchorNode && el.contains(sel.anchorNode));
+      if (activeList && activeList.tagName === 'OL') {
+        configureOl(activeList);
+        commitFocusedEditorHtml(el.innerHTML);
+        refreshActiveFormats();
+        showToast(t('toast.numberingApplied', { label: spec.label }));
+        return;
+      }
+      if (hasFocusInEditor) {
+        document.execCommand('insertOrderedList');
+        const selAfter = window.getSelection();
+        const nodeAfter = selAfter?.anchorNode;
+        const elemAfter =
+          nodeAfter instanceof HTMLElement ? nodeAfter : nodeAfter?.parentElement || null;
+        const createdOl = elemAfter?.closest('ol') as HTMLElement | null;
+        if (createdOl && el.contains(createdOl)) {
+          configureOl(createdOl);
+          commitFocusedEditorHtml(el.innerHTML);
+          refreshActiveFormats();
+          showToast(t('toast.numberingApplied', { label: spec.label }));
+          return;
+        }
+      }
+    }
+
+    const clsAttr = spec.cls ? ` class="${spec.cls}"` : '';
     handleInsertHtmlBlock(
-      `<ol style="list-style-type:${listType};"><li>Poin pertama</li><li>Poin kedua</li></ol><p><br/></p>`,
-      `Daftar penomoran (${listType}) disisipkan.`
+      `<ol${clsAttr} type="${spec.typeAttr}" style="list-style-type:${spec.listStyle};" data-num-fmt="${spec.numFmt}" data-lvl-text="${spec.lvlText}"><li>${pick('Poin pertama', 'First item')}</li><li>${pick('Poin kedua', 'Second item')}</li></ol><p><br/></p>`,
+      t('toast.numberingApplied', { label: spec.label })
     );
+  };
+
+  const handleSetNumberingValue = (startNum: number) => {
+    const cleanStart = Math.max(1, Math.min(999, Math.round(startNum) || 1));
+    const el = manualEditorRef.current;
+    if (el && activeSection) {
+      const sel = window.getSelection();
+      const node = sel?.anchorNode;
+      const elem = node instanceof HTMLElement ? node : node?.parentElement || null;
+      const activeOl = elem && el.contains(elem) ? (elem.closest('ol') as HTMLElement | null) : null;
+      if (activeOl) {
+        activeOl.setAttribute('start', String(cleanStart));
+        activeOl.setAttribute('data-num-start', String(cleanStart));
+        activeOl.style.setProperty('--ol-start', String(cleanStart));
+        commitFocusedEditorHtml(el.innerHTML);
+        showToast(t('toast.numberingValueSet', { start: cleanStart }));
+        return;
+      }
+    }
+    handleInsertHtmlBlock(
+      `<ol start="${cleanStart}" data-num-start="${cleanStart}" style="--ol-start:${cleanStart};"><li>${pick('Item dimulai dari nomor baru', 'Item starting at new number')}</li></ol><p><br/></p>`,
+      t('toast.numberingValueSet', { start: cleanStart })
+    );
+  };
+
+  const handleApplyMultilevelStyle = (preset: MultilevelPresetId) => {
+    if (!activeSection) return;
+    const el = manualEditorRef.current;
+
+    if (preset === 'none') {
+      if (el) {
+        const sel = window.getSelection();
+        const node = sel?.anchorNode;
+        const elem = node instanceof HTMLElement ? node : node?.parentElement || null;
+        const activeList = elem && el.contains(elem) ? elem.closest('ol, ul') : null;
+        if (activeList) {
+          el.focus();
+          document.execCommand(activeList.tagName === 'OL' ? 'insertOrderedList' : 'insertUnorderedList');
+          commitFocusedEditorHtml(el.innerHTML);
+          refreshActiveFormats();
+        }
+      }
+      showToast(t('toast.numberingRemoved'));
+      return;
+    }
+
+    const p1 = pick('Pokok bahasan utama', 'Main topic');
+    const sub1 = pick('Rincian sub-poin pertama', 'First sub-item detail');
+    const sub2 = pick('Rincian sub-poin kedua', 'Second sub-item detail');
+    const p2 = pick('Pokok bahasan lanjutan', 'Next main topic');
+
+    if (preset === 'paren-nested') {
+      handleInsertHtmlBlock(
+        `<ol class="ml-paren" data-num-fmt="decimal" data-lvl-text="%1)"><li>${p1}<ol data-num-fmt="lowerLetter" data-lvl-text="%2)"><li>${sub1}</li><li>${sub2}</li></ol></li><li>${p2}</li></ol><p><br/></p>`,
+        t('toast.multilevelApplied', { label: '1) / a) / i)' })
+      );
+    } else if (preset === 'decimal-nested') {
+      handleInsertHtmlBlock(
+        `<ol class="multilevel-list"><li>${p1}<ol><li>${sub1}</li><li>${sub2}</li></ol></li><li>${p2}</li></ol><p><br/></p>`,
+        t('toast.multilevelApplied', { label: '1. / 1.1. / 1.1.1.' })
+      );
+    } else if (preset === 'symbol-nested') {
+      handleInsertHtmlBlock(
+        `<ul class="ml-symbol" data-num-fmt="bullet" data-lvl-text="❖"><li>${p1}<ul data-num-fmt="bullet" data-lvl-text="➢"><li>${sub1}</li><li>${sub2}</li></ul></li><li>${p2}</li></ul><p><br/></p>`,
+        t('toast.multilevelApplied', { label: '❖ / ➢ / ▪' })
+      );
+    } else if (preset === 'article-section') {
+      const l1Prefix = pick('Bab ', 'Article ');
+      const l2Prefix = pick('Pasal ', 'Section ');
+      handleInsertHtmlBlock(
+        `<ol class="ml-article" style="--ml-l1-prefix:'${l1Prefix}';--ml-l2-prefix:'${l2Prefix}';" data-num-fmt="upperRoman" data-lvl-text="${l1Prefix}%1."><li>${pick('Ketentuan Umum', 'General Provisions')}<ol data-num-fmt="decimal" data-lvl-text="${l2Prefix}%1.%2"><li>${pick('Definisi dan ruang lingkup', 'Definitions and scope')}</li><li>${pick('Dasar pelaksanaan', 'Implementation basis')}</li></ol></li><li>${pick('Ketentuan Penutup', 'Closing Provisions')}</li></ol><p><br/></p>`,
+        t('toast.multilevelApplied', { label: pick('Bab I / Pasal 1.01', 'Article I / Section 1.01') })
+      );
+    } else if (preset === 'heading-numbered') {
+      handleInsertHtmlBlock(
+        `<ol class="ml-heading"><li>${pick('Judul Bagian Utama', 'Heading 1 Section')}<ol><li>${pick('Sub-bagian Rincian Pertama', 'Heading 2 Sub-section')}</li><li>${pick('Sub-bagian Rincian Kedua', 'Heading 2 Sub-section')}</li></ol></li><li>${pick('Judul Bagian Berikutnya', 'Next Heading 1 Section')}</li></ol><p><br/></p>`,
+        t('toast.multilevelApplied', { label: '1 Heading 1 / 1.1' })
+      );
+    }
+  };
+
+  const handleToggleParagraphSpace = (position: 'before' | 'after') => {
+    const el = manualEditorRef.current;
+    const target = getActiveBlockElement();
+    if (position === 'before') {
+      const nextBefore = (doc.pageSetup.paragraphSpacingBeforePt || 0) > 0 ? 0 : 12;
+      updatePageSetup({ paragraphSpacingBeforePt: nextBefore });
+      if (el && target && el.contains(target)) {
+        target.style.marginTop = `${nextBefore}pt`;
+        commitFocusedEditorHtml(el.innerHTML);
+      }
+      showToast(t(nextBefore > 0 ? 'toast.spaceBeforeAdded' : 'toast.spaceBeforeRemoved'));
+    } else {
+      const nextAfter = (doc.pageSetup.paragraphSpacingAfterPt ?? 6) > 0 ? 0 : 6;
+      updatePageSetup({ paragraphSpacingAfterPt: nextAfter });
+      if (el && target && el.contains(target)) {
+        target.style.marginBottom = `${nextAfter}pt`;
+        commitFocusedEditorHtml(el.innerHTML);
+      }
+      showToast(t(nextAfter > 0 ? 'toast.spaceAfterAdded' : 'toast.spaceAfterRemoved'));
+    }
   };
 
   const handleApplyCoverPreset = (preset: 'skripsi' | 'makalah' | 'laporan' | 'modern') => {
@@ -2689,6 +3136,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
   };
 
   const handleSaveAppOptions = (next: AwanDocsOptions) => {
+    const columnRuleChanged = next.showColumnRule !== appOptions.showColumnRule;
     setAppOptions(next);
     saveAppOptions(next);
     setLang(next.uiLanguage);
@@ -2703,6 +3151,25 @@ export function useEditorActions(params: UseEditorActionsParams) {
     setDoc((prev) => ({
       ...prev,
       proofingLanguage: next.proofingLanguage === 'en-US' ? 'en' : 'id',
+      ...(columnRuleChanged
+        ? {
+            pageSetup: {
+              ...prev.pageSetup,
+              columnSep: next.showColumnRule,
+            },
+            sections: prev.sections.map((s) =>
+              s.pageSetupOverride && (s.pageSetupOverride.columnCount ?? 1) > 1
+                ? {
+                    ...s,
+                    pageSetupOverride: {
+                      ...s.pageSetupOverride,
+                      columnSep: next.showColumnRule,
+                    },
+                  }
+                : s
+            ),
+          }
+        : {}),
       updatedAt: new Date().toISOString(),
     }));
     showToast(t('toast.optionsSaved'));
@@ -3019,7 +3486,11 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleApplyTextEffect,
     handleApplyFontDetail,
     handleApplyParagraphDetail,
+    handleApplyBulletStyle,
     handleInsertNumberingStyle,
+    handleSetNumberingValue,
+    handleApplyMultilevelStyle,
+    handleToggleParagraphSpace,
     handleApplyCoverPreset,
     handleCaptureScreenshot,
     handleInsertObjectFileChange,

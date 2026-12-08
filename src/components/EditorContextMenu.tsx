@@ -253,8 +253,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
       ref={menuRef}
       role="menu"
       aria-label={t('ctxMenu.menuAria')}
-      style={{ position: 'fixed', left: `${pos.left}px`, top: `${pos.top}px`, zIndex: 120 }}
-      className="no-print m3-popover-animate flex flex-col gap-1.5 font-sans text-[var(--m3-on-surface)] max-w-[calc(100vw-24px)]"
+      style={{ position: 'fixed', left: `${pos.left}px`, top: `${pos.top}px` }}
+      className="no-print m3-popover-animate z-50 flex flex-col gap-1.5 font-sans text-[var(--m3-on-surface)] max-w-[calc(100vw-24px)]"
     >
       {/* FLOATING MINI-TOOLBAR (MS Word Style) */}
       {state.mode === 'text' ? (

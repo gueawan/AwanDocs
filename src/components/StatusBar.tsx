@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BarChart2, Check, Globe, Maximize2, Minimize2, Minus, Plus, X } from 'lucide-react';
 import { useI18n } from '../i18n';
 import { ColumnLayout, DocumentStats, PageOrientation, PaperSizeKind } from '../types/document';
+import { PortalDropdown } from './PortalDropdown';
 
 interface StatusBarProps {
   activeSectionTitle: string;
@@ -54,35 +55,15 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
   const statsRef = useRef<HTMLDivElement | null>(null);
   const langRef = useRef<HTMLDivElement | null>(null);
 
+  const closeStats = useCallback(() => setStatsOpen(false), []);
+  const closeLangMenu = useCallback(() => setLangMenuOpen(false), []);
+
   useEffect(() => {
     if (statsOpenToken > 0) {
       setStatsOpen(true);
+      setLangMenuOpen(false);
     }
   }, [statsOpenToken]);
-
-  useEffect(() => {
-    if (!statsOpen && !langMenuOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (statsOpen && statsRef.current && !statsRef.current.contains(e.target as Node)) {
-        setStatsOpen(false);
-      }
-      if (langMenuOpen && langRef.current && !langRef.current.contains(e.target as Node)) {
-        setLangMenuOpen(false);
-      }
-    };
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setStatsOpen(false);
-        setLangMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    document.addEventListener('keydown', handleEsc);
-    return () => {
-      document.removeEventListener('mousedown', handleOutside);
-      document.removeEventListener('keydown', handleEsc);
-    };
-  }, [statsOpen, langMenuOpen]);
 
   const resolvedPage = pageLabel || t('status.cover');
 
@@ -90,7 +71,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
     <footer
       role="contentinfo"
       aria-label={t('status.barAria')}
-      className="no-print relative min-h-[44px] sm:min-h-[36px] shrink-0 bg-[var(--m3-surface)] border-t border-[var(--m3-outline-variant)] px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom)] flex items-center justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-[11.5px] text-[var(--m3-on-surface-variant)] select-none z-20"
+      className="no-print relative min-h-[44px] sm:min-h-[36px] shrink-0 bg-[var(--m3-surface)] border-t border-[var(--m3-outline-variant)] px-2.5 sm:px-4 pb-[env(safe-area-inset-bottom)] flex items-center justify-between gap-1.5 sm:gap-3 text-[11px] sm:text-[11.5px] text-[var(--m3-on-surface-variant)] select-none z-30"
     >
       {/* Left: Interactive Page (Go To), Word Count Statistics, Active Section, Paper/Layout, Language */}
       <div className="flex items-center gap-1 sm:gap-2 min-w-0">
@@ -117,7 +98,10 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
         <div ref={statsRef} className="relative">
           <button
             type="button"
-            onClick={() => setStatsOpen((prev) => !prev)}
+            onClick={() => {
+              setStatsOpen((prev) => !prev);
+              setLangMenuOpen(false);
+            }}
             aria-expanded={statsOpen}
             aria-label={t('status.statsAria')}
             className={`m3-tactile h-9 sm:h-7 px-2 rounded-lg tabular-nums whitespace-nowrap flex items-center gap-1 cursor-pointer font-medium ${
@@ -130,12 +114,17 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
             <span>{t('status.wordsShort', { count: stats.words.toLocaleString(locale) })}</span>
           </button>
 
-          {statsOpen && (
-            <div
-              role="dialog"
-              aria-label={t('status.statsDialogAria')}
-              className="m3-popover-animate origin-bottom-left fixed sm:absolute left-3 sm:left-0 bottom-14 sm:bottom-full sm:mb-2 w-72 max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-3.5 z-50 text-[var(--m3-on-surface)]"
-            >
+          <PortalDropdown
+            open={statsOpen}
+            anchorEl={statsRef.current}
+            onClose={closeStats}
+            widthPx={288}
+            placement="top-left"
+            gapPx={8}
+            role="dialog"
+            ariaLabel={t('status.statsDialogAria')}
+            className="p-3.5"
+          >
               <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--m3-outline-variant)]">
                 <span className="text-xs font-bold tracking-tight flex items-center gap-1.5">
                   <BarChart2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
@@ -193,8 +182,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
                   </dd>
                 </div>
               </dl>
-            </div>
-          )}
+          </PortalDropdown>
         </div>
 
         <span aria-hidden="true" className="hidden md:inline opacity-45">
@@ -224,7 +212,10 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
         <div ref={langRef} className="relative">
           <button
             type="button"
-            onClick={() => setLangMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setLangMenuOpen((prev) => !prev);
+              setStatsOpen(false);
+            }}
             aria-expanded={langMenuOpen}
             title={t('status.langTitle')}
             aria-label={t('status.langAria')}
@@ -239,12 +230,17 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
             <span className="xl:hidden uppercase">{lang}</span>
           </button>
 
-          {langMenuOpen && (
-            <div
-              role="dialog"
-              aria-label={t('status.langPopoverAria')}
-              className="m3-popover-animate origin-bottom-left fixed sm:absolute left-3 sm:left-0 bottom-14 sm:bottom-full sm:mb-2 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2 z-50 text-[var(--m3-on-surface)] space-y-1.5"
-            >
+          <PortalDropdown
+            open={langMenuOpen}
+            anchorEl={langRef.current}
+            onClose={closeLangMenu}
+            widthPx={240}
+            placement="top-left"
+            gapPx={8}
+            role="dialog"
+            ariaLabel={t('status.langPopoverAria')}
+            className="p-2 space-y-1.5"
+          >
               <div>
                 <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
                   {t('status.uiLanguageHeading')}
@@ -317,8 +313,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
                   </button>
                 </div>
               )}
-            </div>
-          )}
+          </PortalDropdown>
         </div>
 
         {trackChangesEnabled && (

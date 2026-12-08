@@ -2,7 +2,9 @@ import React from 'react';
 import {
   BookOpen,
   BookOpenCheck,
+  Columns2,
   FileText,
+  Focus,
   Grid3x3,
   Info,
   Maximize2,
@@ -35,6 +37,10 @@ export const ViewTab: React.FC<RibbonTabRuntimeProps> = ({
     onToggleRulers,
     showGridlines,
     onToggleGridlines,
+    showEditorFocusRing = false,
+    onToggleEditorFocusRing,
+    showColumnRule = true,
+    onToggleColumnRule,
     drawerOpen,
     onToggleDrawer,
     onZoomReset100,
@@ -81,19 +87,53 @@ export const ViewTab: React.FC<RibbonTabRuntimeProps> = ({
         </RibbonGroup>
 
         <RibbonGroup label={t('ribbon.group.show')}>
-          <div className="flex flex-col justify-between h-[62px] py-0.5 text-[11px] font-medium">
-            <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none">
-              <input type="checkbox" checked={showRulers} onChange={onToggleRulers} style={{ accentColor: 'var(--m3-primary)' }} />
-              <span>{t('ribbon.view.ruler')}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none">
-              <input type="checkbox" checked={showGridlines} onChange={onToggleGridlines} style={{ accentColor: 'var(--m3-primary)' }} />
-              <span>{t('ribbon.view.gridlines')}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none">
-              <input type="checkbox" checked={drawerOpen} onChange={onToggleDrawer} style={{ accentColor: 'var(--m3-primary)' }} />
-              <span>{t('ribbon.view.navigation')}</span>
-            </label>
+          <div className="flex items-start gap-3 h-[62px] py-0.5 text-[11px] font-medium">
+            <div className="flex flex-col justify-between h-full">
+              <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none whitespace-nowrap">
+                <input type="checkbox" checked={showRulers} onChange={onToggleRulers} style={{ accentColor: 'var(--m3-primary)' }} />
+                <span>{t('ribbon.view.ruler')}</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none whitespace-nowrap">
+                <input type="checkbox" checked={showGridlines} onChange={onToggleGridlines} style={{ accentColor: 'var(--m3-primary)' }} />
+                <span>{t('ribbon.view.gridlines')}</span>
+              </label>
+              <label className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none whitespace-nowrap">
+                <input type="checkbox" checked={drawerOpen} onChange={onToggleDrawer} style={{ accentColor: 'var(--m3-primary)' }} />
+                <span>{t('ribbon.view.navigation')}</span>
+              </label>
+            </div>
+            {(onToggleEditorFocusRing || onToggleColumnRule) && (
+              <div className="flex flex-col justify-start gap-1 h-full border-l border-[var(--m3-outline-variant)]/60 pl-2.5">
+                {onToggleEditorFocusRing && (
+                  <label
+                    title={t('ribbon.view.focusRingTitle')}
+                    className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none whitespace-nowrap"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showEditorFocusRing}
+                      onChange={onToggleEditorFocusRing}
+                      style={{ accentColor: 'var(--m3-primary)' }}
+                    />
+                    <span>{t('ribbon.view.focusRing')}</span>
+                  </label>
+                )}
+                {onToggleColumnRule && (
+                  <label
+                    title={t('ribbon.view.columnRuleTitle')}
+                    className="inline-flex items-center gap-1.5 h-[19px] cursor-pointer select-none whitespace-nowrap"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showColumnRule}
+                      onChange={onToggleColumnRule}
+                      style={{ accentColor: 'var(--m3-primary)' }}
+                    />
+                    <span>{t('ribbon.view.columnRule')}</span>
+                  </label>
+                )}
+              </div>
+            )}
           </div>
         </RibbonGroup>
 
@@ -132,6 +172,8 @@ export const ViewTab: React.FC<RibbonTabRuntimeProps> = ({
       {onOpenImmersiveReader && <SimpleBtn title={t('ribbon.view.immersiveTitle')} onClick={onOpenImmersiveReader}><BookOpenCheck className="w-3.5 h-3.5" /></SimpleBtn>}
       <SimpleBtn title={t('ribbon.view.ruler')} active={showRulers} onClick={onToggleRulers}><Ruler className="w-3.5 h-3.5" /></SimpleBtn>
       <SimpleBtn title={t('ribbon.view.gridlines')} active={showGridlines} onClick={onToggleGridlines}><Grid3x3 className="w-3.5 h-3.5" /></SimpleBtn>
+      {onToggleEditorFocusRing && <SimpleBtn title={t('ribbon.view.focusRingTitle')} active={showEditorFocusRing} onClick={onToggleEditorFocusRing}><Focus className="w-3.5 h-3.5" /></SimpleBtn>}
+      {onToggleColumnRule && <SimpleBtn title={t('ribbon.view.columnRuleTitle')} active={showColumnRule} onClick={onToggleColumnRule}><Columns2 className="w-3.5 h-3.5" /></SimpleBtn>}
       <SimpleBtn title={t('ribbon.view.zoom100Title')} onClick={onZoomReset100}><ZoomIn className="w-3.5 h-3.5" /><span>100%</span></SimpleBtn>
       {onToggleSplitView && <SimpleBtn title={t('ribbon.view.splitTitle')} active={splitView} onClick={onToggleSplitView}><SplitSquareVertical className="w-3.5 h-3.5" /></SimpleBtn>}
       {onOpenMacros && <SimpleBtn title={t('ribbon.view.macrosTitle')} onClick={onOpenMacros}><Play className="w-3.5 h-3.5" /></SimpleBtn>}

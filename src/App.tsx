@@ -50,7 +50,7 @@ import {
   ThemeMode,
   ThemePalette,
 } from './types/document';
-import { AwanDocsOptions, loadAppOptions } from './utils/appOptions';
+import { AwanDocsOptions, loadAppOptions, saveAppOptions } from './utils/appOptions';
 import {
   DOC_ACCENT_HEX,
   getNextCaptionPrefix,
@@ -205,6 +205,30 @@ export default function App() {
     setToastExiting(false);
     setToastMessage(msg);
   }, []);
+
+  const effectiveColumnRule =
+    doc.pageSetup.columnSep !== undefined ? doc.pageSetup.columnSep : appOptions.showColumnRule;
+
+  const handleToggleEditorFocusRing = useCallback(() => {
+    setAppOptions((prev) => {
+      const nextVal = !prev.showEditorFocusRing;
+      const next = { ...prev, showEditorFocusRing: nextVal };
+      saveAppOptions(next);
+      showToast(t(nextVal ? 'toast.focusRingOn' : 'toast.focusRingOff'));
+      return next;
+    });
+  }, [showToast, t]);
+
+  const handleToggleColumnRule = useCallback(() => {
+    const nextVal = !effectiveColumnRule;
+    updatePageSetup({ columnSep: nextVal });
+    setAppOptions((prev) => {
+      const next = { ...prev, showColumnRule: nextVal };
+      saveAppOptions(next);
+      return next;
+    });
+    showToast(t(nextVal ? 'toast.columnRuleOn' : 'toast.columnRuleOff'));
+  }, [effectiveColumnRule, updatePageSetup, showToast, t]);
 
   // Derived counters & geometry
   const nextTablePrefix = useMemo(
@@ -540,7 +564,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[var(--m3-inverse-surface,#1E293B)] text-[var(--m3-inverse-on-surface,#F8FAFC)] text-xs font-semibold shadow-lg flex items-center gap-2.5"
+          className="no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[80] px-4 py-2 rounded-full bg-[var(--m3-inverse-surface,#1E293B)] text-[var(--m3-inverse-on-surface,#F8FAFC)] text-xs font-semibold shadow-lg flex items-center gap-2.5"
         >
           <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
           <span>{t('app.convertingLocally')}</span>
@@ -671,6 +695,10 @@ export default function App() {
           onToggleRulers={() => setShowRulers((r) => !r)}
           showGridlines={showGridlines}
           onToggleGridlines={() => setShowGridlines((g) => !g)}
+          showEditorFocusRing={appOptions.showEditorFocusRing}
+          onToggleEditorFocusRing={handleToggleEditorFocusRing}
+          showColumnRule={effectiveColumnRule}
+          onToggleColumnRule={handleToggleColumnRule}
           drawerOpen={drawerOpen}
           onToggleDrawer={() => setDrawerOpen((d) => !d)}
           onZoomReset100={() => {
@@ -757,6 +785,13 @@ export default function App() {
           onApplyStyleSet={actions.handleApplyStyleSet}
           onUpdatePageSetup={(patch) => {
             updatePageSetup(patch);
+            if (patch.columnSep !== undefined) {
+              setAppOptions((prev) => {
+                const next = { ...prev, showColumnRule: Boolean(patch.columnSep) };
+                saveAppOptions(next);
+                return next;
+              });
+            }
             showToast(t('toast.pageLayoutUpdated'));
           }}
           onOpenPageSetupModal={() => modals.setPageSetupModalOpen(true)}
@@ -810,7 +845,11 @@ export default function App() {
           onPasteWithMode={actions.handlePasteWithMode}
           onApplyUnderlineStyle={actions.handleApplyUnderlineStyle}
           onApplyTextEffect={actions.handleApplyTextEffect}
+          onApplyBulletStyle={actions.handleApplyBulletStyle}
           onInsertNumberingStyle={actions.handleInsertNumberingStyle}
+          onSetNumberingValue={actions.handleSetNumberingValue}
+          onApplyMultilevelStyle={actions.handleApplyMultilevelStyle}
+          onToggleParagraphSpace={actions.handleToggleParagraphSpace}
           onSelectObjects={() => {
             modals.setSelectionPaneOpen(true);
             showToast(t('toast.selectionPaneOpened'));
@@ -1005,7 +1044,7 @@ export default function App() {
 
         <main
           ref={mainScrollRef}
-          className="flex-1 overflow-y-auto overflow-x-auto px-4 sm:px-8 pt-4 pb-12"
+          className="relative z-0 flex-1 overflow-y-auto overflow-x-auto px-4 sm:px-8 pt-4 pb-12"
         >
           {/* Toggleable Metadata Form */}
           {!hideChrome && templatePanelOpen && viewMode === 'single' && (
@@ -1143,7 +1182,7 @@ export default function App() {
                       {rulerGuide && (
                         <div
                           aria-hidden="true"
-                          className="no-print pointer-events-none absolute inset-0 z-40 overflow-visible"
+                          className="no-print pointer-events-none absolute inset-0 z-20 overflow-visible"
                         >
                           {rulerGuide.axis === 'vertical' ? (
                             <div
@@ -1194,6 +1233,8 @@ export default function App() {
                         showGridlines={showGridlines && !readMode}
                         showCropMarks={appOptions.showCropMarks}
                         showWhitespaceMarks={appOptions.showWhitespaceMarks}
+                        showEditorFocusRing={appOptions.showEditorFocusRing}
+                        showColumnRule={appOptions.showColumnRule}
                         spellCheck={appOptions.spellCheckAsYouType}
                         readMode={readMode}
                         documentViewMode={documentViewMode}
@@ -1224,7 +1265,7 @@ export default function App() {
                         onInsertPageBreak={() =>
                           actions.handleInsertHtmlBlock(
                             '<hr class="page-break-marker" /><p><br/></p>',
-                            'Page Break disisipkan.'
+                            t('toast.pageBreakInserted')
                           )
                         }
                         onInsertTableCaption={() => modals.setCaptionModalOpen(true)}
@@ -1269,6 +1310,8 @@ export default function App() {
                           showGridlines={showGridlines && !readMode}
                           showCropMarks={appOptions.showCropMarks}
                           showWhitespaceMarks={appOptions.showWhitespaceMarks}
+                          showEditorFocusRing={appOptions.showEditorFocusRing}
+                          showColumnRule={appOptions.showColumnRule}
                           spellCheck={appOptions.spellCheckAsYouType}
                           readMode={readMode}
                           documentViewMode={documentViewMode}
@@ -1295,6 +1338,13 @@ export default function App() {
                           onFocusSurface={actions.handleFocusSurface}
                           onEditorMouseUp={actions.handleEditorMouseUp}
                           onOpenHyperlink={actions.openHyperlinkDialog}
+                          onInsertPageBreak={() =>
+                            actions.handleInsertHtmlBlock(
+                              '<hr class="page-break-marker" /><p><br/></p>',
+                              t('toast.pageBreakInserted')
+                            )
+                          }
+                          onInsertTableCaption={() => modals.setCaptionModalOpen(true)}
                           onNavigateSection={actions.handleSelectSection}
                           onEditSmartArt={actions.handleEditSmartArt}
                           onEditChart={actions.handleEditChart}
@@ -1415,7 +1465,7 @@ export default function App() {
           aria-live="polite"
           className={`${
             toastExiting ? 'm3-toast-exit' : 'm3-toast-enter'
-          } no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[70] bg-[var(--m3-on-surface)] text-[var(--m3-surface)] text-xs font-medium px-4 py-2 rounded-xl shadow-md`}
+          } no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[80] bg-[var(--m3-on-surface)] text-[var(--m3-surface)] text-xs font-medium px-4 py-2 rounded-xl shadow-md`}
         >
           {toastMessage}
         </div>
@@ -1556,6 +1606,7 @@ export default function App() {
         tocEntries={tocEntries}
         figures={figures}
         tables={tables}
+        showColumnRule={appOptions.showColumnRule}
         mailMergePrintRecipients={actions.mailMergePrintRecipients}
       />
     </div>

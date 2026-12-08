@@ -1825,7 +1825,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
+      className="no-print fixed inset-0 z-[60] p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
       aria-label={t('canvas.aria')}
@@ -2163,7 +2163,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
 
   return (
     <div
-      className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
+      className="no-print fixed inset-0 z-[60] p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
       aria-label={t('freeform.aria')}

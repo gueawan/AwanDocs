@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   ChevronDown,
@@ -22,6 +23,7 @@ import { ThemeMode, ThemePalette } from '../types/document';
 import { THEME_PALETTES } from '../utils/documentLogic';
 import type { QatButtonKey } from '../utils/appOptions';
 import { useI18n } from '../i18n';
+import { PortalDropdown } from './PortalDropdown';
 
 export interface QuickCommandItem {
   id: string;
@@ -101,30 +103,26 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const quickBoxRef = useRef<HTMLDivElement | null>(null);
   const mobileSearchRef = useRef<HTMLDivElement | null>(null);
+  const mobileSearchPanelRef = useRef<HTMLDivElement | null>(null);
+
+  const closeThemeMenu = useCallback(() => setThemeMenuOpen(false), []);
+  const closeExportMenu = useCallback(() => setExportMenuOpen(false), []);
+  const closeQuickMenu = useCallback(() => setQuickOpen(false), []);
 
   useEffect(() => {
+    if (!mobileSearchOpen) return;
     const handleOutside = (e: MouseEvent) => {
       const target = e.target as Node;
-      if (themeMenuRef.current && !themeMenuRef.current.contains(target)) {
-        setThemeMenuOpen(false);
-      }
-      if (exportMenuRef.current && !exportMenuRef.current.contains(target)) {
-        setExportMenuOpen(false);
-      }
-      if (quickBoxRef.current && !quickBoxRef.current.contains(target)) {
-        setQuickOpen(false);
-      }
-      if (mobileSearchRef.current && !mobileSearchRef.current.contains(target)) {
+      if (
+        mobileSearchRef.current &&
+        !mobileSearchRef.current.contains(target) &&
+        (!mobileSearchPanelRef.current || !mobileSearchPanelRef.current.contains(target))
+      ) {
         setMobileSearchOpen(false);
       }
     };
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setThemeMenuOpen(false);
-        setExportMenuOpen(false);
-        setQuickOpen(false);
-        setMobileSearchOpen(false);
-      }
+      if (e.key === 'Escape') setMobileSearchOpen(false);
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
@@ -132,7 +130,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleKey);
     };
-  }, []);
+  }, [mobileSearchOpen]);
 
   const filteredCommands = useMemo(() => {
     const q = quickQuery.trim().toLowerCase();
@@ -151,7 +149,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
     THEME_PALETTES.find((p) => p.id === themePalette) || THEME_PALETTES[0];
 
   return (
-    <header className="no-print relative min-h-[60px] py-1.5 shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 min-w-0">
+    <header className="no-print relative min-h-[60px] py-1.5 shrink-0 bg-[var(--m3-surface)] border-b border-[var(--m3-outline-variant)] px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-40 min-w-0">
       {/* Left Zone: Drawer Toggle, Brand, QAT (Undo, Redo, Quick Save .DOCX), Editable Title & Save Status */}
       <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
         <button
@@ -306,11 +304,12 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             <Search className="w-4 h-4" />
           </button>
 
-          {mobileSearchOpen && (
+          {mobileSearchOpen && typeof document !== 'undefined' && createPortal(
             <div
+              ref={mobileSearchPanelRef}
               role="dialog"
               aria-label={t('topbar.quickSearchDialogAria')}
-              className="m3-popover-animate fixed left-3 right-3 top-14 z-50 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 space-y-2 max-h-[calc(100dvh-5rem)] overflow-y-auto"
+              className="no-print m3-popover-animate fixed left-3 right-3 top-14 z-50 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 space-y-2 max-h-[calc(100dvh-5rem)] overflow-y-auto text-[var(--m3-on-surface)]"
             >
               <div className="flex items-center gap-2 h-10 px-3 rounded-xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
                 <Search className="w-4 h-4 text-[var(--m3-on-surface-variant)] shrink-0" />
@@ -377,7 +376,8 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
                   <span className="truncate">{t('topbar.findTextShort', { query: quickQuery.trim() })}</span>
                 </button>
               )}
-            </div>
+            </div>,
+            document.body
           )}
         </div>
 
@@ -414,12 +414,16 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             />
           </div>
 
-          {quickOpen && (
-            <div
-              role="listbox"
-              aria-label={t('topbar.quickSearchResultsAria')}
-              className="m3-popover-enter origin-top-right absolute right-0 top-full mt-1.5 w-72 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-1.5 z-50"
-            >
+          <PortalDropdown
+            open={quickOpen}
+            anchorEl={quickBoxRef.current}
+            onClose={closeQuickMenu}
+            widthPx={288}
+            placement="bottom-right"
+            role="listbox"
+            ariaLabel={t('topbar.quickSearchResultsAria')}
+            className="p-1.5"
+          >
               <div className="px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
                 {t('topbar.quickCommands')}
               </div>
@@ -466,8 +470,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
                   </button>
                 </>
               )}
-            </div>
-          )}
+          </PortalDropdown>
         </div>
         )}
 
@@ -485,7 +488,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             className="m3-tactile h-8 w-8 sm:h-9 sm:w-auto sm:px-3 rounded-full bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <span
-              className="w-3.5 h-3.5 sm:w-3 sm:h-3 rounded-full border border-black/15 shrink-0"
+              className="w-3.5 h-3.5 sm:w-3 sm:h-3 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0"
               style={{ backgroundColor: activePaletteInfo.swatch }}
             />
             <Palette className="w-3.5 h-3.5 text-[var(--m3-primary)] hidden sm:block" />
@@ -493,12 +496,16 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             <ChevronDown className="w-3.5 h-3.5 opacity-70 hidden sm:block" />
           </button>
 
-          {themeMenuOpen && (
-            <div
-              role="menu"
-              aria-label={t('topbar.themePaletteMenuAria')}
-              className="m3-popover-animate origin-top-right absolute right-0 mt-1.5 w-60 max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-3 z-50"
-            >
+          <PortalDropdown
+            open={themeMenuOpen}
+            anchorEl={themeMenuRef.current}
+            onClose={closeThemeMenu}
+            widthPx={240}
+            placement="bottom-right"
+            role="menu"
+            ariaLabel={t('topbar.themePaletteMenuAria')}
+            className="p-3"
+          >
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-2">
                 {t('topbar.themePaletteHeading')}
               </div>
@@ -520,7 +527,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
                     >
                       <span className="flex items-center gap-2.5">
                         <span
-                          className="w-4 h-4 rounded-full border border-black/15 shrink-0"
+                          className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0"
                           style={{ backgroundColor: palette.swatch }}
                         />
                         <span>{palette.name}</span>
@@ -562,8 +569,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
                   </button>
                 </div>
               </div>
-            </div>
-          )}
+          </PortalDropdown>
         </div>
 
         {/* Single Unified Export Dropdown */}
@@ -586,12 +592,16 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
             <ChevronDown className="w-3.5 h-3.5 opacity-85 hidden sm:block" />
           </button>
 
-          {exportMenuOpen && (
-            <div
-              role="menu"
-              aria-label={t('topbar.exportMenuAria')}
-              className="m3-popover-animate origin-top-right absolute right-0 top-full mt-1.5 w-60 max-w-[calc(100vw-24px)] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg p-1.5 z-50"
-            >
+          <PortalDropdown
+            open={exportMenuOpen}
+            anchorEl={exportMenuRef.current}
+            onClose={closeExportMenu}
+            widthPx={240}
+            placement="bottom-right"
+            role="menu"
+            ariaLabel={t('topbar.exportMenuAria')}
+            className="p-1.5"
+          >
               <button
                 type="button"
                 role="menuitem"
@@ -661,8 +671,7 @@ export const TopAppBar: React.FC<TopAppBarProps> = React.memo(({
                 <Copy className="w-4 h-4 text-[var(--m3-on-surface-variant)] shrink-0" />
                 <span>{t('topbar.copyPlainText')}</span>
               </button>
-            </div>
-          )}
+          </PortalDropdown>
         </div>
       </div>
     </header>

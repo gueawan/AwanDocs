@@ -2865,6 +2865,9 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
   const baseCols = hasDistinctSectionLayouts
     ? primarySection.columns || 1
     : Math.max(1, ...sectionsPr.map((s) => s.columns || 1));
+  const multiColSections = sectionsPr.filter((s) => (s.columns || 1) > 1);
+  const importedColumnSep =
+    multiColSections.length > 0 ? multiColSections.some((s) => s.columnSep) : undefined;
   const pageSetup: Partial<PageSetupConfig> = {
     paperSize: inferPaperSize(primarySection.widthTwips, primarySection.heightTwips),
     orientation: primarySection.orientation,
@@ -2872,6 +2875,7 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     headerDistanceCm: primarySection.headerDistanceCm,
     footerDistanceCm: primarySection.footerDistanceCm,
     columns: (baseCols >= 3 ? 3 : baseCols === 2 ? 2 : 1) as ColumnLayout,
+    ...(importedColumnSep !== undefined ? { columnSep: importedColumnSep } : {}),
     pageNumberingScheme,
     pageBorder: primarySection.pageBorder,
     showLineNumbers: sectionsPr.some((s) => s.hasLineNumbers),
@@ -3237,7 +3241,7 @@ export function splitHtmlIntoSections(
       const pageSetupOverride: SectionPageSetupOverride = {
         columnCount: colCount,
         columnSpaceTwips: colSpaceTwips,
-        ...(colSep ? { columnSep: true } : {}),
+        ...(colCount > 1 ? { columnSep: colSep } : colSep ? { columnSep: true } : {}),
         ...(sectionBreakType ? { sectionBreakType } : {}),
         orientation,
         ...(marginsCm ? { marginsCm } : {}),
@@ -3855,7 +3859,11 @@ export function normalizeImportedProjectJson(rawJson: string): AwanDocument {
         ...DEFAULT_PAGE_SETUP_CONFIG.margins,
         ...(parsed.pageSetup?.margins || {}),
       },
-      columns: parsed.pageSetup?.columns === 2 ? 2 : 1,
+      columns:
+        parsed.pageSetup?.columns === 3 ? 3 : parsed.pageSetup?.columns === 2 ? 2 : 1,
+      ...(typeof parsed.pageSetup?.columnSep === 'boolean'
+        ? { columnSep: parsed.pageSetup.columnSep }
+        : {}),
       paragraphSpacingBeforePt:
         typeof parsed.pageSetup?.paragraphSpacingBeforePt === 'number'
           ? parsed.pageSetup.paragraphSpacingBeforePt

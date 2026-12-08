@@ -41,8 +41,44 @@ export type VisualStyleId =
   | 'h3'
   | 'title'
   | 'subtitle'
+  | 'subtle-emphasis'
+  | 'emphasis'
+  | 'intense-emphasis'
+  | 'strong'
   | 'quote'
+  | 'intense-quote'
+  | 'subtle-reference'
+  | 'intense-reference'
+  | 'book-title'
+  | 'list-paragraph'
   | 'code';
+
+export type BulletPresetId =
+  | 'none'
+  | 'disc'
+  | 'circle'
+  | 'square'
+  | 'diamond'
+  | 'arrow'
+  | 'check';
+
+export type NumberingPresetId =
+  | 'none'
+  | 'decimal'
+  | 'decimal-paren'
+  | 'upper-roman'
+  | 'upper-alpha'
+  | 'lower-alpha-paren'
+  | 'lower-alpha'
+  | 'lower-roman';
+
+export type MultilevelPresetId =
+  | 'none'
+  | 'paren-nested'
+  | 'decimal-nested'
+  | 'symbol-nested'
+  | 'article-section'
+  | 'heading-numbered';
 export type TextCaseMode = 'upper' | 'lower' | 'title' | 'sentence';
 export type TextEffectId =
   | 'outline-blue'
@@ -232,7 +268,18 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
     },
   },
 ];
-export type ParagraphBorderStyle = 'none' | 'all' | 'bottom' | 'top' | 'left';
+export type ParagraphBorderStyle =
+  | 'none'
+  | 'bottom'
+  | 'top'
+  | 'left'
+  | 'right'
+  | 'all'
+  | 'outside'
+  | 'inside'
+  | 'inside-h'
+  | 'inside-v'
+  | 'horizontal-line';
 export type ShapeKind = ExtendedShapeKind;
 export type BreakKind = 'page' | 'column' | 'section-next' | 'section-continuous';
 export type DocStyleSetId = 'academic-classic' | 'modern-clean' | 'journal-garamond' | 'tech-report';
@@ -409,6 +456,10 @@ export interface WordRibbonProps {
   onToggleRulers: () => void;
   showGridlines: boolean;
   onToggleGridlines: () => void;
+  showEditorFocusRing?: boolean;
+  onToggleEditorFocusRing?: () => void;
+  showColumnRule?: boolean;
+  onToggleColumnRule?: () => void;
   drawerOpen: boolean;
   onToggleDrawer: () => void;
   onZoomReset100: () => void;
@@ -528,7 +579,11 @@ export interface WordRibbonProps {
   onPasteWithMode?: (mode: 'keep' | 'merge' | 'plain') => void;
   onApplyUnderlineStyle?: (style: 'solid' | 'double' | 'dashed') => void;
   onApplyTextEffect?: (effect: TextEffectId) => void;
-  onInsertNumberingStyle?: (listType: 'decimal' | 'lower-alpha' | 'upper-alpha' | 'upper-roman' | 'lower-roman') => void;
+  onApplyBulletStyle?: (preset: BulletPresetId, customGlyph?: string) => void;
+  onInsertNumberingStyle?: (listType: NumberingPresetId) => void;
+  onSetNumberingValue?: (startNum: number) => void;
+  onApplyMultilevelStyle?: (preset: MultilevelPresetId) => void;
+  onToggleParagraphSpace?: (position: 'before' | 'after') => void;
   onSelectObjects?: () => void;
   onOpenAcademicTools?: () => void;
   onOpenFontModal?: () => void;
@@ -623,6 +678,8 @@ export const LINE_SPACINGS = [
   { label: '1.15', desc: 'Rapat', descEn: 'Compact', value: 1.15 },
   { label: '1.5', desc: 'Standar Skripsi', descEn: 'Thesis Standard', value: 1.5 },
   { label: '2.0', desc: 'Ganda', descEn: 'Double', value: 2.0 },
+  { label: '2.5', desc: 'Longgar', descEn: 'Wide', value: 2.5 },
+  { label: '3.0', desc: 'Ekstra', descEn: 'Triple', value: 3.0 },
 ];
 
 // MS Word Theme Colors: 10 columns x 6 rows (1 main row + 5 light-to-dark shade tiers).
@@ -783,15 +840,22 @@ export const VISUAL_STYLES: Array<{
   previewEn: string;
   previewClass: string;
 }> = [
-  { id: 'normal', label: 'Normal', labelEn: 'Normal', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[11px] font-normal text-[var(--m3-on-surface)]' },
-  { id: 'no-spacing', label: 'Tanpa Spasi', labelEn: 'No Spacing', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[10.5px] leading-none tracking-tight text-[var(--m3-on-surface)]' },
-  { id: 'h1', label: 'Heading 1', labelEn: 'Heading 1', preview: 'BAB I', previewEn: 'CH. I', previewClass: 'font-serif text-[11px] font-bold uppercase text-[var(--m3-primary)]' },
-  { id: 'h2', label: 'Heading 2', labelEn: 'Heading 2', preview: '1.1 Sub', previewEn: '1.1 Sub', previewClass: 'font-serif text-[11px] font-bold text-[var(--m3-on-surface)]' },
-  { id: 'h3', label: 'Heading 3', labelEn: 'Heading 3', preview: '1.1.1 Rinci', previewEn: '1.1.1 Detail', previewClass: 'font-serif text-[10.5px] font-semibold italic text-[var(--m3-on-surface-variant)]' },
-  { id: 'title', label: 'Title', labelEn: 'Title', preview: 'Judul', previewEn: 'Title', previewClass: 'font-serif text-xs font-extrabold text-[var(--m3-on-surface)]' },
-  { id: 'subtitle', label: 'Subtitle', labelEn: 'Subtitle', preview: 'Subjudul', previewEn: 'Subtitle', previewClass: 'font-serif text-[10.5px] font-medium text-[var(--m3-on-surface-variant)]' },
-  { id: 'quote', label: 'Kutipan', labelEn: 'Quote', preview: '“Kutipan”', previewEn: '“Quote”', previewClass: 'font-serif text-[10.5px] italic text-[var(--m3-primary)]' },
-  { id: 'code', label: 'Blok Kode', labelEn: 'Code Block', preview: 'code()', previewEn: 'code()', previewClass: 'font-mono text-[10.5px] text-[var(--m3-on-surface)]' },
+  { id: 'normal', label: 'Normal', labelEn: 'Normal', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[12px] font-normal text-[var(--m3-on-surface)]' },
+  { id: 'no-spacing', label: 'Tanpa Spasi', labelEn: 'No Spacing', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] leading-none tracking-tight text-[var(--m3-on-surface)]' },
+  { id: 'h1', label: 'Heading 1', labelEn: 'Heading 1', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[14px] font-bold text-[var(--m3-primary)]' },
+  { id: 'h2', label: 'Heading 2', labelEn: 'Heading 2', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[12.5px] font-bold text-[var(--m3-primary)]/90' },
+  { id: 'title', label: 'Judul (Title)', labelEn: 'Title', preview: 'AaBb', previewEn: 'AaBb', previewClass: 'font-serif text-[16px] font-extrabold tracking-tight text-[var(--m3-on-surface)]' },
+  { id: 'subtitle', label: 'Subjudul', labelEn: 'Subtitle', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] italic text-[var(--m3-on-surface-variant)]' },
+  { id: 'subtle-emphasis', label: 'Penekanan Halus', labelEn: 'Subtle Emphasis', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] italic text-[var(--m3-on-surface-variant)]' },
+  { id: 'emphasis', label: 'Penekanan', labelEn: 'Emphasis', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] italic text-[var(--m3-on-surface)]' },
+  { id: 'intense-emphasis', label: 'Penekanan Kuat', labelEn: 'Intense Emphasis', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] italic font-semibold text-[var(--m3-primary)]' },
+  { id: 'strong', label: 'Tebal Kuat', labelEn: 'Strong', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[12px] font-extrabold text-[var(--m3-on-surface)]' },
+  { id: 'quote', label: 'Kutipan', labelEn: 'Quote', preview: '“AaBbCc”', previewEn: '“AaBbCc”', previewClass: 'font-serif text-[11.5px] italic text-[var(--m3-on-surface-variant)] border-l-2 border-[var(--m3-primary)] pl-1.5' },
+  { id: 'intense-quote', label: 'Kutipan Tegas', labelEn: 'Intense Quote', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[11px] italic font-medium text-[var(--m3-primary)] border-y border-[var(--m3-primary)]/70 py-0.5 px-1' },
+  { id: 'subtle-reference', label: 'Referensi Halus', labelEn: 'Subtle Reference', preview: 'AABBCC', previewEn: 'AABBCC', previewClass: 'font-serif text-[10.5px] tracking-wider uppercase text-[var(--m3-on-surface-variant)]' },
+  { id: 'intense-reference', label: 'Referensi Tegas', labelEn: 'Intense Reference', preview: 'AABBCC', previewEn: 'AABBCC', previewClass: 'font-serif text-[10.5px] font-bold tracking-wider uppercase text-[var(--m3-primary)] underline decoration-[var(--m3-primary)]/70 underline-offset-2' },
+  { id: 'book-title', label: 'Judul Buku', labelEn: 'Book Title', preview: 'AaBbCcDd', previewEn: 'AaBbCcDd', previewClass: 'font-serif text-[11.5px] font-bold italic tracking-wide text-[var(--m3-on-surface)]' },
+  { id: 'list-paragraph', label: 'Paragraf Daftar', labelEn: 'List Paragraph', preview: '↳ AaBbCc', previewEn: '↳ AaBbCc', previewClass: 'font-serif text-[11px] pl-1 text-[var(--m3-on-surface)]' },
 ];
 
 export const CASE_OPTIONS: Array<{ mode: TextCaseMode; label: string; example: string; exampleEn: string }> = [
@@ -831,7 +895,9 @@ export type PopoverKind =
   | 'textColor'
   | 'highlight'
   | 'caseMenu'
+  | 'bulletLibrary'
   | 'numberingStyle'
+  | 'multilevelLibrary'
   | 'sortMenu'
   | 'shading'
   | 'borders'
@@ -945,7 +1011,7 @@ export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
         width: `${coords.width}px`,
         maxHeight: `${coords.maxHeight}px`,
       }}
-      className={`m3-popover-animate no-print z-[60] overflow-y-auto rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)] ${className}`}
+      className={`m3-popover-animate no-print z-50 overflow-y-auto rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)] ${className}`}
     >
       {children}
     </div>,

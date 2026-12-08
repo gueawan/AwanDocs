@@ -368,7 +368,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
       aria-modal="true"
       aria-label={t('help.title')}
       onClick={onClose}
-      className="no-print m3-overlay-animate fixed inset-0 z-[80] bg-black/45 flex items-center justify-center p-3 sm:p-5"
+      className="no-print m3-overlay-animate fixed inset-0 z-[70] bg-black/45 flex items-center justify-center p-3 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -800,7 +800,7 @@ export const GoToPageModal: React.FC<GoToPageModalProps> = ({
       aria-modal="true"
       aria-label={t('goto.title')}
       onClick={onClose}
-      className="no-print m3-overlay-animate fixed inset-0 z-[80] bg-black/45 flex items-center justify-center p-3 sm:p-5"
+      className="no-print m3-overlay-animate fixed inset-0 z-[70] bg-black/45 flex items-center justify-center p-3 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}

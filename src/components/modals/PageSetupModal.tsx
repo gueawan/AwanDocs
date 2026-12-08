@@ -14,6 +14,7 @@ import { useI18n } from '../../i18n';
 interface PageSetupModalProps {
   open: boolean;
   pageSetup: PageSetupConfig;
+  defaultColumnSep?: boolean;
   citationStyle: CitationStyle;
   onClose: () => void;
   onSave: (nextSetup: PageSetupConfig, nextCitationStyle: CitationStyle) => void;
@@ -22,6 +23,7 @@ interface PageSetupModalProps {
 export const PageSetupModal: React.FC<PageSetupModalProps> = ({
   open,
   pageSetup,
+  defaultColumnSep = true,
   citationStyle,
   onClose,
   onSave,
@@ -32,10 +34,14 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
   useEffect(() => {
     if (open) {
-      setDraft({ ...pageSetup, margins: { ...pageSetup.margins } });
+      setDraft({
+        ...pageSetup,
+        columnSep: pageSetup.columnSep !== undefined ? pageSetup.columnSep : defaultColumnSep,
+        margins: { ...pageSetup.margins },
+      });
       setDraftCitation(citationStyle);
     }
-  }, [open, pageSetup, citationStyle]);
+  }, [open, pageSetup, defaultColumnSep, citationStyle]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +77,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
   return (
     <div
-      className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
+      className="no-print m3-backdrop-animate fixed inset-0 z-[60] p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
       aria-label={t('pageSetup.ariaLabel')}
@@ -209,6 +215,23 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
                   </button>
                 ))}
               </div>
+              <label className="mt-2.5 flex items-start gap-2.5 p-2.5 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-surface-container)] cursor-pointer select-none transition-colors">
+                <input
+                  type="checkbox"
+                  checked={draft.columnSep !== false}
+                  onChange={(e) => setDraft((prev) => ({ ...prev, columnSep: e.target.checked }))}
+                  style={{ accentColor: 'var(--m3-primary)' }}
+                  className="mt-0.5 h-4 w-4 rounded cursor-pointer"
+                />
+                <span className="min-w-0">
+                  <span className="block text-xs font-semibold text-[var(--m3-on-surface)]">
+                    {t('pageSetup.columnSep')}
+                  </span>
+                  <span className="block text-[11px] text-[var(--m3-on-surface-variant)]">
+                    {t('pageSetup.columnSepDesc')}
+                  </span>
+                </span>
+              </label>
             </div>
 
             {/* Margin Presets */}
