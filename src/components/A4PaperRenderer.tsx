@@ -1073,10 +1073,10 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         </div>
       )}
 
-      {/* Stable single-box editor frame holds min-height, overlay positioning & focus ring */}
+      {/* Stable single-box editor frame holds min-height and overlay positioning */}
       <div
         ref={surfaceBoxRef}
-        className={`relative ${minHeightClass} rounded-sm focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/20 transition-shadow`}
+        className={`relative ${minHeightClass}`}
       >
         <div
           ref={targetRef}
@@ -1100,7 +1100,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           onPaste={handlePaste}
           onInput={() => emitHtml(false)}
           style={colInlineStyle}
-          className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
+          className={`a4-content outline-none focus:outline-none focus:ring-0 focus-visible:outline-none ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${hypClass}`}
         />
         <InteractiveMediaOverlay
           targetEl={selectedMediaEl}
@@ -1459,7 +1459,7 @@ const EditablePaperHeading: React.FC<EditablePaperHeadingProps> = ({
       onInput={handleInput}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
-      className={`a4-editable-heading whitespace-pre-line ${className}`}
+      className={`a4-editable-heading outline-none focus:outline-none focus:ring-0 focus-visible:outline-none whitespace-pre-line ${className}`}
     >
       {formattedDisplay(value)}
     </Tag>
@@ -1505,7 +1505,7 @@ const EditableInlineSpan: React.FC<{
           spanRef.current?.blur();
         }
       }}
-      className={`a4-editable-heading inline-block min-w-[40px] ${className}`}
+      className={`a4-editable-heading outline-none focus:outline-none focus:ring-0 focus-visible:outline-none inline-block min-w-[40px] ${className}`}
     >
       {value}
     </span>

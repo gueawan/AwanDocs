@@ -530,6 +530,12 @@ html.dark .a4-sheet {
   outline: none;
 }
 
+.a4-content:focus,
+.a4-content:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 /* Stabilize line height when footnote markers, superscripts, or diacritics appear inline */
 .a4-content sup,
 .a4-content sub {
@@ -585,12 +591,13 @@ html.dark .a4-sheet {
 }
 
 .a4-editable-heading:hover {
-  background-color: rgba(11, 87, 208, 0.05);
+  background-color: rgba(11, 87, 208, 0.04);
 }
 
-.a4-editable-heading:focus {
-  background-color: rgba(11, 87, 208, 0.07);
-  box-shadow: 0 0 0 1.5px rgba(11, 87, 208, 0.35);
+.a4-editable-heading:focus,
+.a4-editable-heading:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 /* Structured automatic pages (Cover, Persetujuan, Pengesahan, Daftar Pustaka) keep exact layout while editable */
