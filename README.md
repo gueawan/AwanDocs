@@ -29,7 +29,7 @@
 
 **AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
-> **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (HP) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk HP dijadwalkan pada pembaruan mendatang.
+> **Catatan Dukungan Perangkat:** Untuk sementara, AwanDocs dirancang khusus untuk layar **Tablet dan Komputer/Laptop (lebar layar >= 768px)** agar pengalaman mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Perangkat dengan layar `< 768px` (Ponsel) akan menampilkan layar informasi khusus; dukungan antarmuka responsif untuk Ponsel dijadwalkan pada pembaruan mendatang.
 
 ### Kenapa dibikin ?
 ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS office masih ada yang kurang, yaitu **template**, iya template kayak makalah, skripsi, laporan praktikum, dll. Ada sih template bawaan mereka tapi kebanyakan orang jarang memakainya, nah disini lah alasan gue bikin Awandocs buat mengatasi hal itu, kan enak ya kalau ada template kita tinggal tulis terus hasil jadinya udah tertata rapi, atau pun bisa diedit manual kalau kurang.
