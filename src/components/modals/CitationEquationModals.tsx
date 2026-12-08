@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BookOpenCheck, Plus, Sigma, X } from 'lucide-react';
 import { BibliographyItem, CitationStyle } from '../../types/document';
 import { formatCitationInline, sortBibliography } from '../../utils/documentLogic';
+import { useI18n } from '../../i18n';
 
 /* 1. Equation Builder Modal */
 interface InsertEquationModalProps {
@@ -16,19 +17,13 @@ const MATH_SYMBOLS = [
   'α', 'β', 'γ', 'θ', 'λ', 'μ', 'σ', 'π', 'Δ', '∞', '²', '³',
 ];
 
-const EQUATION_PRESETS = [
-  { name: 'Regresi Linier', formula: 'Y = β₀ + β₁X₁ + β₂X₂ + ε' },
-  { name: 'Akurasi Klasifikasi', formula: 'Akurasi = (TP + TN) / (TP + TN + FP + FN) × 100%' },
-  { name: 'Standar Deviasi', formula: 'σ = √[ (1 / N) · ∑ (xᵢ − μ)² ]' },
-  { name: 'Jarak Euclidean', formula: 'd(p, q) = √[ ∑ (qᵢ − pᵢ)² ]' },
-];
-
 export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
   open,
   equationNumber,
   onClose,
   onInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [formula, setFormula] = useState('Y = β₀ + β₁X₁ + ε');
 
   useEffect(() => {
@@ -41,6 +36,19 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const equationPresets = [
+    { name: pick('Regresi Linier', 'Linear Regression'), formula: 'Y = β₀ + β₁X₁ + β₂X₂ + ε' },
+    {
+      name: pick('Akurasi Klasifikasi', 'Classification Accuracy'),
+      formula: pick(
+        'Akurasi = (TP + TN) / (TP + TN + FP + FN) × 100%',
+        'Accuracy = (TP + TN) / (TP + TN + FP + FN) × 100%'
+      ),
+    },
+    { name: pick('Standar Deviasi', 'Standard Deviation'), formula: 'σ = √[ (1 / N) · ∑ (xᵢ − μ)² ]' },
+    { name: pick('Jarak Euclidean', 'Euclidean Distance'), formula: 'd(p, q) = √[ ∑ (qᵢ − pᵢ)² ]' },
+  ];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +65,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
       className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
-      aria-label="Sisipkan Rumus Matematika"
+      aria-label={t('equation.ariaLabel')}
     >
       <div className="m3-modal-animate w-full max-w-lg max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]">
         {/* Fixed Header */}
@@ -68,17 +76,17 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[var(--m3-on-surface)]">
-                Sisipkan Rumus / Persamaan Ilmiah
+                {t('equation.title')}
               </h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                Nomor persamaan otomatis rata kanan: <strong>{equationNumber}</strong>
+                {t('equation.subtitlePrefix')} <strong>{equationNumber}</strong>
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup Rumus Matematika"
+            aria-label={t('equation.closeAria')}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -90,10 +98,10 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
           <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
             <div>
               <span className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">
-                Templat Rumus Populer
+                {t('equation.presets')}
               </span>
               <div className="flex flex-wrap gap-1.5">
-                {EQUATION_PRESETS.map((p) => (
+                {equationPresets.map((p) => (
                   <button
                     key={p.name}
                     type="button"
@@ -108,7 +116,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
 
             <div>
               <span className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">
-                Palet Simbol Ilmiah
+                {t('equation.symbols')}
               </span>
               <div className="flex flex-wrap gap-1">
                 {MATH_SYMBOLS.map((sym) => (
@@ -126,7 +134,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
 
             <div className="flex flex-col gap-1">
               <label htmlFor="eq-input" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                Ekspresi Persamaan
+                {t('equation.expression')}
               </label>
               <input
                 id="eq-input"
@@ -149,14 +157,14 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
               onClick={onClose}
               className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
             >
-              Batal
+              {t('modal.common.cancel')}
             </button>
             <button
               type="submit"
               className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Sigma className="w-4 h-4" />
-              Sisipkan Persamaan
+              {t('equation.submit')}
             </button>
           </div>
         </form>
@@ -185,6 +193,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
   onInsertExisting,
   onCreateAndInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [tab, setTab] = useState<'new' | 'existing'>('new');
   const [author, setAuthor] = useState('');
   const [year, setYear] = useState('2024');
@@ -208,7 +217,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
   const handleSubmitNew = (e: React.FormEvent) => {
     e.preventDefault();
     if (!author.trim() || !title.trim()) {
-      setError('Nama penulis dan judul referensi wajib diisi.');
+      setError(t('citation.requiredError'));
       return;
     }
     onCreateAndInsert(
@@ -216,7 +225,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
         author: author.trim(),
         year: year.trim() || String(new Date().getFullYear()),
         title: title.trim(),
-        publisher: publisher.trim() || 'Penerbit Akademik',
+        publisher: publisher.trim() || pick('Penerbit Akademik', 'Academic Publisher'),
       },
       citationStyle
     );
@@ -232,7 +241,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
       className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
-      aria-label="Sisipkan Sitasi Akademik"
+      aria-label={t('citation.ariaLabel')}
     >
       <div className="m3-modal-animate w-full max-w-xl max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]">
         {/* Fixed Header */}
@@ -243,17 +252,17 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[var(--m3-on-surface)]">
-                Sisipkan Sitasi &amp; Daftar Pustaka Otomatis
+                {t('citation.title')}
               </h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                Kutipan langsung masuk ke teks dan tersusun alfabetis di halaman DAFTAR PUSTAKA.
+                {t('citation.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup Sitasi Akademik"
+            aria-label={t('citation.closeAria')}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -273,7 +282,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                     : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
                 }`}
               >
-                Referensi Baru
+                {t('citation.tabNew')}
               </button>
               <button
                 type="button"
@@ -284,7 +293,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                     : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
                 }`}
               >
-                Dari Daftar Pustaka ({sortedBib.length})
+                {t('citation.tabExisting', { count: sortedBib.length })}
               </button>
             </div>
 
@@ -311,7 +320,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2 flex flex-col gap-1">
                   <label htmlFor="cit-author" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                    Penulis (contoh: Sugiyono)
+                    {t('citation.authorLabel')}
                   </label>
                   <input
                     id="cit-author"
@@ -327,7 +336,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="cit-year" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                    Tahun
+                    {t('citation.yearLabel')}
                   </label>
                   <input
                     id="cit-year"
@@ -342,7 +351,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
 
               <div className="flex flex-col gap-1">
                 <label htmlFor="cit-title" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                  Judul Buku / Artikel Jurnal
+                  {t('citation.titleLabel')}
                 </label>
                 <input
                   id="cit-title"
@@ -352,28 +361,31 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                     setTitle(e.target.value);
                     setError('');
                   }}
-                  placeholder="Metode Penelitian Kuantitatif, Kualitatif, dan R&D"
+                  placeholder={pick(
+                    'Metode Penelitian Kuantitatif, Kualitatif, dan R&D',
+                    'Quantitative, Qualitative, and R&D Research Methods'
+                  )}
                   className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 />
               </div>
 
               <div className="flex flex-col gap-1">
                 <label htmlFor="cit-pub" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                  Penerbit / Nama Jurnal
+                  {t('citation.publisherLabel')}
                 </label>
                 <input
                   id="cit-pub"
                   type="text"
                   value={publisher}
                   onChange={(e) => setPublisher(e.target.value)}
-                  placeholder="Alfabeta, Bandung"
+                  placeholder={pick('Alfabeta, Bandung', 'McGraw-Hill Education, New York')}
                   className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 />
               </div>
 
               {author.trim() && (
                 <div className="rounded-xl bg-[var(--m3-surface-container-low)] px-3.5 py-2 text-xs text-[var(--m3-on-surface-variant)]">
-                  Pratinjau kutipan teks:{' '}
+                  {t('citation.inlinePreview')}{' '}
                   <strong className="text-[var(--m3-primary)]">
                     {formatCitationInline(
                       { author: author.trim(), year: year.trim() || '2025' },
@@ -390,7 +402,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
             <div className="space-y-2">
               {sortedBib.length === 0 ? (
                 <p className="text-xs text-center text-[var(--m3-on-surface-variant)] py-8">
-                  Belum ada referensi tersimpan. Tambahkan melalui tab Referensi Baru.
+                  {t('citation.empty')}
                 </p>
               ) : (
                 sortedBib.map((item, idx) => {
@@ -417,7 +429,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
                         }}
                         className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold shrink-0 cursor-pointer"
                       >
-                        Sisipkan
+                        {t('modal.common.insert')}
                       </button>
                     </div>
                   );
@@ -434,7 +446,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            {tab === 'new' ? 'Batal' : 'Tutup'}
+            {tab === 'new' ? t('modal.common.cancel') : t('modal.common.close')}
           </button>
           {tab === 'new' && (
             <button
@@ -443,7 +455,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
               className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              Simpan &amp; Sisipkan Sitasi
+              {t('citation.submit')}
             </button>
           )}
         </div>

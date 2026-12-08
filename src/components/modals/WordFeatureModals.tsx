@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { MailMergeRecipient } from '../../types/document';
 import { PuebiIssue } from '../../utils/documentLogic';
+import { useI18n } from '../../i18n';
 export {
   buildChartHtml,
   buildChartSvgDataUrl,
@@ -49,6 +50,8 @@ const FeatureModalShell: React.FC<FeatureModalShellProps> = ({
   footer,
   children,
 }) => {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!open) return;
     const onEsc = (e: KeyboardEvent) => {
@@ -94,7 +97,7 @@ const FeatureModalShell: React.FC<FeatureModalShellProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Tutup ${title}`}
+            aria-label={t('modal.common.closeNamed', { title })}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -131,6 +134,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
   onInsertBookmark,
   onJumpToBookmark,
 }) => {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
 
@@ -138,7 +142,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
     e.preventDefault();
     const clean = name.trim();
     if (!clean) {
-      setError('Nama penanda (bookmark) wajib diisi.');
+      setError(t('bookmark.requiredError'));
       return;
     }
     onInsertBookmark(clean);
@@ -150,8 +154,8 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
   return (
     <FeatureModalShell
       open={open}
-      title="Penanda Bagian (Bookmark)"
-      subtitle="Tandai posisi penting pada naskah untuk lompat cepat saat menyunting."
+      title={t('bookmark.title')}
+      subtitle={t('bookmark.subtitle')}
       icon={<Bookmark className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={handleSubmit}
@@ -162,14 +166,14 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Bookmark className="w-4 h-4" />
-            Sisipkan Bookmark
+            {t('bookmark.submit')}
           </button>
         </>
       }
@@ -177,7 +181,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
       <div className="space-y-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="bm-name" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Nama Bookmark Baru
+            {t('bookmark.nameLabel')}
           </label>
           <input
             id="bm-name"
@@ -187,7 +191,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
               setName(e.target.value);
               setError('');
             }}
-            placeholder="Contoh: Definisi_Utama atau Tabel_Evaluasi"
+            placeholder={t('bookmark.namePlaceholder')}
             className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
           {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
@@ -195,11 +199,11 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
 
         <div className="space-y-1.5">
           <div className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Bookmark pada Bagian Ini ({existingBookmarks.length})
+            {t('bookmark.existing', { count: existingBookmarks.length })}
           </div>
           {existingBookmarks.length === 0 ? (
             <p className="text-xs text-[var(--m3-on-surface-variant)] bg-[var(--m3-surface-container-low)] rounded-xl p-3">
-              Belum ada bookmark pada bagian aktif.
+              {t('bookmark.empty')}
             </p>
           ) : (
             <div className="space-y-1.5">
@@ -217,7 +221,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
                     }}
                     className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
                   >
-                    Lompat
+                    {t('modal.common.jump')}
                   </button>
                 </div>
               ))}
@@ -229,7 +233,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
   );
 };
 
-/* 3. Insert Caption Modal (Referensi Tab) */
+/* 3. Insert Caption Modal (References Tab) */
 interface InsertCaptionModalProps {
   open: boolean;
   nextFigurePrefix: string;
@@ -251,11 +255,15 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
   onClose,
   onInsertCaption,
 }) => {
+  const { t, pick } = useI18n();
   const [kind, setKind] = useState<'gambar' | 'tabel' | 'persamaan'>('gambar');
   const [numberingMode, setNumberingMode] = useState<'sequential' | 'chapter'>('sequential');
-  const [label, setLabel] = useState('Ilustrasi Pendukung Penelitian');
+  const [label, setLabel] = useState(() =>
+    pick('Ilustrasi Pendukung Penelitian', 'Supporting Research Illustration')
+  );
 
   const cleanEqNum = nextEquationNumber.replace(/[()]/g, '') || '1.1';
+  const eqWord = pick('Persamaan', 'Equation');
   const prefix =
     kind === 'gambar'
       ? numberingMode === 'sequential'
@@ -265,19 +273,19 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
         ? numberingMode === 'sequential'
           ? nextSequentialTablePrefix
           : nextTablePrefix
-        : `Persamaan ${cleanEqNum}`;
+        : `${eqWord} ${cleanEqNum}`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onInsertCaption(kind, `${prefix} ${label.trim() || 'Keterangan'}`);
+    onInsertCaption(kind, `${prefix} ${label.trim() || pick('Keterangan', 'Caption')}`);
     onClose();
   };
 
   return (
     <FeatureModalShell
       open={open}
-      title="Sisipkan Keterangan (Caption) Otomatis"
-      subtitle="Nomor urut otomatis tersinkron ke Daftar Gambar atau Daftar Tabel."
+      title={t('caption.title')}
+      subtitle={t('caption.subtitle')}
       icon={<Tag className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={handleSubmit}
@@ -288,13 +296,13 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Sisipkan Caption
+            {t('caption.submit')}
           </button>
         </>
       }
@@ -311,7 +319,7 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
                   ? numberingMode === 'sequential'
                     ? nextSequentialTablePrefix
                     : nextTablePrefix
-                  : `Persamaan ${cleanEqNum}`;
+                  : `${eqWord} ${cleanEqNum}`;
             return (
               <button
                 key={k}
@@ -323,18 +331,24 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
                     : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)]'
                 }`}
               >
-                {k === 'gambar' ? `Gambar (${pfx})` : k === 'tabel' ? `Tabel (${pfx})` : `Persamaan (${cleanEqNum})`}
+                {k === 'gambar'
+                  ? pick(`Gambar (${pfx})`, `Figure (${pfx})`)
+                  : k === 'tabel'
+                    ? pick(`Tabel (${pfx})`, `Table (${pfx})`)
+                    : `${eqWord} (${cleanEqNum})`}
               </button>
             );
           })}
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Penomoran:</span>
+          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
+            {t('caption.numbering')}
+          </span>
           {(
             [
-              ['sequential', 'Berurutan (1, 2, 3)'],
-              ['chapter', 'Per Bab (1.1, 2.1)'],
+              ['sequential', t('caption.sequential')],
+              ['chapter', t('caption.byChapter')],
             ] as const
           ).map(([mode, lbl]) => (
             <button
@@ -354,7 +368,7 @@ export const InsertCaptionModal: React.FC<InsertCaptionModalProps> = ({
 
         <div className="flex flex-col gap-1">
           <label htmlFor="cap-text" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Teks Keterangan ({prefix})
+            {t('caption.textLabel', { prefix })}
           </label>
           <input
             id="cap-text"
@@ -385,6 +399,7 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
   onSaveRecipients,
   onInsertField,
 }) => {
+  const { t, pick } = useI18n();
   const [draft, setDraft] = useState<MailMergeRecipient[]>(recipients);
 
   useEffect(() => {
@@ -402,10 +417,10 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
       ...prev,
       {
         id: `mm-${Date.now()}`,
-        nama: 'Nama Penerima Baru',
+        nama: pick('Nama Penerima Baru', 'New Recipient Name'),
         nim: '210411100000',
-        prodi: 'Teknik Informatika',
-        keterangan: 'Keterangan',
+        prodi: pick('Teknik Informatika', 'Computer Science'),
+        keterangan: pick('Keterangan', 'Notes'),
       },
     ]);
   };
@@ -432,7 +447,7 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
         const cols = line.split(/[,;]/).map((c) => c.replace(/^"|"$/g, '').trim());
         return {
           id: `csv-${Date.now()}-${i}`,
-          nama: cols[0] || `Penerima ${i + 1}`,
+          nama: cols[0] || pick(`Penerima ${i + 1}`, `Recipient ${i + 1}`),
           nim: cols[1] || '-',
           prodi: cols[2] || '-',
           keterangan: cols[3] || '-',
@@ -447,8 +462,8 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
   return (
     <FeatureModalShell
       open={open}
-      title="Kelola Data Penerima Mail Merge"
-      subtitle="Gunakan placeholder {{Nama}}, {{NIM}}, {{Prodi}}, dan {{Keterangan}}, atau impor file CSV."
+      title={t('mailMerge.title')}
+      subtitle={t('mailMerge.subtitle')}
       icon={<Mail className="w-5 h-5" />}
       maxWidthClass="max-w-2xl"
       onClose={onClose}
@@ -461,10 +476,10 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
               onClick={handleAddRow}
               className="m3-tactile h-9 px-3.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" /> Tambah
+              <Plus className="w-3.5 h-3.5" /> {t('modal.common.add')}
             </button>
             <label className="m3-tactile h-9 px-3.5 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer hover:bg-[var(--m3-surface-container-high)]">
-              Impor CSV
+              {t('mailMerge.importCsv')}
               <input type="file" accept=".csv,.txt" onChange={handleImportCsv} className="hidden" />
             </label>
           </div>
@@ -473,13 +488,13 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Simpan Data ({draft.length})
+            {t('mailMerge.saveData', { count: draft.length })}
           </button>
         </>
       }
@@ -487,7 +502,7 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-1.5 pb-2 border-b border-[var(--m3-outline-variant)]">
           <span className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mr-1">
-            Sisipkan Field Cepat:
+            {t('mailMerge.quickFields')}
           </span>
           {['{{Nama}}', '{{NIM}}', '{{Prodi}}', '{{Keterangan}}'].map((tag) => (
             <button
@@ -509,41 +524,41 @@ export const MailMergeModal: React.FC<MailMergeModalProps> = ({
             >
               <input
                 type="text"
-                aria-label={`Nama penerima ${idx + 1}`}
+                aria-label={pick(`Nama penerima ${idx + 1}`, `Recipient ${idx + 1} name`)}
                 value={rec.nama}
                 onChange={(e) => handleUpdate(rec.id, 'nama', e.target.value)}
-                placeholder="Nama"
+                placeholder={pick('Nama', 'Name')}
                 className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 text-xs text-[var(--m3-on-surface)]"
               />
               <input
                 type="text"
-                aria-label={`NIM penerima ${idx + 1}`}
+                aria-label={pick(`NIM penerima ${idx + 1}`, `Recipient ${idx + 1} ID`)}
                 value={rec.nim}
                 onChange={(e) => handleUpdate(rec.id, 'nim', e.target.value)}
-                placeholder="NIM"
+                placeholder={pick('NIM', 'ID')}
                 className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 text-xs font-mono text-[var(--m3-on-surface)]"
               />
               <input
                 type="text"
-                aria-label={`Prodi penerima ${idx + 1}`}
+                aria-label={pick(`Prodi penerima ${idx + 1}`, `Recipient ${idx + 1} program`)}
                 value={rec.prodi}
                 onChange={(e) => handleUpdate(rec.id, 'prodi', e.target.value)}
-                placeholder="Prodi"
+                placeholder={pick('Prodi', 'Program')}
                 className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 text-xs text-[var(--m3-on-surface)]"
               />
               <input
                 type="text"
-                aria-label={`Keterangan penerima ${idx + 1}`}
+                aria-label={pick(`Keterangan penerima ${idx + 1}`, `Recipient ${idx + 1} notes`)}
                 value={rec.keterangan}
                 onChange={(e) => handleUpdate(rec.id, 'keterangan', e.target.value)}
-                placeholder="Keterangan"
+                placeholder={pick('Keterangan', 'Notes')}
                 className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2 text-xs text-[var(--m3-on-surface)]"
               />
               <button
                 type="button"
                 disabled={draft.length <= 1}
                 onClick={() => setDraft((prev) => prev.filter((item) => item.id !== rec.id))}
-                aria-label={`Hapus penerima ${idx + 1}`}
+                aria-label={pick(`Hapus penerima ${idx + 1}`, `Remove recipient ${idx + 1}`)}
                 className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-30 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -574,11 +589,13 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
   onFixOne,
   onFixAll,
 }) => {
+  const { t } = useI18n();
+
   return (
     <FeatureModalShell
       open={open}
-      title="Pemeriksa Ejaan & PUEBI Dasar"
-      subtitle={`Memindai bagian "${sectionTitle}" untuk spasi ganda, kapitalisasi kalimat, dan kata baku KBBI.`}
+      title={t('spellCheck.title')}
+      subtitle={t('spellCheck.subtitle', { section: sectionTitle })}
       icon={<SpellCheck className="w-5 h-5" />}
       onClose={onClose}
       footer={
@@ -589,7 +606,7 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
               onClick={onFixAll}
               className="m3-tactile mr-auto h-9 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
             >
-              Perbaiki Semua ({issues.length})
+              {t('spellCheck.fixAll', { count: issues.length })}
             </button>
           )}
           <button
@@ -597,7 +614,7 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Tutup
+            {t('modal.common.close')}
           </button>
         </>
       }
@@ -606,10 +623,10 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
         <div className="rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] p-6 text-center space-y-2">
           <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
           <div className="text-sm font-bold text-[var(--m3-on-surface)]">
-            Tidak ditemukan masalah ejaan dasar
+            {t('spellCheck.cleanTitle')}
           </div>
           <p className="text-xs text-[var(--m3-on-surface-variant)]">
-            Spasi, huruf kapital awal kalimat, dan daftar kata baku KBBI pada bagian ini sudah bersih.
+            {t('spellCheck.cleanDesc')}
           </p>
         </div>
       ) : (
@@ -622,11 +639,11 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
               <div className="min-w-0">
                 <div className="text-xs font-semibold text-[var(--m3-on-surface)] flex items-center gap-2 flex-wrap">
                   <span className="px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 font-mono">
-                    {issue.original === '  ' ? '[Spasi Ganda]' : issue.original}
+                    {issue.original === '  ' ? t('spellCheck.doubleSpace') : issue.original}
                   </span>
                   <span className="text-[var(--m3-on-surface-variant)]">-&gt;</span>
                   <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-mono">
-                    {issue.suggestion === ' ' ? '[1 Spasi]' : issue.suggestion}
+                    {issue.suggestion === ' ' ? t('spellCheck.singleSpace') : issue.suggestion}
                   </span>
                 </div>
                 <div className="text-[11px] text-[var(--m3-on-surface-variant)] mt-1">
@@ -638,7 +655,7 @@ export const SpellCheckModal: React.FC<SpellCheckModalProps> = ({
                 onClick={() => onFixOne(issue)}
                 className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold shrink-0 cursor-pointer"
               >
-                Ganti
+                {t('modal.common.replace')}
               </button>
             </div>
           ))}
@@ -655,34 +672,50 @@ interface HelpShortcutsModalProps {
   onClose: () => void;
 }
 
-const SHORTCUT_ITEMS = [
-  ['Ctrl + B / I / U', 'Tebal, Miring, Garis Bawah teks terpilih'],
-  ['Ctrl + Z / Y', 'Undo dan Redo penyuntingan'],
-  ['Ctrl + F / H', 'Buka Cari & Ganti teks pada bagian aktif'],
-  ['Ctrl + K', 'Sisipkan Hyperlink pada teks terpilih'],
-  ['Ctrl + A', 'Pilih seluruh teks pada editor kertas aktif'],
-  ['Ctrl + Enter', 'Sisipkan Pemisah Halaman (Page Break)'],
-  ['Alt + Q', 'Fokus ke kotak Pencarian Cepat Alat & Teks di Top Bar'],
-  ['Tab / Shift + Tab', 'Indentasi baris di dalam editor manual'],
-  ['Escape', 'Keluar dari Focus Mode, Mode Baca, atau tutup modal/menu'],
-];
-
 export const HelpShortcutsModal: React.FC<HelpShortcutsModalProps> = ({
   open,
   initialTab = 'shortcuts',
   onClose,
 }) => {
+  const { isEn, t, pick } = useI18n();
   const [tab, setTab] = useState<'shortcuts' | 'guide'>(initialTab);
 
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
 
+  const shortcutItems: Array<[string, string]> = isEn
+    ? [
+        ['Ctrl + B / I / U', 'Bold, Italic, Underline selected text'],
+        ['Ctrl + Z / Y', 'Undo and Redo editing changes'],
+        ['Ctrl + F / H', 'Open Find & Replace in the active section'],
+        ['Ctrl + K', 'Insert Hyperlink on selected text'],
+        ['Ctrl + A', 'Select all text in the active page editor'],
+        ['Ctrl + Enter', 'Insert a Page Break'],
+        ['Alt + Q', 'Focus the Quick Search bar in the Top Bar'],
+        ['Tab / Shift + Tab', 'Indent / outdent lines in the editor'],
+        ['Escape', 'Exit Focus Mode, Read Mode, or close modal/menu'],
+      ]
+    : [
+        ['Ctrl + B / I / U', 'Tebal, Miring, Garis Bawah teks terpilih'],
+        ['Ctrl + Z / Y', 'Undo dan Redo penyuntingan'],
+        ['Ctrl + F / H', 'Buka Cari & Ganti teks pada bagian aktif'],
+        ['Ctrl + K', 'Sisipkan Hyperlink pada teks terpilih'],
+        ['Ctrl + A', 'Pilih seluruh teks pada editor kertas aktif'],
+        ['Ctrl + Enter', 'Sisipkan Pemisah Halaman (Page Break)'],
+        ['Alt + Q', 'Fokus ke kotak Pencarian Cepat Alat & Teks di Top Bar'],
+        ['Tab / Shift + Tab', 'Indentasi baris di dalam editor manual'],
+        ['Escape', 'Keluar dari Focus Mode, Mode Baca, atau tutup modal/menu'],
+      ];
+
   return (
     <FeatureModalShell
       open={open}
-      title="Bantuan & Pintasan Keyboard AwanDocs"
-      subtitle="Referensi cepat pintasan penyuntingan dan panduan fitur pengolah kata AwanDocs."
+      title={pick('Bantuan & Pintasan Keyboard AwanDocs', 'AwanDocs Help & Keyboard Shortcuts')}
+      subtitle={pick(
+        'Referensi cepat pintasan penyuntingan dan panduan fitur pengolah kata AwanDocs.',
+        'Quick reference for editing shortcuts and AwanDocs word processor features.'
+      )}
       icon={tab === 'shortcuts' ? <Keyboard className="w-5 h-5" /> : <BookOpen className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
@@ -692,7 +725,7 @@ export const HelpShortcutsModal: React.FC<HelpShortcutsModalProps> = ({
           onClick={onClose}
           className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
         >
-          Tutup
+          {t('modal.common.close')}
         </button>
       }
     >
@@ -707,7 +740,7 @@ export const HelpShortcutsModal: React.FC<HelpShortcutsModalProps> = ({
                 : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
             }`}
           >
-            Pintasan Keyboard
+            {t('help.nav.shortcuts')}
           </button>
           <button
             type="button"
@@ -718,13 +751,13 @@ export const HelpShortcutsModal: React.FC<HelpShortcutsModalProps> = ({
                 : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
             }`}
           >
-            Panduan Cepat
+            {pick('Panduan Cepat', 'Quick Guide')}
           </button>
         </div>
 
         {tab === 'shortcuts' ? (
           <div className="divide-y divide-[var(--m3-outline-variant)] rounded-2xl border border-[var(--m3-outline-variant)] overflow-hidden">
-            {SHORTCUT_ITEMS.map(([keys, desc]) => (
+            {shortcutItems.map(([keys, desc]) => (
               <div
                 key={keys}
                 className="flex items-center justify-between gap-4 px-3.5 py-2.5 bg-[var(--m3-surface-container-low)] text-xs"
@@ -740,26 +773,56 @@ export const HelpShortcutsModal: React.FC<HelpShortcutsModalProps> = ({
           <div className="space-y-3 text-xs leading-relaxed text-[var(--m3-on-surface)]">
             <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
               <div className="font-bold text-[var(--m3-primary)] mb-1">
-                1. Mode Template vs Mode Manual Word
+                {pick('1. Mode Template vs Mode Manual Word', '1. Template Mode vs Manual Word Mode')}
               </div>
               <p className="text-[var(--m3-on-surface-variant)]">
-                Gunakan tombol <strong>Form Metadata Otomatis</strong> di tab <strong>Desain</strong> untuk mengisi metadata resmi (Cover, Pengesahan, Abstrak, Daftar Pustaka) serta memilih set gaya dokumen. Pada bagian isi bab, ketik dan format langsung di atas kertas melalui tab <strong>Beranda</strong> atau <strong>Sisipkan</strong> layaknya Microsoft Word desktop.
+                {isEn ? (
+                  <>
+                    Use the <strong>Auto Metadata Form</strong> button on the <strong>Design</strong> tab to fill in official metadata (Cover, Approval, Abstract, Bibliography) and choose document style sets. In chapter body sections, type and format directly on the page via the <strong>Home</strong> or <strong>Insert</strong> tabs just like desktop Microsoft Word.
+                  </>
+                ) : (
+                  <>
+                    Gunakan tombol <strong>Form Metadata Otomatis</strong> di tab <strong>Desain</strong> untuk mengisi metadata resmi (Cover, Pengesahan, Abstrak, Daftar Pustaka) serta memilih set gaya dokumen. Pada bagian isi bab, ketik dan format langsung di atas kertas melalui tab <strong>Beranda</strong> atau <strong>Sisipkan</strong> layaknya Microsoft Word desktop.
+                  </>
+                )}
               </p>
             </div>
             <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
               <div className="font-bold text-[var(--m3-primary)] mb-1">
-                2. Preset Naskah Soal Ujian 2 Kolom &amp; Mail Merge
+                {pick(
+                  '2. Preset Naskah Soal Ujian 2 Kolom & Mail Merge',
+                  '2. 2-Column Exam Paper Preset & Mail Merge'
+                )}
               </div>
               <p className="text-[var(--m3-on-surface-variant)]">
-                Pilih <strong>File &gt; Baru dari Preset &gt; Naskah Soal Ujian (2 Kolom)</strong> untuk membuat soal dengan kop 1 kolom penuh dan butir soal 2 kolom kiri-kanan. Gunakan tab <strong>Surat</strong> untuk mengelola penerima dan mencetak surat/kartu massal secara otomatis.
+                {isEn ? (
+                  <>
+                    Choose <strong>File &gt; New &gt; Exam Paper (2 Columns)</strong> to create an exam with a full-width 1-column letterhead and 2-column questions. Use the <strong>Mailings</strong> tab to manage recipients and batch-print personalized letters or cards automatically.
+                  </>
+                ) : (
+                  <>
+                    Pilih <strong>File &gt; Baru dari Preset &gt; Naskah Soal Ujian (2 Kolom)</strong> untuk membuat soal dengan kop 1 kolom penuh dan butir soal 2 kolom kiri-kanan. Gunakan tab <strong>Surat</strong> untuk mengelola penerima dan mencetak surat/kartu massal secara otomatis.
+                  </>
+                )}
               </p>
             </div>
             <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
               <div className="font-bold text-[var(--m3-primary)] mb-1">
-                3. Pemeriksaan Ejaan PUEBI, Track Changes &amp; Ekspor
+                {pick(
+                  '3. Pemeriksaan Ejaan PUEBI, Track Changes & Ekspor',
+                  '3. Spelling Check, Track Changes & Export'
+                )}
               </div>
               <p className="text-[var(--m3-on-surface-variant)]">
-                Aktifkan <strong>Ejaan &amp; PUEBI</strong>, <strong>Baca Lantang</strong>, <strong>Komentar Revisi</strong>, dan <strong>Track Changes</strong> di tab <strong>Tinjauan</strong>. Simpan cadangan proyek ke <code>.json</code> atau ekspor langsung ke <code>.DOCX</code> dan cetak PDF.
+                {isEn ? (
+                  <>
+                    Use <strong>Spelling &amp; Proofing</strong>, <strong>Read Aloud</strong>, <strong>Review Comments</strong>, and <strong>Track Changes</strong> on the <strong>Review</strong> tab. Save project backups as <code>.json</code> or export directly to <code>.DOCX</code> and print-ready PDF.
+                  </>
+                ) : (
+                  <>
+                    Aktifkan <strong>Ejaan &amp; PUEBI</strong>, <strong>Baca Lantang</strong>, <strong>Komentar Revisi</strong>, dan <strong>Track Changes</strong> di tab <strong>Tinjauan</strong>. Simpan cadangan proyek ke <code>.json</code> atau ekspor langsung ke <code>.DOCX</code> dan cetak PDF.
+                  </>
+                )}
               </p>
             </div>
           </div>

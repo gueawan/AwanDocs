@@ -9,6 +9,7 @@ import {
   PaperSizeKind,
 } from '../../types/document';
 import { formatCmFromMm, PAPER_SIZES_MM } from '../../utils/documentLogic';
+import { useI18n } from '../../i18n';
 
 interface PageSetupModalProps {
   open: boolean;
@@ -18,12 +19,6 @@ interface PageSetupModalProps {
   onSave: (nextSetup: PageSetupConfig, nextCitationStyle: CitationStyle) => void;
 }
 
-const MARGIN_PRESETS = [
-  { label: 'Skripsi (4-4-3-3 cm)', top: 4, left: 4, bottom: 3, right: 3 },
-  { label: 'Makalah (3-3-3-3 cm)', top: 3, left: 3, bottom: 3, right: 3 },
-  { label: 'Normal (2,54 cm)', top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 },
-];
-
 export const PageSetupModal: React.FC<PageSetupModalProps> = ({
   open,
   pageSetup,
@@ -31,6 +26,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { t, pick } = useI18n();
   const [draft, setDraft] = useState<PageSetupConfig>(pageSetup);
   const [draftCitation, setDraftCitation] = useState<CitationStyle>(citationStyle);
 
@@ -52,6 +48,12 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
   if (!open) return null;
 
+  const marginPresets = [
+    { label: pick('Skripsi (4-4-3-3 cm)', 'Thesis (4-4-3-3 cm)'), top: 4, left: 4, bottom: 3, right: 3 },
+    { label: pick('Makalah (3-3-3-3 cm)', 'Paper (3-3-3-3 cm)'), top: 3, left: 3, bottom: 3, right: 3 },
+    { label: pick('Normal (2,54 cm)', 'Normal (2.54 cm)'), top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 },
+  ];
+
   const setMargin = (key: keyof PageSetupConfig['margins'], val: string) => {
     const parsed = parseFloat(val);
     const clamped = Number.isFinite(parsed) ? Math.min(8, Math.max(1, parsed)) : 3;
@@ -72,7 +74,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
       className="no-print m3-backdrop-animate fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/40"
       role="dialog"
       aria-modal="true"
-      aria-label="Page Setup dan Tata Letak Halaman"
+      aria-label={t('pageSetup.ariaLabel')}
     >
       <div className="m3-modal-animate w-full max-w-xl max-h-[calc(100dvh-1.5rem)] flex flex-col overflow-hidden rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]">
         {/* Fixed Header */}
@@ -83,17 +85,17 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-base font-bold text-[var(--m3-on-surface)]">
-                Pengaturan Tata Letak Halaman
+                {t('pageSetup.title')}
               </h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                Ukuran kertas, orientasi, kolom, margin, dan penomoran halaman tersinkron ke .DOCX &amp; PDF.
+                {t('pageSetup.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup Tata Letak Halaman"
+            aria-label={t('pageSetup.closeAria')}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -134,12 +136,12 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
             {/* Orientation & Page Numbering */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <span className="block text-xs font-bold mb-1.5">Orientasi Halaman</span>
+                <span className="block text-xs font-bold mb-1.5">{t('pageSetup.orientation')}</span>
                 <div className="grid grid-cols-2 gap-2">
                   {(
                     [
-                      { id: 'portrait' as PageOrientation, label: 'Portrait', Icon: RectangleVertical },
-                      { id: 'landscape' as PageOrientation, label: 'Landscape', Icon: RectangleHorizontal },
+                      { id: 'portrait' as PageOrientation, label: t('pageSetup.portrait'), Icon: RectangleVertical },
+                      { id: 'landscape' as PageOrientation, label: t('pageSetup.landscape'), Icon: RectangleHorizontal },
                     ]
                   ).map(({ id, label, Icon }) => (
                     <button
@@ -161,7 +163,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
               <div>
                 <label htmlFor="modal-numbering" className="block text-xs font-bold mb-1.5">
-                  Penomoran Halaman
+                  {t('pageSetup.numbering')}
                 </label>
                 <select
                   id="modal-numbering"
@@ -174,22 +176,22 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
                   }
                   className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs font-semibold text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                 >
-                  <option value="academic">Akademik (Romawi i, ii &amp; Angka 1, 2)</option>
-                  <option value="arabic">Semua Angka (1, 2, 3)</option>
-                  <option value="roman">Semua Romawi (i, ii, iii)</option>
+                  <option value="academic">{t('pageSetup.numbering.academic')}</option>
+                  <option value="arabic">{t('pageSetup.numbering.arabic')}</option>
+                  <option value="roman">{t('pageSetup.numbering.roman')}</option>
                 </select>
               </div>
             </div>
 
             {/* Column Layout Selector */}
             <div>
-              <span className="block text-xs font-bold mb-1.5">Tata Letak Kolom Teks</span>
+              <span className="block text-xs font-bold mb-1.5">{t('pageSetup.columns')}</span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
-                    { id: 1 as ColumnLayout, label: '1 Kolom', Icon: Square },
-                    { id: 2 as ColumnLayout, label: '2 Kolom', Icon: Columns2 },
-                    { id: 3 as ColumnLayout, label: '3 Kolom', Icon: Columns3 },
+                    { id: 1 as ColumnLayout, label: t('pageSetup.col1'), Icon: Square },
+                    { id: 2 as ColumnLayout, label: t('pageSetup.col2'), Icon: Columns2 },
+                    { id: 3 as ColumnLayout, label: t('pageSetup.col3'), Icon: Columns3 },
                   ]
                 ).map(({ id, label, Icon }) => (
                   <button
@@ -211,9 +213,9 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
             {/* Margin Presets */}
             <div>
-              <span className="block text-xs font-bold mb-2">Preset Margin Akademik</span>
+              <span className="block text-xs font-bold mb-2">{t('pageSetup.marginPresets')}</span>
               <div className="flex flex-wrap gap-2">
-                {MARGIN_PRESETS.map((preset) => {
+                {marginPresets.map((preset) => {
                   const active =
                     Math.abs(draft.margins.top - preset.top) < 0.05 &&
                     Math.abs(draft.margins.left - preset.left) < 0.05 &&
@@ -251,10 +253,10 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {(
                 [
-                  ['top', 'Atas (cm)'],
-                  ['left', 'Kiri (cm)'],
-                  ['bottom', 'Bawah (cm)'],
-                  ['right', 'Kanan (cm)'],
+                  ['top', t('pageSetup.margin.top')],
+                  ['left', t('pageSetup.margin.left')],
+                  ['bottom', t('pageSetup.margin.bottom')],
+                  ['right', t('pageSetup.margin.right')],
                 ] as const
               ).map(([field, label]) => (
                 <div key={field} className="flex flex-col gap-1">
@@ -281,9 +283,9 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
             {/* Citation Style Preference */}
             <div className="pt-2 border-t border-[var(--m3-outline-variant)] flex flex-wrap items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-bold">Gaya Sitasi &amp; Daftar Pustaka</div>
+                <div className="text-xs font-bold">{t('pageSetup.citationStyle')}</div>
                 <div className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                  Format standar kutipan teks dan penyusunan Daftar Pustaka otomatis
+                  {t('pageSetup.citationStyleDesc')}
                 </div>
               </div>
               <div className="inline-flex rounded-full border border-[var(--m3-outline-variant)] overflow-hidden h-9">
@@ -312,13 +314,13 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
               onClick={onClose}
               className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
             >
-              Batal
+              {t('modal.common.cancel')}
             </button>
             <button
               type="submit"
               className="m3-tactile h-9 px-6 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
             >
-              Terapkan Tata Letak
+              {t('pageSetup.apply')}
             </button>
           </div>
         </form>

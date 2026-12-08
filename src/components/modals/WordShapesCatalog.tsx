@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type ShapeCategoryId =
   | 'Basic Shapes'
@@ -1514,6 +1515,7 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
   onOpenDrawingCanvas,
   onOpenFreeform,
 }) => {
+  const { t, pick } = useI18n();
   const [query, setQuery] = useState('');
   const [recentIds, setRecentIds] = useState<ExtendedShapeKind[]>(() => loadRecentShapes());
 
@@ -1559,15 +1561,15 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari bentuk (Flowchart, Panah, Bintang...)"
-            aria-label="Cari bentuk SVG"
+            placeholder={t('shapes.searchPlaceholder')}
+            aria-label={t('shapes.searchAria')}
             className="flex-1 min-w-0 bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              aria-label="Bersihkan pencarian bentuk"
+              aria-label={t('shapes.clearSearchAria')}
               className="text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
@@ -1581,15 +1583,15 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
         {!q && recentDefs.length > 0 && (
           <div>
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-0.5 mb-1.5">
-              Baru Digunakan (Recently Used)
+              {t('shapes.recentlyUsed')}
             </div>
             <div className="grid grid-cols-10 gap-1">
               {recentDefs.map((item) => (
                 <button
                   key={`rec-${item.id}`}
                   type="button"
-                  title={`${item.label} (${item.enLabel})`}
-                  aria-label={`${item.label} (${item.enLabel})`}
+                  title={pick(`${item.label} (${item.enLabel})`, item.enLabel)}
+                  aria-label={pick(`${item.label} (${item.enLabel})`, item.enLabel)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handlePick(item)}
                   className="m3-tactile h-7 w-7 rounded-md border border-transparent hover:border-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center text-[var(--m3-on-surface)] hover:text-[var(--m3-primary)] cursor-pointer transition-colors"
@@ -1604,15 +1606,15 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
         {filteredByCategory.map((group) => (
           <div key={group.id}>
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-0.5 mb-1.5">
-              {group.label}
+              {pick(group.label, group.id)}
             </div>
             <div className="grid grid-cols-10 gap-1">
               {group.items.map((item) => (
                 <button
                   key={item.id}
                   type="button"
-                  title={`${item.label} (${item.enLabel})`}
-                  aria-label={`${item.label} (${item.enLabel})`}
+                  title={pick(`${item.label} (${item.enLabel})`, item.enLabel)}
+                  aria-label={pick(`${item.label} (${item.enLabel})`, item.enLabel)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handlePick(item)}
                   className="m3-tactile h-7 w-7 rounded-md border border-transparent hover:border-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center text-[var(--m3-on-surface)] hover:text-[var(--m3-primary)] cursor-pointer transition-colors"
@@ -1626,7 +1628,7 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
 
         {filteredByCategory.length === 0 && (
           <div className="py-6 text-center text-xs text-[var(--m3-on-surface-variant)]">
-            Tidak ditemukan bentuk untuk &ldquo;{query}&rdquo;.
+            {t('shapes.noResults', { query })}
           </div>
         )}
       </div>
@@ -1639,7 +1641,7 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
           className="m3-tactile w-full h-9 px-3 rounded-xl bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] border border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] text-xs font-semibold text-[var(--m3-primary)] flex items-center justify-center gap-2 cursor-pointer"
         >
           <Frame className="w-4 h-4 shrink-0" />
-          <span>Kanvas Gambar Baru (New Drawing Canvas)</span>
+          <span>{t('shapes.newCanvas')}</span>
         </button>
       </div>
     </div>
@@ -1685,6 +1687,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [title, setTitle] = useState('');
   const [items, setItems] = useState<CanvasShapeNode[]>(DEFAULT_CANVAS_ITEMS);
   const [selectedId, setSelectedId] = useState<string | null>('c3');
@@ -1825,7 +1828,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
       className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
-      aria-label="Kanvas Gambar Terpadu"
+      aria-label={t('canvas.aria')}
     >
       <div className="m3-modal-animate w-full max-w-[820px] max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]">
         <div className="shrink-0 px-5 py-3.5 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between gap-3">
@@ -1834,16 +1837,16 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
               <Frame className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold">Kanvas Gambar Baru (Drawing Canvas)</h3>
+              <h3 className="text-sm sm:text-base font-bold">{t('canvas.title')}</h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)] truncate">
-                Susun beberapa bentuk, panah, dan bagan alir dalam satu bingkai terpadu yang rapi saat diekspor ke Word.
+                {t('canvas.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup Kanvas Gambar"
+            aria-label={t('canvas.closeAria')}
             className="m3-tactile h-9 w-9 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -1854,7 +1857,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
           {/* Quick Shape Adder Strip */}
           <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
             <span className="text-[11px] font-bold text-[var(--m3-on-surface-variant)] px-1 flex items-center gap-1">
-              <Plus className="w-3.5 h-3.5" /> Tambah Bentuk:
+              <Plus className="w-3.5 h-3.5" /> {t('canvas.addShape')}
             </span>
             {QUICK_CANVAS_SHAPES.map((k) => {
               const def = resolveShapeDef(k);
@@ -1862,7 +1865,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                 <button
                   key={k}
                   type="button"
-                  title={`Tambah ${def.label}`}
+                  title={t('canvas.addShapeTitle', { label: pick(def.label, def.enLabel) })}
                   onClick={() => addShapeToCanvas(k)}
                   className="m3-tactile h-8 w-8 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center text-[var(--m3-on-surface)] cursor-pointer"
                 >
@@ -1977,46 +1980,46 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                     type="text"
                     value={selected.text}
                     onChange={(e) => updateSelected({ text: e.target.value })}
-                    placeholder="Teks dalam bentuk..."
-                    aria-label="Teks bentuk terpilih"
+                    placeholder={t('canvas.shapeTextPlaceholder')}
+                    aria-label={t('canvas.shapeTextAria')}
                     className="flex-1 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5 text-xs"
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)]">Isi:</span>
+                  <span className="text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)]">{t('canvas.fillLabel')}</span>
                   {CANVAS_FILL_SWATCHES.map((hex) => (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => updateSelected({ fill: hex })}
-                      aria-label={`Warna isi ${hex}`}
+                      aria-label={t('canvas.fillAria', { hex })}
                       className={`w-5 h-5 rounded-full border cursor-pointer ${selected.fill === hex ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/20'}`}
                       style={{ backgroundColor: hex }}
                     />
                   ))}
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)]">Garis:</span>
+                  <span className="text-[10.5px] font-semibold text-[var(--m3-on-surface-variant)]">{t('canvas.strokeLabel')}</span>
                   {CANVAS_STROKE_SWATCHES.map((hex) => (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => updateSelected({ stroke: hex })}
-                      aria-label={`Warna garis ${hex}`}
+                      aria-label={t('canvas.strokeAria', { hex })}
                       className={`w-5 h-5 rounded-full border cursor-pointer ${selected.stroke === hex ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/20'}`}
                       style={{ backgroundColor: hex }}
                     />
                   ))}
                 </div>
                 <select
-                  aria-label="Gaya garis"
+                  aria-label={t('canvas.dashAria')}
                   value={selected.dashStyle}
                   onChange={(e) => updateSelected({ dashStyle: e.target.value as ShapeDashStyle })}
                   className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2 text-xs font-semibold cursor-pointer"
                 >
-                  <option value="solid">Solid</option>
-                  <option value="dashed">Putus-putus</option>
-                  <option value="dotted">Titik-titik</option>
+                  <option value="solid">{t('canvas.dashSolid')}</option>
+                  <option value="dashed">{t('canvas.dashDashed')}</option>
+                  <option value="dotted">{t('canvas.dashDotted')}</option>
                 </select>
                 <button
                   type="button"
@@ -2026,26 +2029,26 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
                   }}
                   className="m3-tactile h-8 px-2.5 rounded-lg border border-red-200 dark:border-red-800/70 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Hapus
+                  <Trash2 className="w-3.5 h-3.5" /> {t('common.delete')}
                 </button>
               </>
             ) : (
               <span className="text-xs text-[var(--m3-on-surface-variant)]">
-                Klik bentuk di kanvas untuk menggeser, menarik sudut kanan bawah untuk mengubah ukuran, atau menyunting teks dan warnanya.
+                {t('canvas.hint')}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2">
             <label htmlFor="canvas-caption" className="text-xs font-semibold text-[var(--m3-on-surface-variant)] shrink-0">
-              Caption Opsional:
+              {t('canvas.captionLabel')}
             </label>
             <input
               id="canvas-caption"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="Misal: Gambar 1.1 Diagram Alir Sistem"
+              placeholder={t('canvas.captionPlaceholder')}
               className="flex-1 h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3 text-xs"
             />
           </div>
@@ -2053,7 +2056,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
 
         <div className="shrink-0 px-5 py-3 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-between gap-2">
           <span className="text-[11px] text-[var(--m3-on-surface-variant)]">
-            {items.length} bentuk dalam kanvas terpadu
+            {t('canvas.countLabel', { count: items.length })}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -2061,7 +2064,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
               onClick={onClose}
               className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
             >
-              Batal
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -2069,7 +2072,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
               className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Shapes className="w-4 h-4" />
-              {initialConfig ? 'Perbarui Kanvas' : 'Sisipkan Kanvas'}
+              {initialConfig ? t('canvas.updateBtn') : t('canvas.insertBtn')}
             </button>
           </div>
         </div>
@@ -2090,6 +2093,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t } = useI18n();
   const [strokes, setStrokes] = useState<Array<{ color: string; width: number; pts: Array<[number, number]> }>>([]);
   const [strokeColor, setStrokeColor] = useState('#0B57D0');
   const [strokeWidth, setStrokeWidth] = useState(3);
@@ -2162,7 +2166,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
       className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
-      aria-label="Gambar Bebas Scribble"
+      aria-label={t('freeform.aria')}
     >
       <div className="m3-modal-animate w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]">
         <div className="shrink-0 px-5 py-3.5 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
@@ -2171,11 +2175,11 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
               <PenTool className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold">Gambar Bebas (Freeform / Scribble)</h3>
-              <p className="text-[11px] text-[var(--m3-on-surface-variant)]">Tarik mouse atau stylus di papan putih di bawah.</p>
+              <h3 className="text-sm font-bold">{t('freeform.title')}</h3>
+              <p className="text-[11px] text-[var(--m3-on-surface-variant)]">{t('freeform.subtitle')}</p>
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] cursor-pointer">
+          <button type="button" onClick={onClose} aria-label={t('common.close')} className="h-8 w-8 rounded-full flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -2188,7 +2192,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
                   key={c}
                   type="button"
                   onClick={() => setStrokeColor(c)}
-                  aria-label={`Warna pena ${c}`}
+                  aria-label={t('freeform.penColorAria', { hex: c })}
                   className={`w-6 h-6 rounded-full border cursor-pointer ${strokeColor === c ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1' : 'border-black/20'}`}
                   style={{ backgroundColor: c }}
                 />
@@ -2196,21 +2200,21 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
             </div>
             <div className="flex items-center gap-2">
               <select
-                aria-label="Ketebalan garis"
+                aria-label={t('freeform.strokeWidthAria')}
                 value={strokeWidth}
                 onChange={(e) => setStrokeWidth(Number(e.target.value))}
                 className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs font-semibold cursor-pointer"
               >
-                <option value={1.5}>Tipis (1.5px)</option>
-                <option value={3}>Sedang (3px)</option>
-                <option value={5}>Tebal (5px)</option>
+                <option value={1.5}>{t('freeform.thin')}</option>
+                <option value={3}>{t('freeform.medium')}</option>
+                <option value={5}>{t('freeform.thick')}</option>
               </select>
               <button
                 type="button"
                 onClick={() => setStrokes([])}
                 className="m3-tactile h-8 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Eraser className="w-3.5 h-3.5" /> Bersihkan
+                <Eraser className="w-3.5 h-3.5" /> {t('freeform.clear')}
               </button>
             </div>
           </div>
@@ -2242,7 +2246,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
 
         <div className="shrink-0 px-5 py-3 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex justify-end gap-2">
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold hover:bg-[var(--m3-surface-container)] cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -2250,7 +2254,7 @@ export const FreeformScribbleModal: React.FC<FreeformScribbleModalProps> = ({
             onClick={handleInsert}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold disabled:opacity-40 cursor-pointer"
           >
-            Sisipkan Coretan
+            {t('freeform.insertBtn')}
           </button>
         </div>
       </div>

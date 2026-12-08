@@ -4,7 +4,6 @@ import {
   BookOpen,
   Check,
   CheckCheck,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -27,6 +26,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import {
   BigBtn,
   MiniBtn,
@@ -37,19 +37,13 @@ import {
   StackBtn,
 } from './RibbonControls';
 
-const MARKUP_LABELS: Record<string, string> = {
-  all: 'Semua Markup',
-  simple: 'Simple Markup',
-  none: 'Tanpa Markup',
-  original: 'Asli (Original)',
-};
-
 export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
   ribbonProps,
   isClassic,
   openPopover,
   togglePopover,
 }) => {
+  const { t, lang } = useI18n();
   const {
     onOpenSpellCheck,
     onOpenThesaurus,
@@ -60,7 +54,6 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
     onStopReadAloud,
     onOpenAccessibilityCheck,
     onOpenTranslate,
-    proofingLanguage = 'id',
     commentsPanelOpen,
     openCommentCount,
     onToggleCommentsPanel,
@@ -86,45 +79,60 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
     onToggleHideInk,
   } = ribbonProps;
 
+  const markupLabels: Record<string, string> = {
+    all: t('ribbon.review.markupAll'),
+    simple: t('ribbon.review.markupSimple'),
+    none: t('ribbon.review.markupNone'),
+    original: t('ribbon.review.markupOriginal'),
+  };
+
   if (!isClassic) {
     return (
       <>
-        <SimpleBtn title="Ejaan & Tata Bahasa (PUEBI)" onClick={onOpenSpellCheck}>
+        <SimpleBtn title={t('ribbon.review.spellingTitle')} onClick={onOpenSpellCheck}>
           <ShieldCheck className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Ejaan</span>
+          <span>{t('ribbon.review.spelling')}</span>
         </SimpleBtn>
-        <SimpleBtn title="Tesaurus & Sinonim" onClick={() => onOpenThesaurus?.()}>
+        <SimpleBtn title={t('ribbon.review.thesaurusTitle')} onClick={() => onOpenThesaurus?.()}>
           <BookOpen className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Tesaurus</span>
+          <span>{t('ribbon.review.thesaurus')}</span>
         </SimpleBtn>
-        <SimpleBtn title="Baca Keras" active={speechStatus !== 'idle'} onClick={onToggleReadAloud}>
+        <SimpleBtn title={t('ribbon.review.readAloudTitle')} active={speechStatus !== 'idle'} onClick={onToggleReadAloud}>
           <Volume2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Baca</span>
+          <span>{t('ribbon.review.readShort')}</span>
         </SimpleBtn>
-        <SimpleBtn title="Cek Aksesibilitas" onClick={() => onOpenAccessibilityCheck?.()}>
+        <SimpleBtn title={t('ribbon.review.checkAccessTitle')} onClick={() => onOpenAccessibilityCheck?.()}>
           <Accessibility className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Aksesibilitas</span>
-        </SimpleBtn>
-        <SimpleDivider />
-        <SimpleBtn title="Komentar Baru" onClick={onOpenNewComment}>
-          <MessageSquarePlus className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Komentar</span>
-        </SimpleBtn>
-        <SimpleBtn title="Lacak Perubahan" active={trackChangesEnabled} onClick={onToggleTrackChanges}>
-          <FileDiff className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Lacak</span>
-        </SimpleBtn>
-        <SimpleBtn title="Bandingkan Dokumen" onClick={() => onOpenCompareModal?.()}>
-          <GitCompare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Bandingkan</span>
+          <span>{t('ribbon.review.accessShort')}</span>
         </SimpleBtn>
         <SimpleBtn
-          title="Lindungi Dokumen (Read-Only / PIN)"
+          title={t('ribbon.review.languageTitle')}
+          active={openPopover === 'languageMenu'}
+          onClick={(e) => togglePopover('languageMenu', e.currentTarget)}
+        >
+          <Globe className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{lang === 'en' ? 'Language' : 'Bahasa'}</span>
+        </SimpleBtn>
+        <SimpleDivider />
+        <SimpleBtn title={t('ribbon.review.newCommentTitle')} onClick={onOpenNewComment}>
+          <MessageSquarePlus className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{t('ribbon.group.comments')}</span>
+        </SimpleBtn>
+        <SimpleBtn title={t('ribbon.review.trackTitle')} active={trackChangesEnabled} onClick={onToggleTrackChanges}>
+          <FileDiff className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{t('ribbon.review.track')}</span>
+        </SimpleBtn>
+        <SimpleBtn title={t('ribbon.review.compareTitle')} onClick={() => onOpenCompareModal?.()}>
+          <GitCompare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{t('ribbon.review.compare')}</span>
+        </SimpleBtn>
+        <SimpleBtn
+          title={t('ribbon.review.protectTitle')}
           active={Boolean(restrictEditing)}
           onClick={() => (onOpenProtectModal ? onOpenProtectModal() : onToggleRestrictEditing?.())}
         >
           <Lock className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Lindungi</span>
+          <span>{t('ribbon.review.protect')}</span>
         </SimpleBtn>
       </>
     );
@@ -132,33 +140,33 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
 
   return (
     <>
-      <RibbonGroup label="Pemeriksaan">
+      <RibbonGroup label={t('ribbon.group.proofing')}>
         <BigBtn
-          title="Periksa Ejaan & Tata Bahasa (PUEBI)"
-          label="Ejaan"
+          title={t('ribbon.review.spellingTitle')}
+          label={t('ribbon.review.spelling')}
           icon={<ShieldCheck className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={onOpenSpellCheck}
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Tesaurus & Sinonim Akademik"
-            label="Tesaurus"
+            title={t('ribbon.review.thesaurusTitle')}
+            label={t('ribbon.review.thesaurus')}
             icon={<BookOpen className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenThesaurus?.()}
           />
           <StackBtn
-            title="Statistik Jumlah Kata, Karakter & Waktu Baca"
-            label="Jumlah Kata"
+            title={t('ribbon.review.wordCountTitle')}
+            label={t('ribbon.review.wordCount')}
             icon={<Hash className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={onShowStatsSummary}
           />
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Suara">
+      <RibbonGroup label={t('ribbon.group.speech')}>
         <BigBtn
-          title={speechStatus === 'speaking' ? 'Jeda Baca Keras' : 'Baca Keras (Read Aloud)'}
-          label={speechStatus === 'speaking' ? 'Jeda' : 'Baca Keras'}
+          title={speechStatus === 'speaking' ? t('ribbon.review.pauseReadAloudTitle') : t('ribbon.review.readAloudTitle')}
+          label={speechStatus === 'speaking' ? t('ribbon.review.pause') : t('ribbon.review.readAloud')}
           active={speechStatus !== 'idle'}
           icon={
             speechStatus === 'speaking' ? (
@@ -171,16 +179,16 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Pilih Kecepatan Suara Baca Keras"
-            label={`Kecepatan ${readAloudRate}x`}
+            title={t('ribbon.review.speedTitle')}
+            label={t('ribbon.review.speed', { rate: readAloudRate })}
             hasChevron
             active={openPopover === 'readAloudSpeed'}
             icon={<Gauge className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={(e) => togglePopover('readAloudSpeed', e.currentTarget)}
           />
           <StackBtn
-            title="Hentikan Baca Keras"
-            label="Berhenti"
+            title={t('ribbon.review.stopTitle')}
+            label={t('ribbon.review.stop')}
             disabled={speechStatus === 'idle'}
             icon={<Square className="w-3 h-3 text-[var(--m3-on-surface-variant)]" />}
             onClick={onStopReadAloud}
@@ -188,25 +196,25 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Aksesibilitas">
+      <RibbonGroup label={t('ribbon.group.accessibility')}>
         <BigBtn
-          title="Audit Aksesibilitas (Alt Gambar, Hierarki Judul, Header Tabel, Kontras)"
-          label="Cek Akses"
+          title={t('ribbon.review.checkAccessTitle')}
+          label={t('ribbon.review.checkAccess')}
           icon={<Accessibility className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onOpenAccessibilityCheck?.()}
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Bahasa">
+      <RibbonGroup label={t('ribbon.group.language')}>
         <BigBtn
-          title="Terjemahkan Teks Terpilih (Indonesia / English)"
-          label="Terjemah"
+          title={t('ribbon.review.translateTitle')}
+          label={t('ribbon.review.translate')}
           icon={<Languages className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onOpenTranslate?.()}
         />
         <BigBtn
-          title="Atur Bahasa Pemeriksaan Ejaan & Penerjemahan"
-          label={proofingLanguage === 'en' ? 'English' : 'Indonesia'}
+          title={t('ribbon.review.languageTitle')}
+          label={lang === 'en' ? 'Language' : 'Bahasa'}
           hasChevron
           active={openPopover === 'languageMenu'}
           icon={<Globe className="w-5 h-5 text-[var(--m3-primary)]" />}
@@ -214,39 +222,39 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Komentar">
+      <RibbonGroup label={t('ribbon.group.comments')}>
         <BigBtn
-          title="Tambahkan Komentar Revisi Baru"
-          label="Komentar"
+          title={t('ribbon.review.newCommentTitle')}
+          label={t('ribbon.review.newComment')}
           icon={<MessageSquarePlus className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={onOpenNewComment}
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Hapus Komentar Aktif pada Bagian Ini"
-            label="Hapus"
+            title={t('ribbon.review.deleteCommentTitle')}
+            label={t('ribbon.review.delete')}
             icon={<Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
             onClick={() => onDeleteActiveComment?.()}
           />
           <div className="flex items-center gap-0.5 h-[20px]">
             <MiniBtn
-              title="Komentar Sebelumnya"
+              title={t('ribbon.review.prevCommentTitle')}
               onClick={() => onNavigateComment('prev')}
               className="h-5 px-1 text-[10px]"
             >
-              <ChevronLeft className="w-3 h-3" /> Sblm
+              <ChevronLeft className="w-3 h-3" /> {t('ribbon.review.prev')}
             </MiniBtn>
             <MiniBtn
-              title="Komentar Berikutnya"
+              title={t('ribbon.review.nextCommentTitle')}
               onClick={() => onNavigateComment('next')}
               className="h-5 px-1 text-[10px]"
             >
-              Lanjut <ChevronRight className="w-3 h-3" />
+              {t('ribbon.review.next')} <ChevronRight className="w-3 h-3" />
             </MiniBtn>
           </div>
           <StackBtn
-            title="Tampilkan / Sembunyikan Panel Komentar"
-            label={`Tampil (${openCommentCount})`}
+            title={t('ribbon.review.showCommentsTitle')}
+            label={t('ribbon.review.showComments', { count: openCommentCount })}
             active={commentsPanelOpen}
             icon={<MessageSquare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={onToggleCommentsPanel}
@@ -254,34 +262,34 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Pelacakan">
+      <RibbonGroup label={t('ribbon.group.tracking')}>
         <BigBtn
-          title="Aktifkan / Matikan Lacak Perubahan (Track Changes)"
-          label={trackChangesEnabled ? 'Lacak: ON' : 'Lacak'}
+          title={t('ribbon.review.trackTitle')}
+          label={trackChangesEnabled ? t('ribbon.review.trackOn') : t('ribbon.review.track')}
           active={trackChangesEnabled}
           icon={<FileDiff className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={onToggleTrackChanges}
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Mode Tampilan Markup (All, Simple, No Markup, Original)"
-            label={MARKUP_LABELS[markupView] || 'Semua Markup'}
+            title={t('ribbon.review.markupViewTitle')}
+            label={markupLabels[markupView] || t('ribbon.review.markupAll')}
             hasChevron
             active={openPopover === 'markupView'}
             icon={<Eye className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={(e) => togglePopover('markupView', e.currentTarget)}
           />
           <StackBtn
-            title="Filter Elemen Markup yang Ditampilkan"
-            label="Tampil Markup"
+            title={t('ribbon.review.showMarkupTitle')}
+            label={t('ribbon.review.showMarkup')}
             hasChevron
             active={openPopover === 'showMarkup'}
             icon={<Filter className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={(e) => togglePopover('showMarkup', e.currentTarget)}
           />
           <StackBtn
-            title="Buka / Tutup Panel Tinjauan (Daftar Semua Revisi & Komentar)"
-            label="Panel Tinjauan"
+            title={t('ribbon.review.reviewingPaneTitle')}
+            label={t('ribbon.review.reviewingPane')}
             active={Boolean(reviewingPaneOpen)}
             icon={<FileDiff className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onToggleReviewingPane?.()}
@@ -289,84 +297,84 @@ export const ReviewTab: React.FC<RibbonTabRuntimeProps> = ({
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Perubahan">
+      <RibbonGroup label={t('ribbon.group.changes')}>
         <BigBtn
-          title="Terima Revisi Terpilih"
-          label="Terima"
+          title={t('ribbon.review.acceptTitle')}
+          label={t('ribbon.review.accept')}
           icon={<Check className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
           onClick={onAcceptCurrentChange}
         />
         <BigBtn
-          title="Tolak Revisi Terpilih"
-          label="Tolak"
+          title={t('ribbon.review.rejectTitle')}
+          label={t('ribbon.review.reject')}
           icon={<X className="w-5 h-5 text-red-600 dark:text-red-400" />}
           onClick={onRejectCurrentChange}
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Tandai Teks Terpilih sebagai Penghapusan Revisi"
-            label="Tandai Hapus"
+            title={t('ribbon.review.markDeletionTitle')}
+            label={t('ribbon.review.markDeletion')}
             icon={<Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
             onClick={onMarkTrackedDeletion}
           />
           <div className="flex items-center gap-0.5 h-[20px]">
             <MiniBtn
-              title="Terima Semua Revisi di Bagian Ini"
+              title={t('ribbon.review.acceptAllTitle')}
               onClick={onAcceptAllTrackedChanges}
               className="h-5 px-1 text-[10px]"
             >
-              <CheckCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Semua
+              <CheckCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> {t('ribbon.review.acceptAll')}
             </MiniBtn>
             <MiniBtn
-              title="Tolak Semua Revisi di Bagian Ini"
+              title={t('ribbon.review.rejectAllTitle')}
               onClick={onRejectAllTrackedChanges}
               className="h-5 px-1 text-[10px]"
             >
-              <X className="w-3 h-3 text-red-600 dark:text-red-400" /> Tolak
+              <X className="w-3 h-3 text-red-600 dark:text-red-400" /> {t('ribbon.review.rejectAll')}
             </MiniBtn>
           </div>
           <div className="flex items-center gap-0.5 h-[20px]">
             <MiniBtn
-              title="Revisi Sebelumnya"
+              title={t('ribbon.review.prevChangeTitle')}
               onClick={() => onNavigateTrackedChange('prev')}
               className="h-5 px-1 text-[10px]"
             >
-              <ChevronLeft className="w-3 h-3" /> Sblm
+              <ChevronLeft className="w-3 h-3" /> {t('ribbon.review.prev')}
             </MiniBtn>
             <MiniBtn
-              title="Revisi Berikutnya"
+              title={t('ribbon.review.nextChangeTitle')}
               onClick={() => onNavigateTrackedChange('next')}
               className="h-5 px-1 text-[10px]"
             >
-              Lanjut <ChevronRight className="w-3 h-3" />
+              {t('ribbon.review.next')} <ChevronRight className="w-3 h-3" />
             </MiniBtn>
           </div>
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Bandingkan">
+      <RibbonGroup label={t('ribbon.group.compare')}>
         <BigBtn
-          title="Bandingkan Dokumen Aktif dengan File .docx/.txt atau Dokumen Lain"
-          label="Bandingkan"
+          title={t('ribbon.review.compareTitle')}
+          label={t('ribbon.review.compare')}
           icon={<GitCompare className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onOpenCompareModal?.()}
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Lindungi">
+      <RibbonGroup label={t('ribbon.group.protect')}>
         <BigBtn
-          title="Lindungi Dokumen (Mode Read-Only dengan PIN Lokal Opsional)"
-          label={restrictEditing ? 'Terkunci' : 'Lindungi'}
+          title={t('ribbon.review.protectTitle')}
+          label={restrictEditing ? t('ribbon.review.locked') : t('ribbon.review.protect')}
           active={Boolean(restrictEditing)}
           icon={<Lock className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => (onOpenProtectModal ? onOpenProtectModal() : onToggleRestrictEditing?.())}
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Tinta">
+      <RibbonGroup label={t('ribbon.group.ink')}>
         <BigBtn
-          title="Sembunyikan / Tampilkan Semua Coretan Bebas & Tanda Tangan Digital"
-          label={hideInk ? 'Tinta: Off' : 'Tinta'}
+          title={t('ribbon.review.inkTitle')}
+          label={hideInk ? t('ribbon.review.inkOff') : t('ribbon.review.ink')}
           active={Boolean(hideInk)}
           icon={
             hideInk ? (

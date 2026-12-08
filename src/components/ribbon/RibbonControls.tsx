@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import type {
   CitationStyle,
   ColumnLayout,
@@ -64,6 +65,7 @@ export type TextEffectId =
 export interface TextEffectPreset {
   id: Exclude<TextEffectId, 'clear'>;
   label: string;
+  labelEn: string;
   inlineCss: string;
   previewStyle: React.CSSProperties;
   darkPreviewBg?: boolean;
@@ -73,24 +75,28 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'outline-blue',
     label: 'Outline Biru',
+    labelEn: 'Blue Outline',
     inlineCss: '-webkit-text-stroke:0.9px #0B57D0;color:#FFFFFF;font-weight:700;',
     previewStyle: { color: '#FFFFFF', WebkitTextStroke: '1px #0B57D0', fontWeight: 800 },
   },
   {
     id: 'outline-orange',
     label: 'Outline Oranye',
+    labelEn: 'Orange Outline',
     inlineCss: '-webkit-text-stroke:0.9px #EA580C;color:#FFFFFF;font-weight:700;',
     previewStyle: { color: '#FFFFFF', WebkitTextStroke: '1px #EA580C', fontWeight: 800 },
   },
   {
     id: 'shadow-soft',
     label: 'Shadow Halus',
+    labelEn: 'Soft Shadow',
     inlineCss: 'color:#1E293B;text-shadow:1.5px 1.5px 3px rgba(15,23,42,0.38);font-weight:700;',
     previewStyle: { color: '#1E293B', textShadow: '1.5px 1.5px 3px rgba(15,23,42,0.4)', fontWeight: 800 },
   },
   {
     id: 'shadow-3d',
     label: 'Shadow Tegas 3D',
+    labelEn: 'Hard 3D Shadow',
     inlineCss: 'color:#0F172A;text-shadow:1px 1px 0 #94A3B8,2px 2px 0 #64748B,3px 3px 4px rgba(15,23,42,0.45);font-weight:800;',
     previewStyle: {
       color: '#0F172A',
@@ -101,6 +107,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'glow-blue',
     label: 'Glow Biru',
+    labelEn: 'Blue Glow',
     inlineCss: 'color:#0B57D0;text-shadow:0 0 8px rgba(11,87,208,0.65),0 0 2px rgba(11,87,208,0.45);font-weight:700;',
     previewStyle: {
       color: '#0B57D0',
@@ -111,6 +118,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'glow-gold',
     label: 'Glow Emas',
+    labelEn: 'Gold Glow',
     inlineCss: 'color:#B45309;text-shadow:0 0 8px rgba(245,158,11,0.75),0 0 3px rgba(217,119,6,0.5);font-weight:700;',
     previewStyle: {
       color: '#B45309',
@@ -121,6 +129,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'glow-purple',
     label: 'Glow Ungu',
+    labelEn: 'Purple Glow',
     inlineCss: 'color:#7E22CE;text-shadow:0 0 8px rgba(147,51,234,0.65),0 0 2px rgba(126,34,206,0.45);font-weight:700;',
     previewStyle: {
       color: '#7E22CE',
@@ -131,6 +140,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'reflection',
     label: 'Refleksi Bawah',
+    labelEn: 'Bottom Reflection',
     inlineCss: 'color:#1D4ED8;display:inline-block;text-shadow:0 7px 3px rgba(29,78,216,0.28);-webkit-box-reflect:below -4px linear-gradient(transparent,rgba(0,0,0,0.24));font-weight:700;',
     previewStyle: {
       color: '#1D4ED8',
@@ -141,6 +151,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'gradient-blue-cyan',
     label: 'Gradient Biru-Cyan',
+    labelEn: 'Blue-Cyan Gradient',
     inlineCss: 'background:linear-gradient(135deg,#0B57D0,#06B6D4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
     previewStyle: {
       background: 'linear-gradient(135deg, #0B57D0, #06B6D4)',
@@ -152,6 +163,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'gradient-gold',
     label: 'Gradient Emas',
+    labelEn: 'Gold Gradient',
     inlineCss: 'background:linear-gradient(135deg,#92400E,#F59E0B,#FDE047);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
     previewStyle: {
       background: 'linear-gradient(135deg, #92400E, #F59E0B, #EAB308)',
@@ -163,6 +175,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'gradient-red-orange',
     label: 'Gradient Merah-Oranye',
+    labelEn: 'Red-Orange Gradient',
     inlineCss: 'background:linear-gradient(135deg,#B91C1C,#F97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:800;',
     previewStyle: {
       background: 'linear-gradient(135deg, #B91C1C, #F97316)',
@@ -174,6 +187,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'hollow-thick',
     label: 'Fill Transparan + Outline Tebal',
+    labelEn: 'Hollow Fill + Thick Outline',
     inlineCss: 'color:transparent;-webkit-text-stroke:1.4px #0F172A;font-weight:800;',
     previewStyle: {
       color: 'transparent',
@@ -184,6 +198,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'emboss-academic',
     label: 'Emboss Akademik',
+    labelEn: 'Academic Emboss',
     inlineCss: 'color:#334155;text-shadow:-1px -1px 0 rgba(255,255,255,0.9),1px 1px 1px rgba(15,23,42,0.52);font-weight:700;',
     previewStyle: {
       color: '#475569',
@@ -194,6 +209,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'neon-dark',
     label: 'Neon Gelap',
+    labelEn: 'Dark Neon',
     inlineCss: 'color:#E0F2FE;background-color:#0F172A;padding:0 3px;border-radius:3px;text-shadow:0 0 6px #38BDF8,0 0 12px #0284C7;font-weight:700;',
     previewStyle: {
       color: '#E0F2FE',
@@ -205,6 +221,7 @@ export const TEXT_EFFECT_PRESETS: TextEffectPreset[] = [
   {
     id: 'classic-title',
     label: 'Gaya Judul Klasik',
+    labelEn: 'Classic Title Style',
     inlineCss: "color:#1E3A8A;font-family:Georgia,'Times New Roman',serif;letter-spacing:0.06em;text-shadow:1px 1px 0 rgba(30,58,138,0.22);font-weight:700;",
     previewStyle: {
       color: '#1E3A8A',
@@ -254,7 +271,9 @@ export type ArrangeAction =
 export interface DocumentThemePreset {
   id: string;
   label: string;
+  labelEn: string;
   desc: string;
+  descEn: string;
   fontFamily: string;
   headingFont: string;
   accentColor: DocAccentColor;
@@ -267,7 +286,9 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
   {
     id: 'office',
     label: 'Office',
+    labelEn: 'Office',
     desc: 'Calibri · Biru Office · Spasi 1.15',
+    descEn: 'Calibri · Office Blue · 1.15 Spacing',
     fontFamily: 'Calibri',
     headingFont: 'Cambria',
     accentColor: 'ocean',
@@ -278,7 +299,9 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
   {
     id: 'akademik-klasik',
     label: 'Akademik Klasik',
+    labelEn: 'Academic Classic',
     desc: 'Times New Roman · Spasi 1.5 · Skripsi',
+    descEn: 'Times New Roman · 1.5 Spacing · Thesis',
     fontFamily: 'Times New Roman',
     headingFont: 'Times New Roman',
     accentColor: 'classic-black',
@@ -289,7 +312,9 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
   {
     id: 'modern-biru',
     label: 'Modern Biru',
+    labelEn: 'Modern Blue',
     desc: 'Segoe UI · Aksen Biru Akademik',
+    descEn: 'Segoe UI · Academic Blue Accent',
     fontFamily: 'Segoe UI',
     headingFont: 'Plus Jakarta Sans',
     accentColor: 'ocean',
@@ -300,7 +325,9 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
   {
     id: 'minimalis',
     label: 'Minimalis',
+    labelEn: 'Minimalist',
     desc: 'Georgia · Hijau Zamrud · Bersih',
+    descEn: 'Georgia · Emerald Green · Clean',
     fontFamily: 'Georgia',
     headingFont: 'Georgia',
     accentColor: 'emerald',
@@ -311,7 +338,9 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
   {
     id: 'monokrom',
     label: 'Monokrom',
+    labelEn: 'Monochrome',
     desc: 'Arial · Hitam Klasik · Tegas',
+    descEn: 'Arial · Classic Black · Crisp',
     fontFamily: 'Arial',
     headingFont: 'Arial',
     accentColor: 'classic-black',
@@ -324,30 +353,33 @@ export const DOCUMENT_THEMES: DocumentThemePreset[] = [
 export const DOCUMENT_FONT_PAIRINGS: Array<{
   id: string;
   label: string;
+  labelEn: string;
   heading: string;
   body: string;
 }> = [
-  { id: 'tnr', label: 'Akademik (Times New Roman)', heading: 'Times New Roman', body: 'Times New Roman' },
-  { id: 'office', label: 'Office (Cambria / Calibri)', heading: 'Cambria', body: 'Calibri' },
-  { id: 'editorial', label: 'Editorial (Georgia / Segoe UI)', heading: 'Georgia', body: 'Segoe UI' },
-  { id: 'modern', label: 'Modern (Plus Jakarta Sans)', heading: 'Plus Jakarta Sans', body: 'Plus Jakarta Sans' },
-  { id: 'garamond', label: 'Jurnal (EB Garamond)', heading: 'EB Garamond', body: 'EB Garamond' },
-  { id: 'clean-sans', label: 'Teknis (Arial / Verdana)', heading: 'Arial', body: 'Verdana' },
+  { id: 'tnr', label: 'Akademik (Times New Roman)', labelEn: 'Academic (Times New Roman)', heading: 'Times New Roman', body: 'Times New Roman' },
+  { id: 'office', label: 'Office (Cambria / Calibri)', labelEn: 'Office (Cambria / Calibri)', heading: 'Cambria', body: 'Calibri' },
+  { id: 'editorial', label: 'Editorial (Georgia / Segoe UI)', labelEn: 'Editorial (Georgia / Segoe UI)', heading: 'Georgia', body: 'Segoe UI' },
+  { id: 'modern', label: 'Modern (Plus Jakarta Sans)', labelEn: 'Modern (Plus Jakarta Sans)', heading: 'Plus Jakarta Sans', body: 'Plus Jakarta Sans' },
+  { id: 'garamond', label: 'Jurnal (EB Garamond)', labelEn: 'Journal (EB Garamond)', heading: 'EB Garamond', body: 'EB Garamond' },
+  { id: 'clean-sans', label: 'Teknis (Arial / Verdana)', labelEn: 'Technical (Arial / Verdana)', heading: 'Arial', body: 'Verdana' },
 ];
 
 export const PARAGRAPH_SPACING_PRESETS: Array<{
   id: string;
   label: string;
+  labelEn: string;
   desc: string;
+  descEn: string;
   lineSpacing: number;
   beforePt: number;
   afterPt: number;
 }> = [
-  { id: 'none', label: 'Tanpa Spasi Paragraf', desc: 'Baris 1.0 · Sebelum 0pt · Sesudah 0pt', lineSpacing: 1.0, beforePt: 0, afterPt: 0 },
-  { id: 'compact', label: 'Rapat (Compact)', desc: 'Baris 1.15 · Sebelum 0pt · Sesudah 4pt', lineSpacing: 1.15, beforePt: 0, afterPt: 4 },
-  { id: 'normal', label: 'Normal (Standar)', desc: 'Baris 1.5 · Sebelum 0pt · Sesudah 6pt', lineSpacing: 1.5, beforePt: 0, afterPt: 6 },
-  { id: 'open', label: 'Longgar (Open)', desc: 'Baris 1.5 · Sebelum 4pt · Sesudah 10pt', lineSpacing: 1.5, beforePt: 4, afterPt: 10 },
-  { id: 'double', label: 'Ganda (Double)', desc: 'Baris 2.0 · Sebelum 0pt · Sesudah 12pt', lineSpacing: 2.0, beforePt: 0, afterPt: 12 },
+  { id: 'none', label: 'Tanpa Spasi Paragraf', labelEn: 'No Paragraph Space', desc: 'Baris 1.0 · Sebelum 0pt · Sesudah 0pt', descEn: 'Line 1.0 · Before 0pt · After 0pt', lineSpacing: 1.0, beforePt: 0, afterPt: 0 },
+  { id: 'compact', label: 'Rapat (Compact)', labelEn: 'Compact', desc: 'Baris 1.15 · Sebelum 0pt · Sesudah 4pt', descEn: 'Line 1.15 · Before 0pt · After 4pt', lineSpacing: 1.15, beforePt: 0, afterPt: 4 },
+  { id: 'normal', label: 'Normal (Standar)', labelEn: 'Normal (Standard)', desc: 'Baris 1.5 · Sebelum 0pt · Sesudah 6pt', descEn: 'Line 1.5 · Before 0pt · After 6pt', lineSpacing: 1.5, beforePt: 0, afterPt: 6 },
+  { id: 'open', label: 'Longgar (Open)', labelEn: 'Open', desc: 'Baris 1.5 · Sebelum 4pt · Sesudah 10pt', descEn: 'Line 1.5 · Before 4pt · After 10pt', lineSpacing: 1.5, beforePt: 4, afterPt: 10 },
+  { id: 'double', label: 'Ganda (Double)', labelEn: 'Double', desc: 'Baris 2.0 · Sebelum 0pt · Sesudah 12pt', descEn: 'Line 2.0 · Before 0pt · After 12pt', lineSpacing: 2.0, beforePt: 0, afterPt: 12 },
 ];
 
 export interface ActiveFormatState {
@@ -587,135 +619,135 @@ export const RIBBON_FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 
 export const RIBBON_MODE_STORAGE_KEY = 'awandocs_ribbon_mode_v1';
 
 export const LINE_SPACINGS = [
-  { label: '1.0', desc: 'Tunggal', value: 1.0 },
-  { label: '1.15', desc: 'Rapat', value: 1.15 },
-  { label: '1.5', desc: 'Standar Skripsi', value: 1.5 },
-  { label: '2.0', desc: 'Ganda', value: 2.0 },
+  { label: '1.0', desc: 'Tunggal', descEn: 'Single', value: 1.0 },
+  { label: '1.15', desc: 'Rapat', descEn: 'Compact', value: 1.15 },
+  { label: '1.5', desc: 'Standar Skripsi', descEn: 'Thesis Standard', value: 1.5 },
+  { label: '2.0', desc: 'Ganda', descEn: 'Double', value: 2.0 },
 ];
 
 // MS Word Theme Colors: 10 columns x 6 rows (1 main row + 5 light-to-dark shade tiers).
-// Columns: Putih/Abu, Hitam, Biru Navy, Biru Aksen, Oranye, Abu-abu, Emas, Biru Langit, Hijau, Merah Marun.
-export const THEME_COLOR_ROWS: Array<Array<{ hex: string; label: string }>> = [
+// Columns: White, Black, Navy Blue, Accent Blue, Orange, Gray, Gold, Sky Blue, Green, Maroon.
+export const THEME_COLOR_ROWS: Array<Array<{ hex: string; label: string; labelEn: string }>> = [
   [
-    { hex: '#FFFFFF', label: 'Putih' },
-    { hex: '#000000', label: 'Hitam' },
-    { hex: '#1F3864', label: 'Biru Navy' },
-    { hex: '#0B57D0', label: 'Biru Aksen' },
-    { hex: '#ED7D31', label: 'Oranye' },
-    { hex: '#7F7F7F', label: 'Abu-abu' },
-    { hex: '#FFC000', label: 'Emas' },
-    { hex: '#5B9BD5', label: 'Biru Langit' },
-    { hex: '#70AD47', label: 'Hijau' },
-    { hex: '#9C4146', label: 'Merah Marun' },
+    { hex: '#FFFFFF', label: 'Putih', labelEn: 'White' },
+    { hex: '#000000', label: 'Hitam', labelEn: 'Black' },
+    { hex: '#1F3864', label: 'Biru Navy', labelEn: 'Navy Blue' },
+    { hex: '#0B57D0', label: 'Biru Aksen', labelEn: 'Accent Blue' },
+    { hex: '#ED7D31', label: 'Oranye', labelEn: 'Orange' },
+    { hex: '#7F7F7F', label: 'Abu-abu', labelEn: 'Gray' },
+    { hex: '#FFC000', label: 'Emas', labelEn: 'Gold' },
+    { hex: '#5B9BD5', label: 'Biru Langit', labelEn: 'Sky Blue' },
+    { hex: '#70AD47', label: 'Hijau', labelEn: 'Green' },
+    { hex: '#9C4146', label: 'Merah Marun', labelEn: 'Maroon' },
   ],
   [
-    { hex: '#F2F2F2', label: 'Putih Gelap 5%' },
-    { hex: '#7F7F7F', label: 'Hitam Terang 50%' },
-    { hex: '#D9E1F2', label: 'Biru Navy Terang 80%' },
-    { hex: '#D3E3FD', label: 'Biru Aksen Terang 80%' },
-    { hex: '#FCE4D6', label: 'Oranye Terang 80%' },
-    { hex: '#EDEDED', label: 'Abu-abu Terang 80%' },
-    { hex: '#FFF2CC', label: 'Emas Terang 80%' },
-    { hex: '#DDEBF7', label: 'Biru Langit Terang 80%' },
-    { hex: '#E2EFDA', label: 'Hijau Terang 80%' },
-    { hex: '#F4DCDC', label: 'Merah Marun Terang 80%' },
+    { hex: '#F2F2F2', label: 'Putih Gelap 5%', labelEn: 'White, Darker 5%' },
+    { hex: '#7F7F7F', label: 'Hitam Terang 50%', labelEn: 'Black, Lighter 50%' },
+    { hex: '#D9E1F2', label: 'Biru Navy Terang 80%', labelEn: 'Navy Blue, Lighter 80%' },
+    { hex: '#D3E3FD', label: 'Biru Aksen Terang 80%', labelEn: 'Accent Blue, Lighter 80%' },
+    { hex: '#FCE4D6', label: 'Oranye Terang 80%', labelEn: 'Orange, Lighter 80%' },
+    { hex: '#EDEDED', label: 'Abu-abu Terang 80%', labelEn: 'Gray, Lighter 80%' },
+    { hex: '#FFF2CC', label: 'Emas Terang 80%', labelEn: 'Gold, Lighter 80%' },
+    { hex: '#DDEBF7', label: 'Biru Langit Terang 80%', labelEn: 'Sky Blue, Lighter 80%' },
+    { hex: '#E2EFDA', label: 'Hijau Terang 80%', labelEn: 'Green, Lighter 80%' },
+    { hex: '#F4DCDC', label: 'Merah Marun Terang 80%', labelEn: 'Maroon, Lighter 80%' },
   ],
   [
-    { hex: '#D9D9D9', label: 'Putih Gelap 15%' },
-    { hex: '#595959', label: 'Hitam Terang 35%' },
-    { hex: '#B4C6E7', label: 'Biru Navy Terang 60%' },
-    { hex: '#A8C7FA', label: 'Biru Aksen Terang 60%' },
-    { hex: '#F8CBAD', label: 'Oranye Terang 60%' },
-    { hex: '#DBDBDB', label: 'Abu-abu Terang 60%' },
-    { hex: '#FFE699', label: 'Emas Terang 60%' },
-    { hex: '#BDD7EE', label: 'Biru Langit Terang 60%' },
-    { hex: '#C6E0B4', label: 'Hijau Terang 60%' },
-    { hex: '#E8B8BA', label: 'Merah Marun Terang 60%' },
+    { hex: '#D9D9D9', label: 'Putih Gelap 15%', labelEn: 'White, Darker 15%' },
+    { hex: '#595959', label: 'Hitam Terang 35%', labelEn: 'Black, Lighter 35%' },
+    { hex: '#B4C6E7', label: 'Biru Navy Terang 60%', labelEn: 'Navy Blue, Lighter 60%' },
+    { hex: '#A8C7FA', label: 'Biru Aksen Terang 60%', labelEn: 'Accent Blue, Lighter 60%' },
+    { hex: '#F8CBAD', label: 'Oranye Terang 60%', labelEn: 'Orange, Lighter 60%' },
+    { hex: '#DBDBDB', label: 'Abu-abu Terang 60%', labelEn: 'Gray, Lighter 60%' },
+    { hex: '#FFE699', label: 'Emas Terang 60%', labelEn: 'Gold, Lighter 60%' },
+    { hex: '#BDD7EE', label: 'Biru Langit Terang 60%', labelEn: 'Sky Blue, Lighter 60%' },
+    { hex: '#C6E0B4', label: 'Hijau Terang 60%', labelEn: 'Green, Lighter 60%' },
+    { hex: '#E8B8BA', label: 'Merah Marun Terang 60%', labelEn: 'Maroon, Lighter 60%' },
   ],
   [
-    { hex: '#BFBFBF', label: 'Putih Gelap 25%' },
-    { hex: '#3F3F3F', label: 'Hitam Terang 25%' },
-    { hex: '#8EA9DB', label: 'Biru Navy Terang 40%' },
-    { hex: '#669DF6', label: 'Biru Aksen Terang 40%' },
-    { hex: '#F4B084', label: 'Oranye Terang 40%' },
-    { hex: '#C9C9C9', label: 'Abu-abu Terang 40%' },
-    { hex: '#FFD966', label: 'Emas Terang 40%' },
-    { hex: '#9BC2E6', label: 'Biru Langit Terang 40%' },
-    { hex: '#A9D08E', label: 'Hijau Terang 40%' },
-    { hex: '#D48A8E', label: 'Merah Marun Terang 40%' },
+    { hex: '#BFBFBF', label: 'Putih Gelap 25%', labelEn: 'White, Darker 25%' },
+    { hex: '#3F3F3F', label: 'Hitam Terang 25%', labelEn: 'Black, Lighter 25%' },
+    { hex: '#8EA9DB', label: 'Biru Navy Terang 40%', labelEn: 'Navy Blue, Lighter 40%' },
+    { hex: '#669DF6', label: 'Biru Aksen Terang 40%', labelEn: 'Accent Blue, Lighter 40%' },
+    { hex: '#F4B084', label: 'Oranye Terang 40%', labelEn: 'Orange, Lighter 40%' },
+    { hex: '#C9C9C9', label: 'Abu-abu Terang 40%', labelEn: 'Gray, Lighter 40%' },
+    { hex: '#FFD966', label: 'Emas Terang 40%', labelEn: 'Gold, Lighter 40%' },
+    { hex: '#9BC2E6', label: 'Biru Langit Terang 40%', labelEn: 'Sky Blue, Lighter 40%' },
+    { hex: '#A9D08E', label: 'Hijau Terang 40%', labelEn: 'Green, Lighter 40%' },
+    { hex: '#D48A8E', label: 'Merah Marun Terang 40%', labelEn: 'Maroon, Lighter 40%' },
   ],
   [
-    { hex: '#A5A5A5', label: 'Putih Gelap 35%' },
-    { hex: '#262626', label: 'Hitam Terang 15%' },
-    { hex: '#2F5597', label: 'Biru Navy Gelap 25%' },
-    { hex: '#0842A0', label: 'Biru Aksen Gelap 25%' },
-    { hex: '#C65911', label: 'Oranye Gelap 25%' },
-    { hex: '#636363', label: 'Abu-abu Gelap 25%' },
-    { hex: '#BF8F00', label: 'Emas Gelap 25%' },
-    { hex: '#2E75B6', label: 'Biru Langit Gelap 25%' },
-    { hex: '#548235', label: 'Hijau Gelap 25%' },
-    { hex: '#7A2E33', label: 'Merah Marun Gelap 25%' },
+    { hex: '#A5A5A5', label: 'Putih Gelap 35%', labelEn: 'White, Darker 35%' },
+    { hex: '#262626', label: 'Hitam Terang 15%', labelEn: 'Black, Lighter 15%' },
+    { hex: '#2F5597', label: 'Biru Navy Gelap 25%', labelEn: 'Navy Blue, Darker 25%' },
+    { hex: '#0842A0', label: 'Biru Aksen Gelap 25%', labelEn: 'Accent Blue, Darker 25%' },
+    { hex: '#C65911', label: 'Oranye Gelap 25%', labelEn: 'Orange, Darker 25%' },
+    { hex: '#636363', label: 'Abu-abu Gelap 25%', labelEn: 'Gray, Darker 25%' },
+    { hex: '#BF8F00', label: 'Emas Gelap 25%', labelEn: 'Gold, Darker 25%' },
+    { hex: '#2E75B6', label: 'Biru Langit Gelap 25%', labelEn: 'Sky Blue, Darker 25%' },
+    { hex: '#548235', label: 'Hijau Gelap 25%', labelEn: 'Green, Darker 25%' },
+    { hex: '#7A2E33', label: 'Merah Marun Gelap 25%', labelEn: 'Maroon, Darker 25%' },
   ],
   [
-    { hex: '#7F7F7F', label: 'Putih Gelap 50%' },
-    { hex: '#0C0C0C', label: 'Hitam Terang 5%' },
-    { hex: '#162849', label: 'Biru Navy Gelap 50%' },
-    { hex: '#041E49', label: 'Biru Aksen Gelap 50%' },
-    { hex: '#833C0C', label: 'Oranye Gelap 50%' },
-    { hex: '#3B3B3B', label: 'Abu-abu Gelap 50%' },
-    { hex: '#806000', label: 'Emas Gelap 50%' },
-    { hex: '#1F4E78', label: 'Biru Langit Gelap 50%' },
-    { hex: '#375623', label: 'Hijau Gelap 50%' },
-    { hex: '#591D21', label: 'Merah Marun Gelap 50%' },
+    { hex: '#7F7F7F', label: 'Putih Gelap 50%', labelEn: 'White, Darker 50%' },
+    { hex: '#0C0C0C', label: 'Hitam Terang 5%', labelEn: 'Black, Lighter 5%' },
+    { hex: '#162849', label: 'Biru Navy Gelap 50%', labelEn: 'Navy Blue, Darker 50%' },
+    { hex: '#041E49', label: 'Biru Aksen Gelap 50%', labelEn: 'Accent Blue, Darker 50%' },
+    { hex: '#833C0C', label: 'Oranye Gelap 50%', labelEn: 'Orange, Darker 50%' },
+    { hex: '#3B3B3B', label: 'Abu-abu Gelap 50%', labelEn: 'Gray, Darker 50%' },
+    { hex: '#806000', label: 'Emas Gelap 50%', labelEn: 'Gold, Darker 50%' },
+    { hex: '#1F4E78', label: 'Biru Langit Gelap 50%', labelEn: 'Sky Blue, Darker 50%' },
+    { hex: '#375623', label: 'Hijau Gelap 50%', labelEn: 'Green, Darker 50%' },
+    { hex: '#591D21', label: 'Merah Marun Gelap 50%', labelEn: 'Maroon, Darker 50%' },
   ],
 ];
 
-export const STANDARD_COLORS: Array<{ hex: string; label: string }> = [
-  { hex: '#C00000', label: 'Merah Tua' },
-  { hex: '#FF0000', label: 'Merah' },
-  { hex: '#FFC000', label: 'Oranye' },
-  { hex: '#FFFF00', label: 'Kuning' },
-  { hex: '#92D050', label: 'Hijau Muda' },
-  { hex: '#00B050', label: 'Hijau' },
-  { hex: '#00B0F0', label: 'Biru Muda' },
-  { hex: '#0070C0', label: 'Biru' },
-  { hex: '#002060', label: 'Biru Tua' },
-  { hex: '#7030A0', label: 'Ungu' },
+export const STANDARD_COLORS: Array<{ hex: string; label: string; labelEn: string }> = [
+  { hex: '#C00000', label: 'Merah Tua', labelEn: 'Dark Red' },
+  { hex: '#FF0000', label: 'Merah', labelEn: 'Red' },
+  { hex: '#FFC000', label: 'Oranye', labelEn: 'Orange' },
+  { hex: '#FFFF00', label: 'Kuning', labelEn: 'Yellow' },
+  { hex: '#92D050', label: 'Hijau Muda', labelEn: 'Light Green' },
+  { hex: '#00B050', label: 'Hijau', labelEn: 'Green' },
+  { hex: '#00B0F0', label: 'Biru Muda', labelEn: 'Light Blue' },
+  { hex: '#0070C0', label: 'Biru', labelEn: 'Blue' },
+  { hex: '#002060', label: 'Biru Tua', labelEn: 'Dark Blue' },
+  { hex: '#7030A0', label: 'Ungu', labelEn: 'Purple' },
 ];
 
 // 15 Standard MS Word Highlight Colors (5x3 grid).
-export const HIGHLIGHT_SWATCHES: Array<{ hex: string; label: string }> = [
-  { hex: '#FFFF00', label: 'Kuning' },
-  { hex: '#00FF00', label: 'Hijau Neon' },
-  { hex: '#00FFFF', label: 'Cyan' },
-  { hex: '#FF00FF', label: 'Pink' },
-  { hex: '#0000FF', label: 'Biru' },
-  { hex: '#FF0000', label: 'Merah' },
-  { hex: '#000080', label: 'Biru Tua' },
-  { hex: '#008080', label: 'Teal' },
-  { hex: '#008000', label: 'Hijau Tua' },
-  { hex: '#800080', label: 'Ungu' },
-  { hex: '#800000', label: 'Merah Tua' },
-  { hex: '#808000', label: 'Kuning Tua' },
-  { hex: '#808080', label: 'Abu Tua' },
-  { hex: '#C0C0C0', label: 'Abu Muda' },
-  { hex: '#000000', label: 'Hitam' },
+export const HIGHLIGHT_SWATCHES: Array<{ hex: string; label: string; labelEn: string }> = [
+  { hex: '#FFFF00', label: 'Kuning', labelEn: 'Yellow' },
+  { hex: '#00FF00', label: 'Hijau Neon', labelEn: 'Bright Green' },
+  { hex: '#00FFFF', label: 'Cyan', labelEn: 'Turquoise' },
+  { hex: '#FF00FF', label: 'Pink', labelEn: 'Pink' },
+  { hex: '#0000FF', label: 'Biru', labelEn: 'Blue' },
+  { hex: '#FF0000', label: 'Merah', labelEn: 'Red' },
+  { hex: '#000080', label: 'Biru Tua', labelEn: 'Dark Blue' },
+  { hex: '#008080', label: 'Teal', labelEn: 'Teal' },
+  { hex: '#008000', label: 'Hijau Tua', labelEn: 'Green' },
+  { hex: '#800080', label: 'Ungu', labelEn: 'Violet' },
+  { hex: '#800000', label: 'Merah Tua', labelEn: 'Dark Red' },
+  { hex: '#808000', label: 'Kuning Tua', labelEn: 'Dark Yellow' },
+  { hex: '#808080', label: 'Abu Tua', labelEn: 'Gray 50%' },
+  { hex: '#C0C0C0', label: 'Abu Muda', labelEn: 'Gray 25%' },
+  { hex: '#000000', label: 'Hitam', labelEn: 'Black' },
 ];
 export const SHADING_COLORS = [
-  { label: 'Tanpa Latar', value: 'transparent' },
-  { label: 'Biru Akademik', value: '#EDF2FA' },
-  { label: 'Kuning Lembut', value: '#FEF9C3' },
-  { label: 'Hijau Lembut', value: '#DCFCE7' },
-  { label: 'Merah Muda', value: '#FCE7F3' },
-  { label: 'Abu Netral', value: '#F1F5F9' },
+  { label: 'Tanpa Latar', labelEn: 'No Color', value: 'transparent' },
+  { label: 'Biru Akademik', labelEn: 'Academic Blue', value: '#EDF2FA' },
+  { label: 'Kuning Lembut', labelEn: 'Soft Yellow', value: '#FEF9C3' },
+  { label: 'Hijau Lembut', labelEn: 'Soft Green', value: '#DCFCE7' },
+  { label: 'Merah Muda', labelEn: 'Soft Pink', value: '#FCE7F3' },
+  { label: 'Abu Netral', labelEn: 'Neutral Gray', value: '#F1F5F9' },
 ];
 
-export const BORDER_OPTIONS: Array<{ id: ParagraphBorderStyle; label: string }> = [
-  { id: 'none', label: 'Tanpa Garis Batas' },
-  { id: 'all', label: 'Semua Sisi (Kotak)' },
-  { id: 'bottom', label: 'Garis Bawah' },
-  { id: 'top', label: 'Garis Atas' },
-  { id: 'left', label: 'Garis Kiri Aksen' },
+export const BORDER_OPTIONS: Array<{ id: ParagraphBorderStyle; label: string; labelEn: string }> = [
+  { id: 'none', label: 'Tanpa Garis Batas', labelEn: 'No Border' },
+  { id: 'all', label: 'Semua Sisi (Kotak)', labelEn: 'Outside Borders (Box)' },
+  { id: 'bottom', label: 'Garis Bawah', labelEn: 'Bottom Border' },
+  { id: 'top', label: 'Garis Atas', labelEn: 'Top Border' },
+  { id: 'left', label: 'Garis Kiri Aksen', labelEn: 'Left Accent Border' },
 ];
 
 export const SPECIAL_SYMBOLS = [
@@ -725,63 +757,68 @@ export const SPECIAL_SYMBOLS = [
   'ā', 'ī', 'ū', 'ṣ', 'ḍ', 'ṭ', 'ẓ', 'ḥ', '‘', '’',
 ];
 
-export const MARGIN_PRESETS: Array<{ label: string; desc: string; margins: PageMarginsCm }> = [
-  { label: 'Normal', desc: '2,54 cm semua sisi', margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 } },
-  { label: 'Sempit (Narrow)', desc: '1,27 cm semua sisi', margins: { top: 1.27, left: 1.27, bottom: 1.27, right: 1.27 } },
-  { label: 'Sedang (Moderate)', desc: '2,54 / 1,91 cm', margins: { top: 2.54, left: 1.91, bottom: 2.54, right: 1.91 } },
-  { label: 'Lebar (Wide)', desc: '2,54 / 5,08 cm', margins: { top: 2.54, left: 5.08, bottom: 2.54, right: 5.08 } },
-  { label: 'Skripsi 4-4-3-3', desc: 'Atas/Kiri 4 · Bawah/Kanan 3', margins: { top: 4, left: 4, bottom: 3, right: 3 } },
-  { label: 'Makalah 3-3-3-3', desc: '3 cm semua sisi', margins: { top: 3, left: 3, bottom: 3, right: 3 } },
-  { label: 'Soal 2 cm', desc: 'Hemat Soal 2 cm', margins: { top: 2, left: 2, bottom: 2, right: 2 } },
+export const MARGIN_PRESETS: Array<{ label: string; labelEn: string; desc: string; descEn: string; margins: PageMarginsCm }> = [
+  { label: 'Normal', labelEn: 'Normal', desc: '2,54 cm semua sisi', descEn: '2.54 cm all sides', margins: { top: 2.54, left: 2.54, bottom: 2.54, right: 2.54 } },
+  { label: 'Sempit (Narrow)', labelEn: 'Narrow', desc: '1,27 cm semua sisi', descEn: '1.27 cm all sides', margins: { top: 1.27, left: 1.27, bottom: 1.27, right: 1.27 } },
+  { label: 'Sedang (Moderate)', labelEn: 'Moderate', desc: '2,54 / 1,91 cm', descEn: '2.54 / 1.91 cm', margins: { top: 2.54, left: 1.91, bottom: 2.54, right: 1.91 } },
+  { label: 'Lebar (Wide)', labelEn: 'Wide', desc: '2,54 / 5,08 cm', descEn: '2.54 / 5.08 cm', margins: { top: 2.54, left: 5.08, bottom: 2.54, right: 5.08 } },
+  { label: 'Skripsi 4-4-3-3', labelEn: 'Thesis 4-4-3-3', desc: 'Atas/Kiri 4 · Bawah/Kanan 3', descEn: 'Top/Left 4 · Bottom/Right 3', margins: { top: 4, left: 4, bottom: 3, right: 3 } },
+  { label: 'Makalah 3-3-3-3', labelEn: 'Paper 3-3-3-3', desc: '3 cm semua sisi', descEn: '3 cm all sides', margins: { top: 3, left: 3, bottom: 3, right: 3 } },
+  { label: 'Soal 2 cm', labelEn: 'Exam 2 cm', desc: 'Hemat Soal 2 cm', descEn: 'Compact 2 cm', margins: { top: 2, left: 2, bottom: 2, right: 2 } },
 ];
 
 export const WATERMARK_PRESETS = [
-  { label: 'Tanpa Watermark', value: '' },
-  { label: 'DRAFT', value: 'DRAFT' },
-  { label: 'RAHASIA', value: 'RAHASIA' },
-  { label: 'DILARANG MENYALIN', value: 'DILARANG MENYALIN' },
-  { label: 'SALINAN', value: 'SALINAN' },
+  { label: 'Tanpa Watermark', labelEn: 'No Watermark', value: '', valueEn: '' },
+  { label: 'DRAFT', labelEn: 'DRAFT', value: 'DRAFT', valueEn: 'DRAFT' },
+  { label: 'RAHASIA', labelEn: 'CONFIDENTIAL', value: 'RAHASIA', valueEn: 'CONFIDENTIAL' },
+  { label: 'DILARANG MENYALIN', labelEn: 'DO NOT COPY', value: 'DILARANG MENYALIN', valueEn: 'DO NOT COPY' },
+  { label: 'SALINAN', labelEn: 'COPY', value: 'SALINAN', valueEn: 'COPY' },
 ];
 
 export const VISUAL_STYLES: Array<{
   id: VisualStyleId;
   label: string;
+  labelEn: string;
   preview: string;
+  previewEn: string;
   previewClass: string;
 }> = [
-  { id: 'normal', label: 'Normal', preview: 'AaBbCc', previewClass: 'font-serif text-[11px] font-normal text-[var(--m3-on-surface)]' },
-  { id: 'no-spacing', label: 'Tanpa Spasi', preview: 'AaBbCc', previewClass: 'font-serif text-[10.5px] leading-none tracking-tight text-[var(--m3-on-surface)]' },
-  { id: 'h1', label: 'Heading 1', preview: 'BAB I', previewClass: 'font-serif text-[11px] font-bold uppercase text-[var(--m3-primary)]' },
-  { id: 'h2', label: 'Heading 2', preview: '1.1 Sub', previewClass: 'font-serif text-[11px] font-bold text-[var(--m3-on-surface)]' },
-  { id: 'h3', label: 'Heading 3', preview: '1.1.1 Rinci', previewClass: 'font-serif text-[10.5px] font-semibold italic text-[var(--m3-on-surface-variant)]' },
-  { id: 'title', label: 'Title', preview: 'Judul', previewClass: 'font-serif text-xs font-extrabold text-[var(--m3-on-surface)]' },
-  { id: 'subtitle', label: 'Subtitle', preview: 'Subjudul', previewClass: 'font-serif text-[10.5px] font-medium text-[var(--m3-on-surface-variant)]' },
-  { id: 'quote', label: 'Kutipan', preview: '“Kutipan”', previewClass: 'font-serif text-[10.5px] italic text-[var(--m3-primary)]' },
-  { id: 'code', label: 'Blok Kode', preview: 'code()', previewClass: 'font-mono text-[10.5px] text-[var(--m3-on-surface)]' },
+  { id: 'normal', label: 'Normal', labelEn: 'Normal', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[11px] font-normal text-[var(--m3-on-surface)]' },
+  { id: 'no-spacing', label: 'Tanpa Spasi', labelEn: 'No Spacing', preview: 'AaBbCc', previewEn: 'AaBbCc', previewClass: 'font-serif text-[10.5px] leading-none tracking-tight text-[var(--m3-on-surface)]' },
+  { id: 'h1', label: 'Heading 1', labelEn: 'Heading 1', preview: 'BAB I', previewEn: 'CH. I', previewClass: 'font-serif text-[11px] font-bold uppercase text-[var(--m3-primary)]' },
+  { id: 'h2', label: 'Heading 2', labelEn: 'Heading 2', preview: '1.1 Sub', previewEn: '1.1 Sub', previewClass: 'font-serif text-[11px] font-bold text-[var(--m3-on-surface)]' },
+  { id: 'h3', label: 'Heading 3', labelEn: 'Heading 3', preview: '1.1.1 Rinci', previewEn: '1.1.1 Detail', previewClass: 'font-serif text-[10.5px] font-semibold italic text-[var(--m3-on-surface-variant)]' },
+  { id: 'title', label: 'Title', labelEn: 'Title', preview: 'Judul', previewEn: 'Title', previewClass: 'font-serif text-xs font-extrabold text-[var(--m3-on-surface)]' },
+  { id: 'subtitle', label: 'Subtitle', labelEn: 'Subtitle', preview: 'Subjudul', previewEn: 'Subtitle', previewClass: 'font-serif text-[10.5px] font-medium text-[var(--m3-on-surface-variant)]' },
+  { id: 'quote', label: 'Kutipan', labelEn: 'Quote', preview: '“Kutipan”', previewEn: '“Quote”', previewClass: 'font-serif text-[10.5px] italic text-[var(--m3-primary)]' },
+  { id: 'code', label: 'Blok Kode', labelEn: 'Code Block', preview: 'code()', previewEn: 'code()', previewClass: 'font-mono text-[10.5px] text-[var(--m3-on-surface)]' },
 ];
 
-export const CASE_OPTIONS: Array<{ mode: TextCaseMode; label: string; example: string }> = [
-  { mode: 'sentence', label: 'Sentence case', example: 'Huruf kapital di awal kalimat' },
-  { mode: 'lower', label: 'lowercase', example: 'semua huruf kecil' },
-  { mode: 'upper', label: 'UPPERCASE', example: 'SEMUA HURUF BESAR' },
-  { mode: 'title', label: 'Capitalize Each Word', example: 'Kapital Setiap Awal Kata' },
+export const CASE_OPTIONS: Array<{ mode: TextCaseMode; label: string; example: string; exampleEn: string }> = [
+  { mode: 'sentence', label: 'Sentence case', example: 'Huruf kapital di awal kalimat', exampleEn: 'Capitalize first letter of sentence' },
+  { mode: 'lower', label: 'lowercase', example: 'semua huruf kecil', exampleEn: 'all lowercase letters' },
+  { mode: 'upper', label: 'UPPERCASE', example: 'SEMUA HURUF BESAR', exampleEn: 'ALL UPPERCASE LETTERS' },
+  { mode: 'title', label: 'Capitalize Each Word', example: 'Kapital Setiap Awal Kata', exampleEn: 'Capitalize Each Word Start' },
 ];
 
 export const STYLE_SETS: Array<{
   id: DocStyleSetId;
   label: string;
+  labelEn: string;
   shortLabel: string;
+  shortLabelEn: string;
   desc: string;
+  descEn: string;
   fontFamily: string;
   accentColor: DocAccentColor;
   accentHex: string;
   titleAlign: 'center' | 'left';
   lineGapClass: string;
 }> = [
-  { id: 'academic-classic', label: 'Akademik Klasik', shortLabel: 'Akademik', desc: 'Times New Roman 12pt · Spasi 1.5', fontFamily: "'Times New Roman', Times, serif", accentColor: 'ocean', accentHex: '#0B57D0', titleAlign: 'center', lineGapClass: 'gap-[3px]' },
-  { id: 'modern-clean', label: 'Modern Bersih', shortLabel: 'Modern', desc: 'Calibri 11pt · Spasi 1.15', fontFamily: "Calibri, 'Segoe UI', sans-serif", accentColor: 'emerald', accentHex: '#146C2E', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
-  { id: 'journal-garamond', label: 'Jurnal Garamond', shortLabel: 'Garamond', desc: 'Garamond 12pt · Spasi 1.15', fontFamily: 'Garamond, Georgia, serif', accentColor: 'violet', accentHex: '#6750A4', titleAlign: 'center', lineGapClass: 'gap-[2.5px]' },
-  { id: 'tech-report', label: 'Laporan Teknis', shortLabel: 'Teknis', desc: 'Arial 11pt · Spasi 1.15', fontFamily: 'Arial, Helvetica, sans-serif', accentColor: 'classic-black', accentHex: '#1E293B', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
+  { id: 'academic-classic', label: 'Akademik Klasik', labelEn: 'Academic Classic', shortLabel: 'Akademik', shortLabelEn: 'Academic', desc: 'Times New Roman 12pt · Spasi 1.5', descEn: 'Times New Roman 12pt · 1.5 Spacing', fontFamily: "'Times New Roman', Times, serif", accentColor: 'ocean', accentHex: '#0B57D0', titleAlign: 'center', lineGapClass: 'gap-[3px]' },
+  { id: 'modern-clean', label: 'Modern Bersih', labelEn: 'Modern Clean', shortLabel: 'Modern', shortLabelEn: 'Modern', desc: 'Calibri 11pt · Spasi 1.15', descEn: 'Calibri 11pt · 1.15 Spacing', fontFamily: "Calibri, 'Segoe UI', sans-serif", accentColor: 'emerald', accentHex: '#146C2E', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
+  { id: 'journal-garamond', label: 'Jurnal Garamond', labelEn: 'Journal Garamond', shortLabel: 'Garamond', shortLabelEn: 'Garamond', desc: 'Garamond 12pt · Spasi 1.15', descEn: 'Garamond 12pt · 1.15 Spacing', fontFamily: 'Garamond, Georgia, serif', accentColor: 'violet', accentHex: '#6750A4', titleAlign: 'center', lineGapClass: 'gap-[2.5px]' },
+  { id: 'tech-report', label: 'Laporan Teknis', labelEn: 'Technical Report', shortLabel: 'Teknis', shortLabelEn: 'Technical', desc: 'Arial 11pt · Spasi 1.15', descEn: 'Arial 11pt · 1.15 Spacing', fontFamily: 'Arial, Helvetica, sans-serif', accentColor: 'classic-black', accentHex: '#1E293B', titleAlign: 'left', lineGapClass: 'gap-[2px]' },
 ];
 
 export type PopoverKind =
@@ -922,38 +959,42 @@ export const RibbonGroup: React.FC<{
   onDialogLaunch?: () => void;
   dialogLaunchTitle?: string;
   children: React.ReactNode;
-}> = ({ label, onDialogLaunch, dialogLaunchTitle, children }) => (
-  <div
-    role="group"
-    aria-label={label}
-    className="group/rg flex items-stretch shrink-0 last:[&>.ribbon-sep]:hidden"
-  >
-    <div className="flex flex-col justify-between gap-1.5 px-2 group-first/rg:pl-0.5 shrink-0">
-      <div className="flex items-center gap-1 min-h-[62px]">{children}</div>
-      <div className="relative flex items-center justify-center gap-1 pb-0.5 select-none">
-        <span className="text-[11px] leading-[1.3] font-medium text-[var(--m3-on-surface-variant)] text-center whitespace-nowrap">
-          {label}
-        </span>
-        {onDialogLaunch && (
-          <button
-            type="button"
-            title={dialogLaunchTitle || `Buka dialog ${label}`}
-            aria-label={dialogLaunchTitle || `Buka dialog ${label}`}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={onDialogLaunch}
-            className="h-4 w-4 rounded hover:bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] flex items-center justify-center text-[10px] leading-none font-bold cursor-pointer shrink-0"
-          >
-            ↘
-          </button>
-        )}
+}> = ({ label, onDialogLaunch, dialogLaunchTitle, children }) => {
+  const { t } = useI18n();
+  const launchLabel = dialogLaunchTitle || t('ribbon.dialog.open', { label });
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="group/rg flex items-stretch shrink-0 last:[&>.ribbon-sep]:hidden"
+    >
+      <div className="flex flex-col justify-between gap-1.5 px-2 group-first/rg:pl-0.5 shrink-0">
+        <div className="flex items-center gap-1 min-h-[62px]">{children}</div>
+        <div className="relative flex items-center justify-center gap-1 pb-0.5 select-none">
+          <span className="text-[11px] leading-[1.3] font-medium text-[var(--m3-on-surface-variant)] text-center whitespace-nowrap">
+            {label}
+          </span>
+          {onDialogLaunch && (
+            <button
+              type="button"
+              title={launchLabel}
+              aria-label={launchLabel}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={onDialogLaunch}
+              className="h-4 w-4 rounded hover:bg-[var(--m3-surface-container-high)] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] flex items-center justify-center text-[10px] leading-none font-bold cursor-pointer shrink-0"
+            >
+              ↘
+            </button>
+          )}
+        </div>
       </div>
+      <span
+        aria-hidden="true"
+        className="ribbon-sep w-px bg-[var(--m3-outline-variant)]/60 self-stretch my-1 shrink-0"
+      />
     </div>
-    <span
-      aria-hidden="true"
-      className="ribbon-sep w-px bg-[var(--m3-outline-variant)]/60 self-stretch my-1 shrink-0"
-    />
-  </div>
-);
+  );
+};
 
 /* Large Icon-Top Label-Bottom Classic Word Button (Locked 62px height for exact parity with 2-row & 3-row stacks) */
 export const BigBtn: React.FC<{

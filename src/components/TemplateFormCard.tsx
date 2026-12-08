@@ -12,6 +12,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 import { BibliographyItem, CitationStyle, DocMetadata, DocSection } from '../types/document';
 
 interface TemplateFormCardProps {
@@ -150,6 +151,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
   onOpenInsertCitation,
   onSwitchToManual,
 }) => {
+  const { pick } = useI18n();
   const [internalCollapsed, setInternalCollapsed] = useState(false);
   const [bibAuthor, setBibAuthor] = useState('');
   const [bibYear, setBibYear] = useState('2025');
@@ -195,14 +197,14 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
 
   return (
     <section
-      aria-label={`Panel Pengisian Template ${section.title}`}
+      aria-label={pick(`Panel Pengisian Template ${section.title}`, `Template Form Panel ${section.title}`)}
       className="no-print m3-slide-down w-full max-w-[210mm] mx-auto mb-4 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl overflow-hidden shadow-xs"
     >
       {/* Card Header */}
       <div className="px-4 py-2.5 bg-[var(--m3-surface-container)] flex items-center justify-between gap-3 border-b border-[var(--m3-outline-variant)]/70">
         <div className="min-w-0">
           <div className="flex items-center gap-2 text-xs text-[var(--m3-on-surface-variant)]">
-            <span className="font-bold text-[var(--m3-primary)]">Form Metadata Otomatis</span>
+            <span className="font-bold text-[var(--m3-primary)]">{pick('Form Metadata Otomatis', 'Auto Metadata Form')}</span>
             <span aria-hidden="true">·</span>
             <span className="truncate font-semibold text-[var(--m3-on-surface)]">
               {section.title}
@@ -222,28 +224,28 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               <button
                 type="button"
                 onClick={() => onResetManualOverride(section.id)}
-                title="Reset hasil sunting manual dan sinkronkan ulang dari isian form metadata"
+                title={pick('Reset hasil sunting manual dan sinkronkan ulang dari isian form metadata', 'Reset manual edits and re-sync from metadata fields')}
                 className="m3-tactile h-9 sm:h-7 px-3 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border border-[var(--m3-primary)]/40 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <RefreshCw className="w-3 h-3" />
-                <span>Sinkronkan Ulang dari Metadata</span>
+                <span>{pick('Sinkronkan Ulang dari Metadata', 'Re-sync from Metadata')}</span>
               </button>
             )}
           <button
             type="button"
             onClick={handleToggleCollapse}
-            aria-label={isCollapsed ? 'Perluas Panel Template' : 'Ciutkan Panel Template'}
+            aria-label={isCollapsed ? pick('Perluas Panel Template', 'Expand Template Panel') : pick('Ciutkan Panel Template', 'Collapse Template Panel')}
             aria-expanded={!isCollapsed}
             className="m3-tactile h-9 sm:h-7 px-3 rounded-full bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
           >
             {isCollapsed ? (
               <>
-                <span>Buka Form</span>
+                <span>{pick('Buka Form', 'Open Form')}</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </>
             ) : (
               <>
-                <span>Ciutkan</span>
+                <span>{pick('Ciutkan', 'Collapse')}</span>
                 <ChevronUp className="w-3.5 h-3.5" />
               </>
             )}
@@ -260,7 +262,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                 <div className="sm:col-span-2">
                   <M3Field
                     id="meta-doc-title"
-                    label="Judul Makalah / Laporan / Skripsi"
+                    label={pick('Judul Makalah / Laporan / Skripsi', 'Paper / Report / Thesis Title')}
                     value={metadata.documentTitle}
                     onChange={(v) => onUpdateMetadata({ documentTitle: v })}
                   />
@@ -271,7 +273,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                     htmlFor="meta-doc-type"
                     className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] px-1"
                   >
-                    Jenis Dokumen
+                    {pick('Jenis Dokumen', 'Document Type')}
                   </label>
                   <select
                     id="meta-doc-type"
@@ -289,44 +291,44 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
 
                 <M3Field
                   id="meta-author"
-                  label="Nama Penulis"
+                  label={pick('Nama Penulis', 'Author Name')}
                   value={metadata.authorName}
                   onChange={(v) => onUpdateMetadata({ authorName: v })}
                 />
                 <M3Field
                   id="meta-nim"
-                  label="NIM / NPM"
+                  label={pick('NIM / NPM', 'Student ID')}
                   value={metadata.nim}
                   onChange={(v) => onUpdateMetadata({ nim: v })}
                 />
                 <M3Field
                   id="meta-prodi"
-                  label="Program Studi"
+                  label={pick('Program Studi', 'Study Program')}
                   value={metadata.studyProgram}
                   onChange={(v) => onUpdateMetadata({ studyProgram: v })}
                 />
                 <M3Field
                   id="meta-fakultas"
-                  label="Fakultas"
+                  label={pick('Fakultas', 'Faculty')}
                   value={metadata.faculty}
                   onChange={(v) => onUpdateMetadata({ faculty: v })}
                 />
                 <M3Field
                   id="meta-univ"
-                  label="Universitas / Institusi"
+                  label={pick('Universitas / Institusi', 'University / Institution')}
                   value={metadata.university}
                   onChange={(v) => onUpdateMetadata({ university: v })}
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <M3Field
                     id="meta-city"
-                    label="Kota"
+                    label={pick('Kota', 'City')}
                     value={metadata.city}
                     onChange={(v) => onUpdateMetadata({ city: v })}
                   />
                   <M3Field
                     id="meta-year"
-                    label="Tahun"
+                    label={pick('Tahun', 'Year')}
                     value={metadata.year}
                     onChange={(v) => onUpdateMetadata({ year: v })}
                   />
@@ -337,7 +339,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                 <div className="flex items-center gap-3">
                   <label className="m3-tactile inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] text-xs font-semibold cursor-pointer transition-colors">
                     <Upload className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                    Unggah Logo Universitas
+                    {pick('Unggah Logo Universitas', 'Upload University Logo')}
                     <input
                       type="file"
                       accept="image/*"
@@ -351,12 +353,12 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       onClick={() => onUpdateMetadata({ logoDataUrl: null })}
                       className="text-xs text-red-600 dark:text-red-400 hover:underline font-medium cursor-pointer"
                     >
-                      Gunakan Lambang Default
+                      {pick('Gunakan Lambang Default', 'Use Default Crest')}
                     </button>
                   )}
                 </div>
                 <span className="text-[11.5px] text-[var(--m3-on-surface-variant)]">
-                  Perubahan langsung tampil pada kertas di bawah
+                  {pick('Perubahan langsung tampil pada kertas di bawah', 'Changes appear live on the paper below')}
                 </span>
               </div>
             </div>
@@ -367,37 +369,37 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <M3Field
                 id="adv1-name"
-                label="Nama Dosen Pembimbing I"
+                label={pick('Nama Dosen Pembimbing I', 'Advisor I Name')}
                 value={metadata.advisor1Name}
                 onChange={(v) => onUpdateMetadata({ advisor1Name: v })}
               />
               <M3Field
                 id="adv1-nip"
-                label="NIP / NIDN Pembimbing I"
+                label={pick('NIP / NIDN Pembimbing I', 'Advisor I ID / NIP')}
                 value={metadata.advisor1Nip}
                 onChange={(v) => onUpdateMetadata({ advisor1Nip: v })}
               />
               <M3Field
                 id="adv2-name"
-                label="Nama Dosen Pembimbing II"
+                label={pick('Nama Dosen Pembimbing II', 'Advisor II Name')}
                 value={metadata.advisor2Name}
                 onChange={(v) => onUpdateMetadata({ advisor2Name: v })}
               />
               <M3Field
                 id="adv2-nip"
-                label="NIP / NIDN Pembimbing II"
+                label={pick('NIP / NIDN Pembimbing II', 'Advisor II ID / NIP')}
                 value={metadata.advisor2Nip}
                 onChange={(v) => onUpdateMetadata({ advisor2Nip: v })}
               />
               <M3Field
                 id="kaprodi-name"
-                label="Ketua Program Studi"
+                label={pick('Ketua Program Studi', 'Head of Study Program')}
                 value={metadata.headOfProgramName}
                 onChange={(v) => onUpdateMetadata({ headOfProgramName: v })}
               />
               <M3Field
                 id="approval-date"
-                label="Tanggal Persetujuan"
+                label={pick('Tanggal Persetujuan', 'Approval Date')}
                 value={metadata.approvalDate}
                 onChange={(v) => onUpdateMetadata({ approvalDate: v })}
               />
@@ -409,25 +411,25 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <M3Field
                 id="ex1-name"
-                label="Penguji I"
+                label={pick('Penguji I', 'Examiner I')}
                 value={metadata.examiner1Name}
                 onChange={(v) => onUpdateMetadata({ examiner1Name: v })}
               />
               <M3Field
                 id="ex2-name"
-                label="Penguji II"
+                label={pick('Penguji II', 'Examiner II')}
                 value={metadata.examiner2Name}
                 onChange={(v) => onUpdateMetadata({ examiner2Name: v })}
               />
               <M3Field
                 id="dean-name"
-                label="Dekan Fakultas"
+                label={pick('Dekan Fakultas', 'Faculty Dean')}
                 value={metadata.deanName}
                 onChange={(v) => onUpdateMetadata({ deanName: v })}
               />
               <M3Field
                 id="dean-nip"
-                label="NIP Dekan"
+                label={pick('NIP Dekan', 'Dean ID / NIP')}
                 value={metadata.deanNip}
                 onChange={(v) => onUpdateMetadata({ deanNip: v })}
               />
@@ -441,14 +443,20 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="text-[13px] text-[var(--m3-on-surface)]">
                 <p className="font-semibold text-[var(--m3-primary)]">
-                  Sinkronisasi Otomatis Aktif
+                  {pick('Sinkronisasi Otomatis Aktif', 'Auto-Sync Active')}
                 </p>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums">
-                  {tocCount} entri Daftar Isi · {figureCount} Gambar terdeteksi · {tableCount} Tabel terdeteksi
+                  {pick(
+                    `${tocCount} entri Daftar Isi · ${figureCount} Gambar terdeteksi · ${tableCount} Tabel terdeteksi`,
+                    `${tocCount} Table of Contents entries · ${figureCount} Figures detected · ${tableCount} Tables detected`
+                  )}
                 </p>
               </div>
               <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                Klik baris mana saja pada daftar di kertas untuk melompat ke halaman tersebut.
+                {pick(
+                  'Klik baris mana saja pada daftar di kertas untuk melompat ke halaman tersebut.',
+                  'Click any row on the paper list to jump directly to that page.'
+                )}
               </p>
             </div>
           )}
@@ -459,7 +467,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--m3-outline-variant)]/60">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-[var(--m3-on-surface)]">
-                    Mode &amp; Format:
+                    {pick('Mode & Format:', 'Mode & Format:')}
                   </span>
                   <div className="inline-flex rounded-full border border-[var(--m3-outline-variant)] overflow-hidden h-8">
                     <button
@@ -471,7 +479,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                           : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
                       }`}
                     >
-                      Otomatis
+                      {pick('Otomatis', 'Automatic')}
                     </button>
                     <button
                       type="button"
@@ -482,7 +490,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                           : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
                       }`}
                     >
-                      Sunting Manual
+                      {pick('Sunting Manual', 'Manual Edit')}
                     </button>
                   </div>
                 </div>
@@ -507,31 +515,31 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               <form onSubmit={handleAddBibSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <M3Field
                   id="bib-author"
-                  label="Nama Penulis (Format: Belakang, Depan)"
+                  label={pick('Nama Penulis (Format: Belakang, Depan)', 'Author Name (Format: Last, First)')}
                   value={bibAuthor}
                   onChange={setBibAuthor}
-                  placeholder="Contoh: Sugiyono"
+                  placeholder={pick('Contoh: Sugiyono', 'e.g., Smith, John')}
                 />
                 <M3Field
                   id="bib-year"
-                  label="Tahun Terbit"
+                  label={pick('Tahun Terbit', 'Publication Year')}
                   value={bibYear}
                   onChange={setBibYear}
                   placeholder="2025"
                 />
                 <M3Field
                   id="bib-title"
-                  label="Judul Buku / Artikel Jurnal"
+                  label={pick('Judul Buku / Artikel Jurnal', 'Book / Journal Article Title')}
                   value={bibTitle}
                   onChange={setBibTitle}
-                  placeholder="Metode Penelitian Kuantitatif, Kualitatif, dan R&D"
+                  placeholder={pick('Metode Penelitian Kuantitatif, Kualitatif, dan R&D', 'Research Methodology and Academic Writing')}
                 />
                 <M3Field
                   id="bib-publisher"
-                  label="Penerbit / Nama Jurnal & Volume"
+                  label={pick('Penerbit / Nama Jurnal & Volume', 'Publisher / Journal Name & Volume')}
                   value={bibPublisher}
                   onChange={setBibPublisher}
-                  placeholder="Alfabeta, Bandung"
+                  placeholder={pick('Alfabeta, Bandung', 'Academic Press')}
                 />
                 <div className="sm:col-span-2 flex justify-end">
                   <button
@@ -539,7 +547,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                     className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    Tambah Referensi
+                    {pick('Tambah Referensi', 'Add Reference')}
                   </button>
                 </div>
               </form>
@@ -558,7 +566,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       <button
                         type="button"
                         onClick={() => onRemoveBibliography(item.id)}
-                        aria-label={`Hapus referensi ${item.author}`}
+                        aria-label={pick(`Hapus referensi ${item.author}`, `Remove reference ${item.author}`)}
                         className="text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 p-1 rounded-full shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -580,7 +588,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               {(section.kind === 'bab' || section.kind === 'subbab') && (
                 <M3Field
                   id="sec-title-input"
-                  label={section.kind === 'bab' ? 'Judul Bab' : 'Judul Sub-bab'}
+                  label={section.kind === 'bab' ? pick('Judul Bab', 'Chapter Title') : pick('Judul Sub-bab', 'Sub-chapter Title')}
                   value={section.title}
                   onChange={(v) => onUpdateSection(section.id, { title: v })}
                 />
@@ -589,7 +597,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               {section.kind === 'abstrak' && (
                 <M3Field
                   id="meta-kw-id"
-                  label="Kata Kunci (pisahkan dengan koma)"
+                  label={pick('Kata Kunci (pisahkan dengan koma)', 'Keywords (comma separated)')}
                   value={metadata.abstractKeywordsId}
                   onChange={(v) => onUpdateMetadata({ abstractKeywordsId: v })}
                 />
@@ -607,15 +615,17 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               {hasRichEmbeds ? (
                 <div className="rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs text-[var(--m3-on-surface-variant)]">
-                    Bagian ini memuat <strong>Tabel, Gambar, atau Persamaan Ilmiah</strong>. Gunakan{' '}
-                    <strong>Mode Manual</strong> untuk menyunting langsung di atas kertas.
+                    {pick(
+                      <>Bagian ini memuat <strong>Tabel, Gambar, atau Persamaan Ilmiah</strong>. Gunakan <strong>Mode Manual</strong> untuk menyunting langsung di atas kertas.</>,
+                      <>This section contains <strong>Tables, Images, or Equations</strong>. Use <strong>Manual Mode</strong> to edit directly on the sheet.</>
+                    )}
                   </div>
                   <button
                     type="button"
                     onClick={onSwitchToManual}
                     className="m3-tactile h-9 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
-                    Buka di Mode Manual
+                    {pick('Buka di Mode Manual', 'Open in Manual Mode')}
                   </button>
                 </div>
               ) : (
@@ -624,7 +634,10 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                     htmlFor="sec-body-textarea"
                     className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] px-1"
                   >
-                    Isi Paragraf (pisahkan paragraf baru dengan tombol Enter dua kali)
+                    {pick(
+                      'Isi Paragraf (pisahkan paragraf baru dengan tombol Enter dua kali)',
+                      'Paragraph Content (press Enter twice to start a new paragraph)'
+                    )}
                   </label>
                   <textarea
                     id="sec-body-textarea"
@@ -635,7 +648,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                         contentHtml: plainParagraphsToHtml(e.target.value),
                       })
                     }
-                    placeholder="Mulai mengetik paragraf akademik Anda di sini..."
+                    placeholder={pick('Mulai mengetik paragraf akademik Anda di sini...', 'Start typing your paragraph here...')}
                     className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 py-2.5 text-[13px] leading-relaxed text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:bg-[var(--m3-surface)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 transition-colors resize-y"
                   />
                 </div>
@@ -650,7 +663,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Table2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                      Tabel
+                      {pick('Tabel', 'Table')}
                     </button>
                     <button
                       type="button"
@@ -658,7 +671,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <ImagePlus className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                      Gambar
+                      {pick('Gambar', 'Picture')}
                     </button>
                     <button
                       type="button"
@@ -666,7 +679,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <Sigma className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                      Rumus
+                      {pick('Rumus', 'Equation')}
                     </button>
                     <button
                       type="button"
@@ -674,7 +687,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                       className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                     >
                       <BookOpenCheck className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-                      Sitasi
+                      {pick('Sitasi', 'Citation')}
                     </button>
                   </div>
                   <button
@@ -683,7 +696,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--m3-primary)] hover:underline cursor-pointer"
                   >
                     <BookMarked className="w-3.5 h-3.5" />
-                    Buka Editor Word (Mode Manual)
+                    {pick('Buka Editor Word (Mode Manual)', 'Open Word Editor (Manual Mode)')}
                   </button>
                 </div>
               )}

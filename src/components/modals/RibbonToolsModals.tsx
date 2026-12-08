@@ -34,6 +34,7 @@ import type {
 } from '../../types/document';
 import { parseBibTexOrRis, stripHtml } from '../../utils/documentLogic';
 import type { StoredDocumentSummary } from '../../utils/documentStorage';
+import { useI18n } from '../../i18n';
 
 /* Shared Modal Shell (Zero blur, 100% Dark Mode contrast) */
 interface ToolModalShellProps {
@@ -57,6 +58,8 @@ const ToolModalShell: React.FC<ToolModalShellProps> = ({
   footer,
   children,
 }) => {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!open) return;
     const onEsc = (e: KeyboardEvent) => {
@@ -91,7 +94,7 @@ const ToolModalShell: React.FC<ToolModalShellProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Tutup ${title}`}
+            aria-label={t('modal.common.closeNamed', { title })}
             className="m3-tactile h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -111,7 +114,7 @@ const ToolModalShell: React.FC<ToolModalShellProps> = ({
 };
 
 /* ============================================================================
-   1. PAGE BORDERS MODAL (Tab Desain -> Batas Halaman)
+   1. PAGE BORDERS MODAL (Design Tab -> Page Borders)
    ============================================================================ */
 interface PageBordersModalProps {
   open: boolean;
@@ -132,6 +135,7 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
   onClose,
   onApply,
 }) => {
+  const { t, pick } = useI18n();
   const [boxType, setBoxType] = useState<PageBorderBoxType>(
     currentConfig?.boxType || (currentBorder === 'none' ? 'none' : 'box')
   );
@@ -160,8 +164,8 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title="Batas Halaman (Page Borders)"
-      subtitle="Atur gaya bingkai, ketebalan garis, bayangan, dan warna bingkai kertas A4."
+      title={t('pageBorders.title')}
+      subtitle={t('pageBorders.subtitle')}
       icon={<Frame className="w-5 h-5" />}
       onClose={onClose}
       footer={
@@ -171,7 +175,7 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="button"
@@ -182,7 +186,7 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
             }}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Terapkan Bingkai
+            {t('pageBorders.apply')}
           </button>
         </>
       }
@@ -190,13 +194,15 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-4">
         <div className="space-y-4">
           <div>
-            <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">Tipe Pengaturan</div>
+            <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
+              {pick('Tipe Pengaturan', 'Setting')}
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
-                  ['none', 'Tanpa'],
-                  ['box', 'Kotak'],
-                  ['shadow', 'Bayangan'],
+                  ['none', pick('Tanpa', 'None')],
+                  ['box', pick('Kotak', 'Box')],
+                  ['shadow', pick('Bayangan', 'Shadow')],
                   ['3d', '3D'],
                 ] as const
               ).map(([id, lbl]) => (
@@ -217,13 +223,15 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
           </div>
 
           <div>
-            <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">Gaya Garis</div>
+            <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
+              {pick('Gaya Garis', 'Line Style')}
+            </div>
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  ['single', 'Tunggal'],
-                  ['double', 'Ganda'],
-                  ['dashed', 'Putus-putus'],
+                  ['single', pick('Tunggal', 'Single')],
+                  ['double', pick('Ganda', 'Double')],
+                  ['dashed', pick('Putus-putus', 'Dashed')],
                 ] as const
               ).map(([id, lbl]) => (
                 <button
@@ -245,13 +253,15 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">Warna Garis</div>
+              <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
+                {pick('Warna Garis', 'Line Color')}
+              </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {BORDER_SWATCHES.map((hex) => (
                   <button
                     key={hex}
                     type="button"
-                    aria-label={`Pilih warna bingkai ${hex}`}
+                    aria-label={pick(`Pilih warna bingkai ${hex}`, `Select border color ${hex}`)}
                     onClick={() => setColorHex(hex)}
                     className={`w-6 h-6 rounded-full border cursor-pointer ${
                       colorHex.toLowerCase() === hex.toLowerCase()
@@ -263,7 +273,7 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
                 ))}
                 <input
                   type="color"
-                  aria-label="Warna bingkai kustom"
+                  aria-label={pick('Warna bingkai kustom', 'Custom border color')}
                   value={colorHex}
                   onChange={(e) => setColorHex(e.target.value)}
                   className="w-7 h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-transparent cursor-pointer"
@@ -272,7 +282,8 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
             </div>
             <div>
               <label htmlFor="pb-width" className="block text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
-                Ketebalan: <span className="font-mono text-[var(--m3-on-surface)]">{widthPx} px</span>
+                {pick('Ketebalan:', 'Width:')}{' '}
+                <span className="font-mono text-[var(--m3-on-surface)]">{widthPx} px</span>
               </label>
               <input
                 id="pb-width"
@@ -291,7 +302,9 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
 
         {/* Live A4 Mini Preview */}
         <div className="flex flex-col items-center justify-center rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] p-3">
-          <div className="text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)] mb-2">Pratinjau</div>
+          <div className="text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)] mb-2">
+            {t('modal.common.preview')}
+          </div>
           <div className="w-[92px] h-[128px] bg-white rounded-sm shadow-sm border border-slate-300 p-2 relative flex items-center justify-center">
             <div
               className="w-full h-full p-2 flex flex-col gap-1.5"
@@ -318,7 +331,7 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
 };
 
 /* ============================================================================
-   2. BIBTEX / RIS IMPORTER MODAL (Tab Referensi -> Impor BibTeX/RIS)
+   2. BIBTEX / RIS IMPORTER MODAL (References Tab -> Import BibTeX/RIS)
    ============================================================================ */
 interface BibTexImportModalProps {
   open: boolean;
@@ -338,6 +351,7 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
   onClose,
   onImportItems,
 }) => {
+  const { t, pick } = useI18n();
   const [rawText, setRawText] = useState('');
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -354,8 +368,8 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title="Impor Referensi BibTeX (.bib) & RIS (.ris)"
-      subtitle="Unggah berkas dari Mendeley, Zotero, atau Google Scholar, atau tempel langsung di bawah."
+      title={t('bibtex.title')}
+      subtitle={t('bibtex.subtitle')}
       icon={<BookMarked className="w-5 h-5" />}
       onClose={onClose}
       footer={
@@ -365,7 +379,7 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="button"
@@ -377,7 +391,7 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
             }}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold disabled:opacity-45 cursor-pointer"
           >
-            Impor {parsed.length} Referensi
+            {t('bibtex.importCount', { count: parsed.length })}
           </button>
         </>
       }
@@ -397,14 +411,14 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
             className="m3-tactile h-8 px-3 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
-            Pilih Berkas .bib / .ris
+            {pick('Pilih Berkas .bib / .ris', 'Choose .bib / .ris File')}
           </button>
           <button
             type="button"
             onClick={() => setRawText(SAMPLE_BIBTEX)}
             className="m3-tactile h-8 px-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs font-semibold text-[var(--m3-on-surface)] cursor-pointer"
           >
-            Muat Contoh BibTeX
+            {pick('Muat Contoh BibTeX', 'Load Sample BibTeX')}
           </button>
         </div>
 
@@ -412,13 +426,19 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
           rows={6}
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder="Tempel entri @article{...} (BibTeX) atau TY  - JOUR ... ER  - (RIS) di sini..."
+          placeholder={pick(
+            'Tempel entri @article{...} (BibTeX) atau TY  - JOUR ... ER  - (RIS) di sini...',
+            'Paste @article{...} (BibTeX) or TY  - JOUR ... ER  - (RIS) entries here...'
+          )}
           className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 text-xs font-mono text-[var(--m3-on-surface)] placeholder:text-[var(--m3-on-surface-variant)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
         />
 
         <div className="space-y-1.5">
           <div className="text-xs font-bold text-[var(--m3-on-surface-variant)]">
-            Terdeteksi: {parsed.length} referensi siap masuk Daftar Pustaka
+            {pick(
+              `Terdeteksi: ${parsed.length} referensi siap masuk Daftar Pustaka`,
+              `Detected: ${parsed.length} ${parsed.length === 1 ? 'reference' : 'references'} ready for Bibliography`
+            )}
           </div>
           {parsed.length > 0 && (
             <div className="max-h-36 overflow-y-auto space-y-1.5">
@@ -442,7 +462,7 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
 };
 
 /* ============================================================================
-   3. TABLE OF AUTHORITIES MODAL (Tab Referensi -> Daftar Otoritas)
+   3. TABLE OF AUTHORITIES MODAL (References Tab -> Table of Authorities)
    ============================================================================ */
 interface TableOfAuthoritiesModalProps {
   open: boolean;
@@ -462,6 +482,13 @@ const AUTHORITY_CATEGORIES: AuthorityCategory[] = [
   'Doktrin',
 ];
 
+const AUTHORITY_CATEGORY_EN: Record<AuthorityCategory, string> = {
+  'Undang-Undang': 'Statutes',
+  'Peraturan Pemerintah': 'Regulations',
+  Putusan: 'Cases',
+  Doktrin: 'Legal Doctrine',
+};
+
 export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = ({
   open,
   initialText = '',
@@ -472,12 +499,16 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
   onRemoveCitation,
   onInsertTableOfAuthorities,
 }) => {
+  const { isEn, t, pick } = useI18n();
   const [text, setText] = useState(initialText);
   const [category, setCategory] = useState<AuthorityCategory>('Undang-Undang');
 
   useEffect(() => {
     if (open) setText(initialText);
   }, [open, initialText]);
+
+  const getAuthorityCatLabel = (cat: AuthorityCategory) =>
+    isEn ? AUTHORITY_CATEGORY_EN[cat] || cat : cat;
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -490,8 +521,8 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
   return (
     <ToolModalShell
       open={open}
-      title="Daftar Otoritas (Table of Authorities)"
-      subtitle="Tandai kutipan peraturan, undang-undang, putusan, atau doktrin untuk disusun otomatis."
+      title={t('toa.title')}
+      subtitle={t('toa.subtitle')}
       icon={<Scale className="w-5 h-5" />}
       onClose={onClose}
       footer={
@@ -501,7 +532,7 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Tutup
+            {t('modal.common.close')}
           </button>
           <button
             type="button"
@@ -512,7 +543,7 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
             }}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold disabled:opacity-45 cursor-pointer"
           >
-            Sisipkan Daftar Otoritas ({citations.length})
+            {t('toa.insertCount', { count: citations.length })}
           </button>
         </>
       }
@@ -524,7 +555,10 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Contoh: UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi"
+              placeholder={pick(
+                'Contoh: UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi',
+                'Example: Law No. 27 of 2022 on Personal Data Protection'
+              )}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
             />
             <select
@@ -534,7 +568,7 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
             >
               {AUTHORITY_CATEGORIES.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {getAuthorityCatLabel(cat)}
                 </option>
               ))}
             </select>
@@ -544,17 +578,23 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
             className="m3-tactile h-8 px-4 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Tandai Kutipan Otoritas
+            {pick('Tandai Kutipan Otoritas', 'Mark Authority Citation')}
           </button>
         </form>
 
         <div className="space-y-1.5">
           <div className="text-xs font-bold text-[var(--m3-on-surface-variant)]">
-            Kutipan Otoritas Terdaftar ({citations.length})
+            {pick(
+              `Kutipan Otoritas Terdaftar (${citations.length})`,
+              `Marked Authority Citations (${citations.length})`
+            )}
           </div>
           {citations.length === 0 ? (
             <p className="text-xs text-[var(--m3-on-surface-variant)] bg-[var(--m3-surface-container-low)] rounded-xl p-3">
-              Belum ada kutipan hukum/regulasi yang ditandai.
+              {pick(
+                'Belum ada kutipan hukum/regulasi yang ditandai.',
+                'No legal or regulatory citations have been marked yet.'
+              )}
             </p>
           ) : (
             <div className="max-h-52 overflow-y-auto space-y-1.5">
@@ -565,14 +605,14 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
                 >
                   <div className="min-w-0">
                     <span className="inline-block px-1.5 py-0.5 rounded bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[10px] font-bold mr-1.5">
-                      {c.category}
+                      {getAuthorityCatLabel(c.category)}
                     </span>
                     <span className="font-medium text-[var(--m3-on-surface)]">{c.text}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => onRemoveCitation(c.id)}
-                    aria-label="Hapus kutipan otoritas"
+                    aria-label={pick('Hapus kutipan otoritas', 'Remove authority citation')}
                     className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -588,7 +628,7 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
 };
 
 /* ============================================================================
-   4. MATCH FIELDS MODAL (Tab Surat -> Cocokkan Bidang)
+   4. MATCH FIELDS MODAL (Mailings Tab -> Match Fields)
    ============================================================================ */
 interface MatchFieldsModalProps {
   open: boolean;
@@ -603,6 +643,7 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
   onClose,
   onSave,
 }) => {
+  const { t, pick } = useI18n();
   const [draft, setDraft] = useState<MailMergeFieldMapping>(mapping);
 
   useEffect(() => {
@@ -614,8 +655,8 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title="Cocokkan Bidang (Match Fields)"
-      subtitle="Petakan bidang surat standar ke kolom data penerima Mail Merge Anda."
+      title={t('matchFields.title')}
+      subtitle={t('matchFields.subtitle')}
       icon={<Link2 className="w-5 h-5" />}
       maxWidthClass="max-w-md"
       onClose={onClose}
@@ -626,7 +667,7 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="button"
@@ -636,7 +677,7 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
             }}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Simpan Pemetaan
+            {t('matchFields.save')}
           </button>
         </>
       }
@@ -644,10 +685,10 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
       <div className="space-y-3">
         {(
           [
-            ['nama', 'Nama Lengkap ({{Nama}})'],
-            ['nim', 'Nomor Induk / ID ({{NIM}})'],
-            ['prodi', 'Program Studi / Instansi ({{Prodi}})'],
-            ['keterangan', 'Keterangan / Status ({{Keterangan}})'],
+            ['nama', pick('Nama Lengkap ({{Nama}})', 'Full Name ({{Nama}})')],
+            ['nim', pick('Nomor Induk / ID ({{NIM}})', 'Student / User ID ({{NIM}})')],
+            ['prodi', pick('Program Studi / Instansi ({{Prodi}})', 'Study Program / Org ({{Prodi}})')],
+            ['keterangan', pick('Keterangan / Status ({{Keterangan}})', 'Notes / Status ({{Keterangan}})')],
           ] as const
         ).map(([fieldKey, label]) => (
           <div key={fieldKey} className="grid grid-cols-[1fr_140px] items-center gap-2">
@@ -662,7 +703,7 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
             >
               {sourceColumns.map((col) => (
                 <option key={col} value={col}>
-                  Kolom: {col}
+                  {pick(`Kolom: ${col}`, `Column: ${col}`)}
                 </option>
               ))}
             </select>
@@ -674,7 +715,7 @@ export const MatchFieldsModal: React.FC<MatchFieldsModalProps> = ({
 };
 
 /* ============================================================================
-   5. FIND RECIPIENT MODAL (Tab Surat -> Cari Penerima)
+   5. FIND RECIPIENT MODAL (Mailings Tab -> Find Recipient)
    ============================================================================ */
 interface FindRecipientModalProps {
   open: boolean;
@@ -689,6 +730,7 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
   onClose,
   onSelectIndex,
 }) => {
+  const { isEn, t, pick } = useI18n();
   const [query, setQuery] = useState('');
 
   const matches = useMemo(() => {
@@ -708,8 +750,8 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title="Cari Penerima Mail Merge"
-      subtitle="Temukan data penerima berdasarkan Nama, NIM, Prodi, atau Keterangan."
+      title={t('findRecipient.title')}
+      subtitle={t('findRecipient.subtitle')}
       icon={<Search className="w-5 h-5" />}
       maxWidthClass="max-w-lg"
       onClose={onClose}
@@ -720,13 +762,20 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
           autoFocus
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Ketik nama, NIM, atau program studi..."
+          placeholder={pick(
+            'Ketik nama, NIM, atau program studi...',
+            'Type name, ID, or study program...'
+          )}
           className="w-full h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
         />
         <div className="max-h-64 overflow-y-auto space-y-1.5">
           {matches.length === 0 ? (
             <p className="text-xs text-[var(--m3-on-surface-variant)] p-3 text-center">
-              Tidak ada penerima yang cocok dengan &ldquo;{query}&rdquo;.
+              {isEn ? (
+                <>No recipients match &ldquo;{query}&rdquo;.</>
+              ) : (
+                <>Tidak ada penerima yang cocok dengan &ldquo;{query}&rdquo;.</>
+              )}
             </p>
           ) : (
             matches.map(({ r, idx }) => (
@@ -744,10 +793,12 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
                     #{idx + 1} · {r.nama}
                   </div>
                   <div className="text-[11px] text-[var(--m3-on-surface-variant)] truncate">
-                    NIM {r.nim} · {r.prodi} · {r.keterangan}
+                    {pick('NIM', 'ID')} {r.nim} · {r.prodi} · {r.keterangan}
                   </div>
                 </div>
-                <span className="text-[11px] font-semibold text-[var(--m3-primary)] shrink-0">Buka</span>
+                <span className="text-[11px] font-semibold text-[var(--m3-primary)] shrink-0">
+                  {t('modal.common.open')}
+                </span>
               </button>
             ))
           )}
@@ -758,7 +809,7 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
 };
 
 /* ============================================================================
-   6. ACCESSIBILITY CHECKER MODAL (Tab Tinjauan -> Cek Aksesibilitas)
+   6. ACCESSIBILITY CHECKER MODAL (Review Tab -> Check Accessibility)
    ============================================================================ */
 export interface AccessibilityIssue {
   id: string;
@@ -769,7 +820,7 @@ export interface AccessibilityIssue {
   fixable: boolean;
 }
 
-function scanDocumentAccessibility(doc: AwanDocument): AccessibilityIssue[] {
+function scanDocumentAccessibility(doc: AwanDocument, isEn: boolean): AccessibilityIssue[] {
   const issues: AccessibilityIssue[] = [];
   if (typeof DOMParser === 'undefined') return issues;
   const parser = new DOMParser();
@@ -789,7 +840,9 @@ function scanDocumentAccessibility(doc: AwanDocument): AccessibilityIssue[] {
           sectionId: sec.id,
           sectionTitle: sec.title,
           kind: 'missing-alt',
-          message: `Gambar #${idx + 1} belum memiliki teks alternatif (alt text).`,
+          message: isEn
+            ? `Image #${idx + 1} is missing alternative text (alt text).`
+            : `Gambar #${idx + 1} belum memiliki teks alternatif (alt text).`,
           fixable: true,
         });
       }
@@ -806,7 +859,9 @@ function scanDocumentAccessibility(doc: AwanDocument): AccessibilityIssue[] {
           sectionId: sec.id,
           sectionTitle: sec.title,
           kind: 'heading-skip',
-          message: `Lompatan level judul terdeteksi (Heading ${headings[i - 1]} langsung ke Heading ${headings[i]}).`,
+          message: isEn
+            ? `Skipped heading level detected (Heading ${headings[i - 1]} directly to Heading ${headings[i]}).`
+            : `Lompatan level judul terdeteksi (Heading ${headings[i - 1]} langsung ke Heading ${headings[i]}).`,
           fixable: false,
         });
       }
@@ -822,7 +877,9 @@ function scanDocumentAccessibility(doc: AwanDocument): AccessibilityIssue[] {
           sectionId: sec.id,
           sectionTitle: sec.title,
           kind: 'table-no-header',
-          message: `Tabel #${idx + 1} belum memiliki baris header (<th>) untuk pembaca layar.`,
+          message: isEn
+            ? `Table #${idx + 1} does not have a header row (<th>) for screen readers.`
+            : `Tabel #${idx + 1} belum memiliki baris header (<th>) untuk pembaca layar.`,
           fixable: true,
         });
       }
@@ -845,7 +902,9 @@ function scanDocumentAccessibility(doc: AwanDocument): AccessibilityIssue[] {
           sectionId: sec.id,
           sectionTitle: sec.title,
           kind: 'low-contrast',
-          message: `Teks dengan warna terang (${color}) berisiko sulit dibaca di kertas putih.`,
+          message: isEn
+            ? `Light text color (${color}) may be hard to read on white paper.`
+            : `Teks dengan warna terang (${color}) berisiko sulit dibaca di kertas putih.`,
           fixable: true,
         });
       }
@@ -870,13 +929,17 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
   onJumpToSection,
   onAutoFixIssue,
 }) => {
-  const issues = useMemo(() => (open ? scanDocumentAccessibility(doc) : []), [open, doc]);
+  const { isEn, t, pick } = useI18n();
+  const issues = useMemo(
+    () => (open ? scanDocumentAccessibility(doc, isEn) : []),
+    [open, doc, isEn]
+  );
 
   return (
     <ToolModalShell
       open={open}
-      title="Pemeriksa Aksesibilitas Dokumen"
-      subtitle="Audit teks alt gambar, hierarki judul, header tabel, dan kontras teks pada seluruh bagian."
+      title={t('a11y.title')}
+      subtitle={t('a11y.subtitle')}
       icon={<Accessibility className="w-5 h-5" />}
       onClose={onClose}
       footer={
@@ -885,7 +948,7 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
           onClick={onClose}
           className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
         >
-          Selesai
+          {t('modal.common.done')}
         </button>
       }
     >
@@ -893,17 +956,25 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
         <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 text-center space-y-2">
           <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
           <div className="text-sm font-bold text-[var(--m3-on-surface)]">
-            Tidak Ada Masalah Aksesibilitas Ditemukan
+            {pick('Tidak Ada Masalah Aksesibilitas Ditemukan', 'No Accessibility Issues Found')}
           </div>
           <p className="text-xs text-[var(--m3-on-surface-variant)]">
-            Semua gambar memiliki teks alternatif, struktur judul rapi, tabel terstruktur, dan kontras teks aman dibaca.
+            {pick(
+              'Semua gambar memiliki teks alternatif, struktur judul rapi, tabel terstruktur, dan kontras teks aman dibaca.',
+              'All images have alt text, heading levels are in order, tables have headers, and text contrast is readable.'
+            )}
           </p>
         </div>
       ) : (
         <div className="space-y-2.5">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>Ditemukan {issues.length} temuan aksesibilitas</span>
+            <span>
+              {pick(
+                `Ditemukan ${issues.length} temuan aksesibilitas`,
+                `Found ${issues.length} accessibility ${issues.length === 1 ? 'issue' : 'issues'}`
+              )}
+            </span>
           </div>
           <div className="space-y-2">
             {issues.map((issue) => (
@@ -924,7 +995,7 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
                       onClick={() => onAutoFixIssue(issue)}
                       className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer"
                     >
-                      Perbaiki
+                      {t('modal.common.fix')}
                     </button>
                   )}
                   <button
@@ -935,7 +1006,7 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
                     }}
                     className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-semibold cursor-pointer"
                   >
-                    Buka
+                    {t('modal.common.open')}
                   </button>
                 </div>
               </div>
@@ -948,7 +1019,7 @@ export const AccessibilityCheckModal: React.FC<AccessibilityCheckModalProps> = (
 };
 
 /* ============================================================================
-   7. REVIEWING PANE PANEL (Tab Tinjauan -> Panel Tinjauan)
+   7. REVIEWING PANE PANEL (Review Tab -> Reviewing Pane)
    ============================================================================ */
 interface RevisionItem {
   id: string;
@@ -976,6 +1047,7 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
   onResolveRevision,
   onDeleteComment,
 }) => {
+  const { isEn, t, pick } = useI18n();
   const [filter, setFilter] = useState<'all' | 'revisions' | 'comments'>('all');
 
   const revisions = useMemo<RevisionItem[]>(() => {
@@ -993,12 +1065,12 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
           sectionTitle: sec.title,
           kind: node.tagName.toLowerCase() === 'ins' ? 'ins' : 'del',
           indexInSection: idx,
-          text: (node.textContent || '').trim() || '(kosong)',
+          text: (node.textContent || '').trim() || (isEn ? '(empty)' : '(kosong)'),
         });
       });
     }
     return list;
-  }, [open, doc.sections]);
+  }, [open, doc.sections, isEn]);
 
   if (!open) return null;
 
@@ -1006,23 +1078,26 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
 
   return (
     <aside
-      aria-label="Panel Tinjauan Revisi dan Komentar"
+      aria-label={t('reviewPane.ariaLabel')}
       className="no-print m3-slide-in-right w-72 sm:w-80 shrink-0 h-full bg-[var(--m3-surface)] border-l border-[var(--m3-outline-variant)] flex flex-col overflow-hidden text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-3.5 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <FileDiff className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
           <div className="min-w-0">
-            <h2 className="text-xs font-bold truncate">Panel Tinjauan</h2>
+            <h2 className="text-xs font-bold truncate">{t('reviewPane.title')}</h2>
             <div className="text-[10.5px] text-[var(--m3-on-surface-variant)]">
-              {revisions.length} revisi · {comments.length} komentar
+              {pick(
+                `${revisions.length} revisi · ${comments.length} komentar`,
+                `${revisions.length} ${revisions.length === 1 ? 'revision' : 'revisions'} · ${comments.length} ${comments.length === 1 ? 'comment' : 'comments'}`
+              )}
             </div>
           </div>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup Panel Tinjauan"
+          aria-label={t('reviewPane.closeAria')}
           className="h-7 w-7 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -1032,9 +1107,9 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
       <div className="shrink-0 px-3 py-2 flex items-center gap-1 border-b border-[var(--m3-outline-variant)]">
         {(
           [
-            ['all', 'Semua'],
-            ['revisions', `Revisi (${revisions.length})`],
-            ['comments', `Komentar (${comments.length})`],
+            ['all', t('modal.common.all')],
+            ['revisions', pick(`Revisi (${revisions.length})`, `Revisions (${revisions.length})`)],
+            ['comments', pick(`Komentar (${comments.length})`, `Comments (${comments.length})`)],
           ] as const
         ).map(([id, lbl]) => (
           <button
@@ -1067,7 +1142,9 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
                       : 'bg-red-500/15 text-red-700 dark:text-red-300'
                   }`}
                 >
-                  {rev.kind === 'ins' ? '+ Sisipan' : '- Penghapusan'}
+                  {rev.kind === 'ins'
+                    ? pick('+ Sisipan', '+ Insertion')
+                    : pick('- Penghapusan', '- Deletion')}
                 </span>
                 <button
                   type="button"
@@ -1086,14 +1163,14 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
                   onClick={() => onResolveRevision(rev.sectionId, rev.indexInSection, 'accept')}
                   className="m3-tactile flex-1 h-6 rounded-lg bg-emerald-600 text-white text-[10.5px] font-semibold cursor-pointer"
                 >
-                  Terima
+                  {pick('Terima', 'Accept')}
                 </button>
                 <button
                   type="button"
                   onClick={() => onResolveRevision(rev.sectionId, rev.indexInSection, 'reject')}
                   className="m3-tactile flex-1 h-6 rounded-lg bg-red-600 text-white text-[10.5px] font-semibold cursor-pointer"
                 >
-                  Tolak
+                  {pick('Tolak', 'Reject')}
                 </button>
               </div>
             </div>
@@ -1115,7 +1192,7 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
                   <button
                     type="button"
                     onClick={() => onDeleteComment(cmt.id)}
-                    aria-label="Hapus komentar"
+                    aria-label={pick('Hapus komentar', 'Delete comment')}
                     className="p-1 rounded text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -1128,7 +1205,7 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
                     onClick={() => onJumpToSection(sec.id)}
                     className="text-[10.5px] text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] hover:underline cursor-pointer"
                   >
-                    Bagian: {sec.title}
+                    {pick(`Bagian: ${sec.title}`, `Section: ${sec.title}`)}
                   </button>
                 )}
               </div>
@@ -1137,7 +1214,10 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
 
         {revisions.length === 0 && comments.length === 0 && (
           <p className="text-xs text-[var(--m3-on-surface-variant)] text-center py-6">
-            Belum ada revisi lacak perubahan atau komentar pada dokumen ini.
+            {pick(
+              'Belum ada revisi lacak perubahan atau komentar pada dokumen ini.',
+              'No tracked revisions or comments in this document yet.'
+            )}
           </p>
         )}
       </div>
@@ -1146,7 +1226,7 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
 };
 
 /* ============================================================================
-   8. COMPARE DOCUMENTS MODAL (Tab Tinjauan -> Bandingkan)
+   8. COMPARE DOCUMENTS MODAL (Review Tab -> Compare)
    ============================================================================ */
 interface DiffLine {
   type: 'same' | 'added' | 'removed';
@@ -1196,6 +1276,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
   onLoadStoredDocument,
   onClose,
 }) => {
+  const { t, pick } = useI18n();
   const [compareLabel, setCompareLabel] = useState<string>('');
   const [baseLines, setBaseLines] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1263,7 +1344,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
             .map((s) => `${s.title}: ${stripHtml(s.contentHtml || '')}`.trim())
             .filter(Boolean)
         );
-        setCompareLabel(other.metadata.projectTitle || 'Dokumen Tersimpan');
+        setCompareLabel(other.metadata.projectTitle || pick('Dokumen Tersimpan', 'Saved Document'));
       }
     } finally {
       setLoading(false);
@@ -1275,8 +1356,8 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title="Bandingkan Dokumen (Compare)"
-      subtitle="Bandingkan dokumen aktif terhadap file .docx/.txt atau dokumen tersimpan lokal."
+      title={t('compare.title')}
+      subtitle={t('compare.subtitle')}
       icon={<GitCompare className="w-5 h-5" />}
       maxWidthClass="max-w-2xl"
       onClose={onClose}
@@ -1286,7 +1367,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
           onClick={onClose}
           className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
         >
-          Tutup
+          {t('modal.common.close')}
         </button>
       }
     >
@@ -1305,7 +1386,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
             className="m3-tactile h-9 px-3.5 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <FileUp className="w-4 h-4" />
-            Unggah File Pembanding (.docx / .txt)
+            {pick('Unggah File Pembanding (.docx / .txt)', 'Upload Comparison File (.docx / .txt)')}
           </button>
 
           {otherDocs.length > 0 && (
@@ -1314,7 +1395,9 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
               onChange={(e) => handleSelectStored(e.target.value)}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs font-semibold text-[var(--m3-on-surface)]"
             >
-              <option value="">Atau pilih dokumen tersimpan...</option>
+              <option value="">
+                {pick('Atau pilih dokumen tersimpan...', 'Or choose a saved document...')}
+              </option>
               {otherDocs.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.title}
@@ -1326,7 +1409,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
 
         {loading && (
           <div className="text-xs text-[var(--m3-on-surface-variant)] py-4 text-center">
-            Menganalisis perbedaan dokumen...
+            {pick('Menganalisis perbedaan dokumen...', 'Analyzing document differences...')}
           </div>
         )}
 
@@ -1334,16 +1417,18 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-[var(--m3-on-surface)]">
-                Pembanding: {compareLabel}
+                {pick(`Pembanding: ${compareLabel}`, `Comparing against: ${compareLabel}`)}
               </span>
               <div className="flex items-center gap-2 font-mono text-[11px]">
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold">
-                  +{stats.added} ditambah
+                  +{stats.added} {pick('ditambah', 'added')}
                 </span>
                 <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-700 dark:text-red-300 font-bold">
-                  -{stats.removed} dihapus
+                  -{stats.removed} {pick('dihapus', 'removed')}
                 </span>
-                <span className="text-[var(--m3-on-surface-variant)]">{stats.same} sama</span>
+                <span className="text-[var(--m3-on-surface-variant)]">
+                  {stats.same} {pick('sama', 'unchanged')}
+                </span>
               </div>
             </div>
 
@@ -1375,7 +1460,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
 };
 
 /* ============================================================================
-   9. PROTECT DOCUMENT MODAL (Tab Tinjauan -> Lindungi Dokumen dengan PIN)
+   9. PROTECT DOCUMENT MODAL (Review Tab -> Protect Document with PIN)
    ============================================================================ */
 function hashLocalPin(pin: string): string {
   let h = 2166136261;
@@ -1403,6 +1488,7 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
   onLock,
   onUnlock,
 }) => {
+  const { isEn, t, pick } = useI18n();
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
 
@@ -1418,14 +1504,24 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
     const clean = pin.trim();
     if (isLocked) {
       if (existingPinHash && hashLocalPin(clean) !== existingPinHash) {
-        setError('PIN tidak cocok. Masukkan PIN yang dipakai saat mengunci dokumen.');
+        setError(
+          pick(
+            'PIN tidak cocok. Masukkan PIN yang dipakai saat mengunci dokumen.',
+            'Incorrect PIN. Enter the PIN used when locking this document.'
+          )
+        );
         return;
       }
       onUnlock();
       onClose();
     } else {
       if (clean && !/^\d{4,8}$/.test(clean)) {
-        setError('PIN opsional harus berupa 4 sampai 8 digit angka.');
+        setError(
+          pick(
+            'PIN opsional harus berupa 4 sampai 8 digit angka.',
+            'Optional PIN must be 4 to 8 digits.'
+          )
+        );
         return;
       }
       onLock(clean ? hashLocalPin(clean) : undefined);
@@ -1436,11 +1532,17 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
   return (
     <ToolModalShell
       open={open}
-      title={isLocked ? 'Buka Kunci Dokumen' : 'Lindungi Dokumen (Read-Only)'}
+      title={isLocked ? t('protect.unlockTitle') : t('protect.lockTitle')}
       subtitle={
         isLocked
-          ? 'Dokumen saat ini dalam mode Read-Only. Buka kunci untuk kembali menyunting.'
-          : 'Kunci dokumen agar tidak terubah secara tidak sengaja. Tambahkan PIN lokal jika perlu.'
+          ? pick(
+              'Dokumen saat ini dalam mode Read-Only. Buka kunci untuk kembali menyunting.',
+              'This document is currently in Read-Only mode. Unlock it to resume editing.'
+            )
+          : pick(
+              'Kunci dokumen agar tidak terubah secara tidak sengaja. Tambahkan PIN lokal jika perlu.',
+              'Lock the document to prevent accidental edits. Add an optional local PIN if needed.'
+            )
       }
       icon={isLocked ? <Unlock className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
       maxWidthClass="max-w-md"
@@ -1452,7 +1554,7 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
@@ -1460,7 +1562,7 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
           >
             {isLocked ? <Check className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-            {isLocked ? 'Buka Kunci' : 'Aktifkan Read-Only'}
+            {isLocked ? pick('Buka Kunci', 'Unlock') : pick('Aktifkan Read-Only', 'Enable Read-Only')}
           </button>
         </>
       }
@@ -1469,7 +1571,9 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
         {(!isLocked || Boolean(existingPinHash)) && (
           <div className="space-y-1.5">
             <label htmlFor="protect-pin" className="block text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              {isLocked ? 'Masukkan PIN Pembuka Kunci' : 'PIN Lokal Opsional (4-8 digit angka)'}
+              {isLocked
+                ? pick('Masukkan PIN Pembuka Kunci', 'Enter Unlock PIN')
+                : pick('PIN Lokal Opsional (4-8 digit angka)', 'Optional Local PIN (4–8 digits)')}
             </label>
             <input
               id="protect-pin"
@@ -1481,14 +1585,26 @@ export const ProtectDocumentModal: React.FC<ProtectDocumentModalProps> = ({
                 setPin(e.target.value);
                 setError('');
               }}
-              placeholder={isLocked ? 'Masukkan PIN...' : 'Kosongkan jika tanpa PIN'}
+              placeholder={
+                isLocked
+                  ? pick('Masukkan PIN...', 'Enter PIN...')
+                  : pick('Kosongkan jika tanpa PIN', 'Leave blank for no PIN')
+              }
               className="w-full h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
             />
           </div>
         )}
         {isLocked && !existingPinHash && (
           <p className="text-xs text-[var(--m3-on-surface-variant)]">
-            Dokumen ini dikunci tanpa PIN. Klik <strong>Buka Kunci</strong> untuk melanjutkan penyuntingan.
+            {isEn ? (
+              <>
+                This document was locked without a PIN. Click <strong>Unlock</strong> to continue editing.
+              </>
+            ) : (
+              <>
+                Dokumen ini dikunci tanpa PIN. Klik <strong>Buka Kunci</strong> untuk melanjutkan penyuntingan.
+              </>
+            )}
           </p>
         )}
         {error && <div className="text-xs font-semibold text-red-600 dark:text-red-400">{error}</div>}

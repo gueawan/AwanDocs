@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export type TableBorderPreset = 'academic' | 'all' | 'none';
 
@@ -39,12 +40,12 @@ export interface TableToolbarProps {
 }
 
 const CELL_BG_SWATCHES = [
-  { label: 'Transparan', value: 'transparent' },
-  { label: 'Putih', value: '#FFFFFF' },
-  { label: 'Biru Lembut', value: '#EDF2FA' },
-  { label: 'Abu Lembut', value: '#F1F5F9' },
-  { label: 'Kuning Sorot', value: '#FEF9C3' },
-  { label: 'Hijau Lembut', value: '#DCFCE7' },
+  { labelId: 'Transparan', labelEn: 'Transparent', value: 'transparent' },
+  { labelId: 'Putih', labelEn: 'White', value: '#FFFFFF' },
+  { labelId: 'Biru Lembut', labelEn: 'Soft Blue', value: '#EDF2FA' },
+  { labelId: 'Abu Lembut', labelEn: 'Soft Gray', value: '#F1F5F9' },
+  { labelId: 'Kuning Sorot', labelEn: 'Highlight Yellow', value: '#FEF9C3' },
+  { labelId: 'Hijau Lembut', labelEn: 'Soft Green', value: '#DCFCE7' },
 ];
 
 export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
@@ -67,12 +68,18 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
   onInsertTableCaption,
   onClose,
 }) => {
+  const { t, pick } = useI18n();
   if (!open) return null;
+
+  const vAlignLabel = (va: 'top' | 'middle' | 'bottom') =>
+    va === 'top' ? pick('Atas', 'Top') : va === 'middle' ? pick('Tengah', 'Middle') : pick('Bawah', 'Bottom');
+  const hAlignLabel = (ha: 'left' | 'center' | 'right') =>
+    ha === 'left' ? pick('Kiri', 'Left') : ha === 'center' ? pick('Tengah', 'Center') : pick('Kanan', 'Right');
 
   return (
     <div
       role="toolbar"
-      aria-label="Toolbar Editor Tabel Interaktif"
+      aria-label={t('tableBar.toolbarAria')}
       data-table-toolbar="true"
       onMouseDown={(e) => {
         if ((e.target as HTMLElement).tagName !== 'SELECT') {
@@ -82,7 +89,7 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
       className="m3-popover-enter no-print mb-2.5 flex flex-wrap items-center gap-1.5 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] px-2.5 py-2 text-[11px] font-sans text-[var(--m3-on-surface)] shadow-sm"
     >
       <span className="inline-flex items-center gap-1 font-bold text-[var(--m3-primary)] pr-1">
-        <Table2 className="w-3.5 h-3.5 shrink-0" /> Tabel
+        <Table2 className="w-3.5 h-3.5 shrink-0" /> {t('tableBar.label')}
       </span>
 
       {/* Row Operations */}
@@ -90,26 +97,26 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         <button
           type="button"
           onClick={onAddRowAbove}
-          title="Sisipkan baris di atas baris aktif"
+          title={t('tableBar.addRowAboveTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Rows className="w-3 h-3" /> +Baris Atas
+          <Rows className="w-3 h-3" /> {t('tableBar.addRowAbove')}
         </button>
         <button
           type="button"
           onClick={onAddRowBelow}
-          title="Sisipkan baris di bawah baris aktif"
+          title={t('tableBar.addRowBelowTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Rows className="w-3 h-3" /> +Baris Bawah
+          <Rows className="w-3 h-3" /> {t('tableBar.addRowBelow')}
         </button>
         <button
           type="button"
           onClick={onDeleteRow}
-          title="Hapus baris aktif"
+          title={t('tableBar.deleteRowTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Trash2 className="w-3 h-3" /> Baris
+          <Trash2 className="w-3 h-3" /> {t('tableBar.deleteRow')}
         </button>
       </div>
 
@@ -118,26 +125,26 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         <button
           type="button"
           onClick={onAddColLeft}
-          title="Sisipkan kolom di sebelah kiri"
+          title={t('tableBar.addColLeftTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Columns className="w-3 h-3" /> +Kolom Kiri
+          <Columns className="w-3 h-3" /> {t('tableBar.addColLeft')}
         </button>
         <button
           type="button"
           onClick={onAddColRight}
-          title="Sisipkan kolom di sebelah kanan"
+          title={t('tableBar.addColRightTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Columns className="w-3 h-3" /> +Kolom Kanan
+          <Columns className="w-3 h-3" /> {t('tableBar.addColRight')}
         </button>
         <button
           type="button"
           onClick={onDeleteCol}
-          title="Hapus kolom aktif"
+          title={t('tableBar.deleteColTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Trash2 className="w-3 h-3" /> Kolom
+          <Trash2 className="w-3 h-3" /> {t('tableBar.deleteCol')}
         </button>
       </div>
 
@@ -146,53 +153,53 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         <button
           type="button"
           onClick={onMergeRight}
-          title="Gabungkan sel dengan sel kanan (Merge Cells)"
+          title={t('tableBar.mergeTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Combine className="w-3 h-3" /> Merge
+          <Combine className="w-3 h-3" /> {t('tableBar.merge')}
         </button>
         <button
           type="button"
           onClick={onSplitCell}
-          title="Pecah sel gabungan (Split Cells)"
+          title={t('tableBar.splitTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <SplitSquareHorizontal className="w-3 h-3" /> Split
+          <SplitSquareHorizontal className="w-3 h-3" /> {t('tableBar.split')}
         </button>
         <button
           type="button"
           onClick={onToggleAutoFit}
-          title="Toggle AutoFit lebar tabel"
+          title={t('tableBar.autoFitTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Maximize2 className="w-3 h-3" /> AutoFit
+          <Maximize2 className="w-3 h-3" /> {t('tableBar.autoFit')}
         </button>
       </div>
 
       {/* Border Style & Repeat Header Row */}
       <div className="inline-flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
         <select
-          aria-label="Gaya Border Tabel"
+          aria-label={t('tableBar.borderStyleAria')}
           value={borderPreset}
           onChange={(e) => onSetBorderPreset(e.target.value as TableBorderPreset)}
           className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2 text-[11px] font-semibold cursor-pointer"
         >
-          <option value="academic">Border Akademik</option>
-          <option value="all">All Borders</option>
-          <option value="none">No Border</option>
+          <option value="academic">{t('tableBar.borderAcademic')}</option>
+          <option value="all">{t('tableBar.borderAll')}</option>
+          <option value="none">{t('tableBar.borderNone')}</option>
         </select>
         <button
           type="button"
           aria-pressed={repeatHeaderRow}
           onClick={onToggleRepeatHeaderRow}
-          title="Ulangi baris pertama tabel di halaman baru saat dicetak / ekspor .DOCX"
+          title={t('tableBar.repeatHeaderTitle')}
           className={`m3-tactile h-7 px-2 rounded-lg font-semibold flex items-center gap-1 cursor-pointer border ${
             repeatHeaderRow
               ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]'
               : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface)] border-[var(--m3-outline-variant)] hover:bg-[var(--m3-surface-container-high)]'
           }`}
         >
-          <Repeat2 className="w-3 h-3" /> Ulangi Header
+          <Repeat2 className="w-3 h-3" /> {t('tableBar.repeatHeader')}
         </button>
       </div>
 
@@ -200,8 +207,8 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
       <div className="inline-flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
         <button
           type="button"
-          title="Rata Kiri Sel"
-          aria-label="Rata Kiri Sel"
+          title={t('tableBar.alignLeft')}
+          aria-label={t('tableBar.alignLeft')}
           onClick={() => onSetCellAlign('middle', 'left')}
           className="m3-tactile h-7 w-7 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center border border-[var(--m3-outline-variant)] cursor-pointer"
         >
@@ -209,8 +216,8 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         </button>
         <button
           type="button"
-          title="Rata Tengah Sel"
-          aria-label="Rata Tengah Sel"
+          title={t('tableBar.alignCenter')}
+          aria-label={t('tableBar.alignCenter')}
           onClick={() => onSetCellAlign('middle', 'center')}
           className="m3-tactile h-7 w-7 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center border border-[var(--m3-outline-variant)] cursor-pointer"
         >
@@ -218,8 +225,8 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         </button>
         <button
           type="button"
-          title="Rata Kanan Sel"
-          aria-label="Rata Kanan Sel"
+          title={t('tableBar.alignRight')}
+          aria-label={t('tableBar.alignRight')}
           onClick={() => onSetCellAlign('middle', 'right')}
           className="m3-tactile h-7 w-7 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center border border-[var(--m3-outline-variant)] cursor-pointer"
         >
@@ -227,15 +234,15 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         </button>
         <div
           className="grid grid-cols-3 gap-0.5 pl-1"
-          title="Perataan 9 Posisi Sel (Atas/Tengah/Bawah)"
+          title={t('tableBar.alignGridTitle')}
         >
           {(['top', 'middle', 'bottom'] as const).map((va) =>
             (['left', 'center', 'right'] as const).map((ha) => (
               <button
                 key={`${va}-${ha}`}
                 type="button"
-                title={`Rata ${va} ${ha}`}
-                aria-label={`Rata sel ${va} ${ha}`}
+                title={t('tableBar.alignCellTitle', { v: vAlignLabel(va), h: hAlignLabel(ha) })}
+                aria-label={t('tableBar.alignCellAria', { v: vAlignLabel(va), h: hAlignLabel(ha) })}
                 onClick={() => onSetCellAlign(va, ha)}
                 className="h-2.5 w-2.5 rounded-[2px] bg-[var(--m3-outline-variant)] hover:bg-[var(--m3-primary)] cursor-pointer"
               />
@@ -246,36 +253,39 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
 
       {/* Cell Shading Swatches */}
       <div className="flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
-        {CELL_BG_SWATCHES.map((sw) => (
-          <button
-            key={sw.value}
-            type="button"
-            title={`Shading sel: ${sw.label}`}
-            aria-label={`Warna latar sel ${sw.label}`}
-            onClick={() => onSetCellBgColor(sw.value)}
-            style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}
-            className="w-5 h-5 rounded-full border border-black/25 cursor-pointer hover:scale-110 transition-transform flex items-center justify-center text-[9px] font-bold text-slate-600"
-          >
-            {sw.value === 'transparent' ? '×' : ''}
-          </button>
-        ))}
+        {CELL_BG_SWATCHES.map((sw) => {
+          const swLabel = pick(sw.labelId, sw.labelEn);
+          return (
+            <button
+              key={sw.value}
+              type="button"
+              title={t('tableBar.shadingTitle', { label: swLabel })}
+              aria-label={t('tableBar.shadingAria', { label: swLabel })}
+              onClick={() => onSetCellBgColor(sw.value)}
+              style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}
+              className="w-5 h-5 rounded-full border border-black/25 cursor-pointer hover:scale-110 transition-transform flex items-center justify-center text-[9px] font-bold text-slate-600"
+            >
+              {sw.value === 'transparent' ? '×' : ''}
+            </button>
+          );
+        })}
       </div>
 
       {onInsertTableCaption && (
         <button
           type="button"
           onClick={onInsertTableCaption}
-          title="Sisipkan Keterangan Tabel (Insert Caption)"
+          title={t('tableBar.captionTitle')}
           className="m3-tactile h-7 px-2 rounded-lg bg-[var(--m3-surface)] text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] font-semibold flex items-center gap-1 cursor-pointer border border-[var(--m3-outline-variant)]"
         >
-          <Tag className="w-3 h-3" /> Caption
+          <Tag className="w-3 h-3" /> {t('tableBar.caption')}
         </button>
       )}
 
       <button
         type="button"
         onClick={onClose}
-        aria-label="Tutup Toolbar Tabel"
+        aria-label={t('tableBar.closeAria')}
         className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
       >
         <X className="w-3.5 h-3.5" />

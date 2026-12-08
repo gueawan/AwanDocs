@@ -16,6 +16,7 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type ChartCategoryId =
   | 'recent'
@@ -724,6 +725,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [activeCategory, setActiveCategory] = useState<ChartCategoryId>('column');
   const [config, setConfig] = useState<ChartConfig>(DEFAULT_CHART_CONFIG);
   const [recentSubtypes, setRecentSubtypes] = useState<ChartSubtypeId[]>(() => loadRecentChartSubtypes());
@@ -815,12 +817,28 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
     onClose();
   };
 
+  const chartCatEn: Record<ChartCategoryId, string> = {
+    recent: 'Recent',
+    column: 'Column',
+    line: 'Line',
+    pie: 'Pie',
+    bar: 'Bar',
+    area: 'Area',
+    scatter: 'X Y (Scatter)',
+    radar: 'Radar',
+    treemap: 'Treemap',
+    histogram: 'Histogram',
+    waterfall: 'Waterfall',
+    funnel: 'Funnel',
+    combo: 'Combo',
+  };
+
   return (
     <div
       className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
-      aria-label="Sisipkan Grafik"
+      aria-label={t('chart.aria')}
     >
       <form
         onSubmit={handleSubmit}
@@ -834,17 +852,17 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold">
-                {initialConfig ? 'Edit Grafik Data' : 'Sisipkan Grafik (Insert Chart)'}
+                {initialConfig ? t('chart.titleEdit') : t('chart.titleNew')}
               </h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)] truncate">
-                Pilih kategori, varian grafik, palet warna, dan sunting tabel data secara langsung.
+                {t('chart.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog Grafik"
+            aria-label={t('chart.closeAria')}
             className="m3-tactile h-9 w-9 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -855,7 +873,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
         <div className="flex-1 min-h-0 flex flex-col sm:flex-row overflow-hidden">
           {/* Left Sidebar: 13 Categories */}
           <nav
-            aria-label="Kategori Grafik"
+            aria-label={t('chart.categoriesAria')}
             className="sm:w-[176px] shrink-0 border-b sm:border-b-0 sm:border-r border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-2 flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto no-scrollbar"
           >
             {CHART_CATEGORIES.map((cat) => {
@@ -872,7 +890,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                   }`}
                 >
                   <span className="shrink-0">{cat.icon}</span>
-                  <span>{cat.label}</span>
+                  <span>{pick(cat.label, chartCatEn[cat.id] || cat.label)}</span>
                 </button>
               );
             })}
@@ -910,14 +928,14 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                   onClick={() => setRightTab('preview')}
                   className={`h-7 px-3 rounded-full text-[11px] font-semibold cursor-pointer ${rightTab === 'preview' ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface-variant)]'}`}
                 >
-                  Pratinjau &amp; Gaya
+                  {t('chart.tabPreview')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setRightTab('data')}
                   className={`h-7 px-3 rounded-full text-[11px] font-semibold cursor-pointer ${rightTab === 'data' ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface-variant)]'}`}
                 >
-                  Edit Data ({config.rows.length}×{config.seriesNames.length})
+                  {t('chart.tabData', { rows: config.rows.length, cols: config.seriesNames.length })}
                 </button>
               </div>
             </div>
@@ -932,7 +950,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                     onChange={(e) => setConfig((p) => ({ ...p, showLegend: e.target.checked }))}
                     style={{ accentColor: 'var(--m3-primary)' }}
                   />
-                  <span>Legenda</span>
+                  <span>{t('chart.legend')}</span>
                 </label>
                 <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -941,7 +959,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                     onChange={(e) => setConfig((p) => ({ ...p, showLabels: e.target.checked }))}
                     style={{ accentColor: 'var(--m3-primary)' }}
                   />
-                  <span>Label Nilai</span>
+                  <span>{t('chart.dataLabels')}</span>
                 </label>
               </div>
             </div>
@@ -950,7 +968,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
             <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-white p-2 text-center">
               <img
                 src={previewUrl}
-                alt={`Pratinjau ${activeSubtypeMeta.label}`}
+                alt={t('chart.previewAlt', { label: activeSubtypeMeta.label })}
                 className="w-full max-h-[210px] mx-auto object-contain"
               />
             </div>
@@ -959,7 +977,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
               <div className="space-y-3">
                 <div className="flex flex-col gap-1">
                   <label htmlFor="word-chart-title" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                    Judul Grafik ({suggestedPrefix})
+                    {t('chart.titleLabel', { prefix: suggestedPrefix })}
                   </label>
                   <input
                     id="word-chart-title"
@@ -971,7 +989,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                 </div>
 
                 <div>
-                  <div className="text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">Palet Warna Grafik</div>
+                  <div className="text-xs font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">{t('chart.paletteHeading')}</div>
                   <div className="flex flex-wrap gap-1.5">
                     {CHART_PALETTES.map((pal) => {
                       const active = config.paletteId === pal.id;
@@ -1003,7 +1021,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-                    Mini Spreadsheet Data (Kategori × Seri)
+                    {t('chart.spreadsheetTitle')}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -1012,7 +1030,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                       onClick={addRow}
                       className="m3-tactile h-7 px-2.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     >
-                      <Plus className="w-3 h-3" /> Tambah Baris
+                      <Plus className="w-3 h-3" /> {t('chart.addRow')}
                     </button>
                     <button
                       type="button"
@@ -1020,7 +1038,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                       onClick={addSeries}
                       className="m3-tactile h-7 px-2.5 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                     >
-                      <Plus className="w-3 h-3" /> Tambah Seri
+                      <Plus className="w-3 h-3" /> {t('chart.addSeries')}
                     </button>
                   </div>
                 </div>
@@ -1030,14 +1048,14 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                     <thead>
                       <tr className="bg-[var(--m3-surface-container)]">
                         <th className="p-1.5 text-left font-bold border-b border-r border-[var(--m3-outline-variant)] min-w-[110px]">
-                          Kategori
+                          {t('chart.categoryCol')}
                         </th>
                         {config.seriesNames.map((sn, sIdx) => (
                           <th key={sIdx} className="p-1 border-b border-r border-[var(--m3-outline-variant)] min-w-[78px]">
                             <div className="flex items-center gap-1">
                               <input
                                 type="text"
-                                aria-label={`Nama seri ${sIdx + 1}`}
+                                aria-label={t('chart.seriesNameAria', { index: sIdx + 1 })}
                                 value={sn}
                                 onChange={(e) =>
                                   setConfig((p) => ({
@@ -1050,7 +1068,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                               {config.seriesNames.length > 1 && (
                                 <button
                                   type="button"
-                                  title="Hapus seri"
+                                  title={t('chart.deleteSeriesTitle')}
                                   onClick={() =>
                                     setConfig((p) => ({
                                       ...p,
@@ -1075,7 +1093,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                           <td className="p-1 border-r border-[var(--m3-outline-variant)]">
                             <input
                               type="text"
-                              aria-label={`Kategori baris ${rIdx + 1}`}
+                              aria-label={t('chart.rowCategoryAria', { index: rIdx + 1 })}
                               value={row.category}
                               onChange={(e) =>
                                 setConfig((p) => ({
@@ -1090,7 +1108,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                             <td key={sIdx} className="p-1 border-r border-[var(--m3-outline-variant)]">
                               <input
                                 type="number"
-                                aria-label={`Nilai baris ${rIdx + 1} seri ${sIdx + 1}`}
+                                aria-label={t('chart.cellValueAria', { row: rIdx + 1, col: sIdx + 1 })}
                                 value={row.values[sIdx] ?? 0}
                                 onChange={(e) => {
                                   const num = Number(e.target.value);
@@ -1119,7 +1137,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
                               onClick={() =>
                                 setConfig((p) => ({ ...p, rows: p.rows.filter((_, i) => i !== rIdx) }))
                               }
-                              aria-label={`Hapus baris ${rIdx + 1}`}
+                              aria-label={t('chart.deleteRowAria', { index: rIdx + 1 })}
                               className="h-6 w-6 rounded flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer"
                             >
                               <Trash2 className="w-3 h-3" />
@@ -1138,7 +1156,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
         {/* Fixed Footer */}
         <div className="shrink-0 px-5 py-3 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-between gap-2">
           <span className="text-[11px] text-[var(--m3-on-surface-variant)] hidden sm:inline">
-            Klik ganda grafik di kertas kapan saja untuk menyunting ulang data.
+            {t('chart.footerHint')}
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button
@@ -1146,14 +1164,14 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
               onClick={onClose}
               className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
             >
-              Batal
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <BarChart3 className="w-4 h-4" />
-              {initialConfig ? 'Perbarui Grafik' : 'OK, Sisipkan Grafik'}
+              {initialConfig ? t('chart.updateBtn') : t('chart.insertBtn')}
             </button>
           </div>
         </div>

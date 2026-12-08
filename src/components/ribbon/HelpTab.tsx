@@ -7,6 +7,7 @@ import {
   Keyboard,
   Sparkles,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import {
   RibbonTabRuntimeProps,
   RibbonGroup,
@@ -18,6 +19,7 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
   ribbonProps,
   isClassic,
 }) => {
+  const { t } = useI18n();
   const {
     onShowStatsSummary,
     onOpenHelp,
@@ -26,43 +28,43 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
   if (isClassic) {
     return (
       <>
-        <RibbonGroup label="Panduan">
+        <RibbonGroup label={t('ribbon.group.guide')}>
           <BigBtn
-            title="Daftar Pintasan Keyboard Interaktif (Cari Pintasan)"
-            label="Pintasan"
+            title={t('ribbon.help.shortcutsTitle')}
+            label={t('ribbon.help.shortcuts')}
             primary
             icon={<Keyboard className="w-5 h-5" />}
             onClick={() => onOpenHelp('shortcuts')}
           />
           <BigBtn
-            title="Tur Panduan Interaktif AwanDocs (Take a Tour)"
-            label="Tur Panduan"
+            title={t('ribbon.help.tourTitle')}
+            label={t('ribbon.help.tour')}
             icon={<Compass className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenHelp('tour')}
           />
           <BigBtn
-            title="Catatan Rilis & Pembaruan Terbaru (What's New)"
-            label="Catatan Rilis"
+            title={t('ribbon.help.whatsNewTitle')}
+            label={t('ribbon.help.whatsNew')}
             icon={<Sparkles className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenHelp('whats-new')}
           />
         </RibbonGroup>
-        <RibbonGroup label="Dukungan & Info">
+        <RibbonGroup label={t('ribbon.group.supportInfo')}>
           <BigBtn
-            title="Lapor Bug / Masukan di GitHub Issues"
-            label="Lapor Bug"
+            title={t('ribbon.help.bugReportTitle')}
+            label={t('ribbon.help.bugReport')}
             icon={<Bug className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenHelp('bug-report')}
           />
           <BigBtn
-            title="Tentang AwanDocs & Privasi Lokal"
-            label="Info App"
+            title={t('ribbon.help.aboutTitle')}
+            label={t('ribbon.help.about')}
             icon={<Info className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenHelp('about')}
           />
           <BigBtn
-            title="Statistik Dokumen Detail"
-            label="Statistik"
+            title={t('ribbon.help.statsTitle')}
+            label={t('ribbon.help.stats')}
             icon={<BarChart2 className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={onShowStatsSummary}
           />
@@ -73,25 +75,25 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
 
   return (
     <>
-      <SimpleBtn title="Daftar Pintasan Keyboard" onClick={() => onOpenHelp('shortcuts')}>
+      <SimpleBtn title={t('ribbon.help.shortcutsTitle')} onClick={() => onOpenHelp('shortcuts')}>
         <Keyboard className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-        <span>Pintasan</span>
+        <span>{t('ribbon.help.shortcuts')}</span>
       </SimpleBtn>
-      <SimpleBtn title="Tur Panduan Interaktif" onClick={() => onOpenHelp('tour')}>
+      <SimpleBtn title={t('ribbon.help.tourTitle')} onClick={() => onOpenHelp('tour')}>
         <Compass className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-        <span>Tur</span>
+        <span>{t('ribbon.help.tourShort')}</span>
       </SimpleBtn>
-      <SimpleBtn title="Catatan Rilis" onClick={() => onOpenHelp('whats-new')}>
+      <SimpleBtn title={t('ribbon.help.whatsNewTitle')} onClick={() => onOpenHelp('whats-new')}>
         <Sparkles className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-        <span>Rilis</span>
+        <span>{t('ribbon.help.whatsNewShort')}</span>
       </SimpleBtn>
-      <SimpleBtn title="Lapor Bug / Masukan" onClick={() => onOpenHelp('bug-report')}>
+      <SimpleBtn title={t('ribbon.help.bugReportTitle')} onClick={() => onOpenHelp('bug-report')}>
         <Bug className="w-3.5 h-3.5" />
-        <span>Lapor Bug</span>
+        <span>{t('ribbon.help.bugReport')}</span>
       </SimpleBtn>
-      <SimpleBtn title="Tentang AwanDocs" onClick={() => onOpenHelp('about')}>
+      <SimpleBtn title={t('ribbon.help.aboutTitle')} onClick={() => onOpenHelp('about')}>
         <Info className="w-3.5 h-3.5" />
-        <span>Info</span>
+        <span>{t('ribbon.help.aboutShort')}</span>
       </SimpleBtn>
     </>
   );

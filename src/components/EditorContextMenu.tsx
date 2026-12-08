@@ -42,6 +42,7 @@ import {
   WRAP_MODE_OPTIONS,
 } from './InteractiveMediaOverlay';
 import { RIBBON_FONT_SIZES, VisualStyleId } from './WordRibbon';
+import { useI18n, type TranslationKey } from '../i18n';
 
 export interface ContextMenuCommandItem {
   id: string;
@@ -182,6 +183,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOpenFormatPicture,
   onCommitMediaDom,
 }) => {
+  const { t } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: state.x, top: state.y });
   const [searchQuery, setSearchQuery] = useState('');
@@ -250,7 +252,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
     <div
       ref={menuRef}
       role="menu"
-      aria-label="Menu Konteks Editor AwanDocs"
+      aria-label={t('ctxMenu.menuAria')}
       style={{ position: 'fixed', left: `${pos.left}px`, top: `${pos.top}px`, zIndex: 120 }}
       className="no-print m3-popover-animate flex flex-col gap-1.5 font-sans text-[var(--m3-on-surface)] max-w-[calc(100vw-24px)]"
     >
@@ -260,7 +262,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           {/* Row 1: Font Family, Size, A+, A-, Format Painter, Styles, New Comment */}
           <div className="flex items-center gap-1 flex-wrap">
             <select
-              aria-label="Jenis Font Cepat"
+              aria-label={t('ctxMenu.fontFamilyAria')}
               value={currentFontFamily}
               onChange={(e) => onChangeFontFamily(e.target.value)}
               className="h-7 max-w-[116px] rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-1.5 text-[11px] font-medium text-[var(--m3-on-surface)]"
@@ -272,7 +274,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               ))}
             </select>
             <select
-              aria-label="Ukuran Font Cepat"
+              aria-label={t('ctxMenu.fontSizeAria')}
               value={currentFontSizePt}
               onChange={(e) => onChangeFontSize(Number(e.target.value))}
               className="h-7 w-13 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-1 text-[11px] font-mono tabular-nums text-[var(--m3-on-surface)]"
@@ -285,7 +287,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </select>
             <button
               type="button"
-              title="Perbesar Font"
+              title={t('ctxMenu.increaseFont')}
               onClick={() => onStepFontSize('up')}
               className="m3-tactile h-7 px-1.5 rounded-lg hover:bg-[var(--m3-surface-container-high)] text-[11px] font-bold cursor-pointer"
             >
@@ -293,7 +295,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Perkecil Font"
+              title={t('ctxMenu.decreaseFont')}
               onClick={() => onStepFontSize('down')}
               className="m3-tactile h-7 px-1.5 rounded-lg hover:bg-[var(--m3-surface-container-high)] text-[11px] font-bold cursor-pointer"
             >
@@ -301,8 +303,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Format Painter"
-              aria-label="Format Painter"
+              title={t('ctxMenu.formatPainter')}
+              aria-label={t('ctxMenu.formatPainter')}
               onClick={() => runAndClose(onToggleFormatPainter)}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -311,11 +313,11 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             <div className="relative">
               <button
                 type="button"
-                title="Styles"
+                title={t('ctxMenu.styles')}
                 onClick={() => setOpenSubmenu((s) => (s === 'styles' ? null : 'styles'))}
                 className="m3-tactile h-7 px-2 rounded-lg hover:bg-[var(--m3-surface-container-high)] text-[11px] font-semibold cursor-pointer"
               >
-                Styles
+                {t('ctxMenu.styles')}
               </button>
               {openSubmenu === 'styles' && (
                 <div className="absolute top-full left-0 mt-1 w-40 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-1 z-50">
@@ -325,7 +327,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                       ['h1', 'Heading 1'],
                       ['h2', 'Heading 2'],
                       ['h3', 'Heading 3'],
-                      ['quote', 'Kutipan'],
+                      ['quote', t('ctxMenu.styleQuote')],
                     ] as const
                   ).map(([id, lbl]) => (
                     <button
@@ -342,8 +344,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </div>
             <button
               type="button"
-              title="Komentar Baru"
-              aria-label="Komentar Baru"
+              title={t('ctxMenu.newComment')}
+              aria-label={t('ctxMenu.newComment')}
               onClick={() => runAndClose(onOpenNewComment)}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -355,8 +357,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           <div className="flex items-center gap-1 pt-0.5 border-t border-[var(--m3-outline-variant)]">
             <button
               type="button"
-              title="Tebal (Ctrl+B)"
-              aria-label="Tebal"
+              title={t('ctxMenu.boldTitle')}
+              aria-label={t('ctxMenu.bold')}
               onClick={() => onExecCommand('bold')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -364,8 +366,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Miring (Ctrl+I)"
-              aria-label="Miring"
+              title={t('ctxMenu.italicTitle')}
+              aria-label={t('ctxMenu.italic')}
               onClick={() => onExecCommand('italic')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -373,8 +375,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Garis Bawah (Ctrl+U)"
-              aria-label="Garis Bawah"
+              title={t('ctxMenu.underlineTitle')}
+              aria-label={t('ctxMenu.underline')}
               onClick={() => onExecCommand('underline')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -382,8 +384,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Sorot Kuning (Highlight)"
-              aria-label="Highlight Kuning"
+              title={t('ctxMenu.highlightTitle')}
+              aria-label={t('ctxMenu.highlightAria')}
               onClick={() => onExecCommand('hiliteColor', '#FEF08A')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer text-amber-600 dark:text-amber-400"
             >
@@ -391,8 +393,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Warna Teks Biru Aksen"
-              aria-label="Warna Teks"
+              title={t('ctxMenu.textColorTitle')}
+              aria-label={t('ctxMenu.textColorAria')}
               onClick={() => onExecCommand('foreColor', '#0B57D0')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer text-[var(--m3-primary)]"
             >
@@ -401,8 +403,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             <span className="h-4 w-px bg-[var(--m3-outline-variant)] mx-0.5" />
             <button
               type="button"
-              title="Daftar Poin (Bullets)"
-              aria-label="Bullets"
+              title={t('ctxMenu.bulletsTitle')}
+              aria-label={t('ctxMenu.bulletsAria')}
               onClick={() => onExecCommand('insertUnorderedList')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -410,8 +412,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             </button>
             <button
               type="button"
-              title="Penomoran (Numbering)"
-              aria-label="Numbering"
+              title={t('ctxMenu.numberingTitle')}
+              aria-label={t('ctxMenu.numberingAria')}
               onClick={() => onExecCommand('insertOrderedList')}
               className="m3-tactile h-7 w-7 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
             >
@@ -430,7 +432,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 className="m3-tactile w-full h-8 px-2.5 rounded-xl bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] text-xs font-semibold flex items-center justify-between gap-1 cursor-pointer"
               >
                 <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--m3-primary)]" /> Style
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--m3-primary)]" /> {t('ctxMenu.mediaStyle')}
                 </span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -452,7 +454,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                           : 'hover:bg-[var(--m3-surface-container-high)]'
                       }`}
                     >
-                      {opt.label}
+                      {t(`media.picStyle.${opt.id}` as TranslationKey)}
                     </button>
                   ))}
                 </div>
@@ -463,7 +465,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               onClick={() => runAndClose(() => onStartCropMedia(mediaEl))}
               className="m3-tactile h-8 px-3 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
-              <Crop className="w-3.5 h-3.5" /> Crop
+              <Crop className="w-3.5 h-3.5" /> {t('ctxMenu.crop')}
             </button>
           </div>
         )
@@ -478,8 +480,8 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search the menus..."
-            aria-label="Cari perintah di menu"
+            placeholder={t('ctxMenu.searchPlaceholder')}
+            aria-label={t('ctxMenu.searchAria')}
             className="w-full h-8 pl-8 pr-2.5 rounded-xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] text-xs text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-none"
           />
           {filteredCommands.length > 0 && (
@@ -500,13 +502,13 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         </div>
 
         {/* Clipboard row */}
-        <MenuRow icon={<Scissors className="w-3.5 h-3.5" />} label="Cut" shortcut="Ctrl+X" onClick={() => runAndClose(onClipboardCut)} />
-        <MenuRow icon={<Copy className="w-3.5 h-3.5" />} label="Copy" shortcut="Ctrl+C" onClick={() => runAndClose(onClipboardCopy)} />
+        <MenuRow icon={<Scissors className="w-3.5 h-3.5" />} label={t('ctxMenu.cut')} shortcut="Ctrl+X" onClick={() => runAndClose(onClipboardCut)} />
+        <MenuRow icon={<Copy className="w-3.5 h-3.5" />} label={t('ctxMenu.copy')} shortcut="Ctrl+C" onClick={() => runAndClose(onClipboardCopy)} />
 
         {state.mode === 'text' && (
           <MenuRow
             icon={<FileCode2 className="w-3.5 h-3.5" />}
-            label="Copy as Markdown"
+            label={t('ctxMenu.copyMarkdown')}
             onClick={() => runAndClose(onCopyAsMarkdown)}
           />
         )}
@@ -520,7 +522,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
           >
             <span className="flex items-center gap-2">
               <Clipboard className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-              Paste Options
+              {t('ctxMenu.pasteOptions')}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
           </button>
@@ -531,28 +533,28 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 onClick={() => runAndClose(() => onPasteWithMode('keep'))}
                 className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
               >
-                Keep Source Formatting
+                {t('ctxMenu.pasteKeep')}
               </button>
               <button
                 type="button"
                 onClick={() => runAndClose(() => onPasteWithMode('merge'))}
                 className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
               >
-                Merge Formatting
+                {t('ctxMenu.pasteMerge')}
               </button>
               <button
                 type="button"
                 onClick={() => runAndClose(() => onPasteWithMode('plain'))}
                 className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
               >
-                Tempel Tanpa Format (Ctrl+Shift+V)
+                {t('ctxMenu.pastePlainShortcut')}
               </button>
             </div>
           )}
         </div>
         <MenuRow
           icon={<Clipboard className="w-3.5 h-3.5" />}
-          label="Tempel Tanpa Format"
+          label={t('ctxMenu.pastePlain')}
           shortcut="Ctrl+Shift+V"
           onClick={() => runAndClose(() => onPasteWithMode('plain'))}
         />
@@ -564,19 +566,19 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             {state.inTable && (
               <MenuRow
                 icon={<Tag className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
-                label="Sisipkan Keterangan Tabel..."
+                label={t('ctxMenu.insertTableCaption')}
                 onClick={() => runAndClose(() => onInsertCaptionForMedia(document.body))}
               />
             )}
             <MenuRow
               icon={<Link2 className="w-3.5 h-3.5" />}
-              label="Copy Link to Location..."
+              label={t('ctxMenu.copyLinkLocation')}
               onClick={() => runAndClose(onCopyLinkToLocation)}
             />
-            <MenuRow icon={<Type className="w-3.5 h-3.5" />} label="Font..." onClick={() => runAndClose(onOpenFontModal)} />
+            <MenuRow icon={<Type className="w-3.5 h-3.5" />} label={t('ctxMenu.font')} onClick={() => runAndClose(onOpenFontModal)} />
             <MenuRow
               icon={<AlignJustify className="w-3.5 h-3.5" />}
-              label="Paragraph..."
+              label={t('ctxMenu.paragraph')}
               onClick={() => runAndClose(onOpenParagraphModal)}
             />
 
@@ -589,7 +591,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               >
                 <span className="flex items-center gap-2">
                   <BookOpen className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-                  Synonyms {state.wordUnderCursor ? `("${state.wordUnderCursor.slice(0, 14)}")` : ''}
+                  {t('ctxMenu.synonyms')} {state.wordUnderCursor ? `("${state.wordUnderCursor.slice(0, 14)}")` : ''}
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
               </button>
@@ -611,19 +613,19 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
 
             <MenuRow
               icon={<Volume2 className="w-3.5 h-3.5" />}
-              label="Read Aloud"
+              label={t('ctxMenu.readAloud')}
               onClick={() => runAndClose(() => onReadAloudText(state.selectedText || undefined))}
             />
             <MenuRow
               icon={<Languages className="w-3.5 h-3.5" />}
-              label="Translate (ID / EN)"
+              label={t('ctxMenu.translate')}
               onClick={() => runAndClose(() => onOpenTranslate(state.selectedText || state.wordUnderCursor))}
             />
             <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
-            <MenuRow icon={<Link2 className="w-3.5 h-3.5" />} label="Link..." shortcut="Ctrl+K" onClick={() => runAndClose(onOpenHyperlink)} />
+            <MenuRow icon={<Link2 className="w-3.5 h-3.5" />} label={t('ctxMenu.link')} shortcut="Ctrl+K" onClick={() => runAndClose(onOpenHyperlink)} />
             <MenuRow
               icon={<MessageSquarePlus className="w-3.5 h-3.5" />}
-              label="New Comment"
+              label={t('ctxMenu.newComment')}
               onClick={() => runAndClose(onOpenNewComment)}
             />
           </>
@@ -632,37 +634,37 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             <>
               <MenuRow
                 icon={<Image className="w-3.5 h-3.5" />}
-                label="Change Picture..."
+                label={t('ctxMenu.changePicture')}
                 onClick={() => runAndClose(() => onChangePicture(mediaEl))}
               />
               <MenuRow
                 icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-                label="Edit Picture..."
+                label={t('ctxMenu.editPicture')}
                 onClick={() => runAndClose(() => onOpenEditPicture(mediaEl))}
               />
               <MenuRow
                 icon={<ArrowUpToLine className="w-3.5 h-3.5" />}
-                label="Bring to Front"
+                label={t('ctxMenu.bringToFront')}
                 onClick={() => runAndClose(() => onBringToFront(mediaEl))}
               />
               <MenuRow
                 icon={<ArrowDownToLine className="w-3.5 h-3.5" />}
-                label="Send to Back"
+                label={t('ctxMenu.sendToBack')}
                 onClick={() => runAndClose(() => onSendToBack(mediaEl))}
               />
               <MenuRow
                 icon={<Link2 className="w-3.5 h-3.5" />}
-                label="Link..."
+                label={t('ctxMenu.link')}
                 onClick={() => runAndClose(onOpenHyperlink)}
               />
               <MenuRow
                 icon={<Download className="w-3.5 h-3.5" />}
-                label="Save as Picture..."
+                label={t('ctxMenu.saveAsPicture')}
                 onClick={() => runAndClose(() => onSaveAsPicture(mediaEl))}
               />
               <MenuRow
                 icon={<Tag className="w-3.5 h-3.5" />}
-                label="Insert Caption..."
+                label={t('ctxMenu.insertCaption')}
                 onClick={() => runAndClose(() => onInsertCaptionForMedia(mediaEl))}
               />
 
@@ -675,7 +677,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <Maximize2 className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-                    Wrap Text
+                    {t('ctxMenu.wrapText')}
                   </span>
                   <ChevronRight className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
                 </button>
@@ -697,7 +699,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                             : 'hover:bg-[var(--m3-surface-container-high)]'
                         }`}
                       >
-                        {opt.label}
+                        {t(`media.wrap.${opt.id}.label` as TranslationKey)}
                       </button>
                     ))}
                   </div>
@@ -707,17 +709,17 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
               <MenuRow
                 icon={<Type className="w-3.5 h-3.5" />}
-                label="View Alt Text..."
+                label={t('ctxMenu.viewAltText')}
                 onClick={() => runAndClose(() => onOpenAltText(mediaEl))}
               />
               <MenuRow
                 icon={<Maximize2 className="w-3.5 h-3.5" />}
-                label="Size and Position..."
+                label={t('ctxMenu.sizePosition')}
                 onClick={() => runAndClose(() => onOpenSizePosition(mediaEl))}
               />
               <MenuRow
                 icon={<Palette className="w-3.5 h-3.5" />}
-                label="Format Picture..."
+                label={t('ctxMenu.formatPicture')}
                 onClick={() => runAndClose(() => onOpenFormatPicture(mediaEl))}
               />
             </>

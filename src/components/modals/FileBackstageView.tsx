@@ -38,6 +38,7 @@ import {
 } from '../../data/templates';
 import type { AwanDocsOptions } from '../../utils/appOptions';
 import { formatLengthFromCm } from '../../utils/appOptions';
+import { useI18n } from '../../i18n';
 
 export type BackstageSection =
   | 'home'
@@ -89,13 +90,112 @@ interface FileBackstageViewProps {
   onCloseDocumentToBlank: (stayInBackstage: boolean) => void;
 }
 
+const TEMPLATE_CATEGORY_EN: Record<TemplateCategory, string> = {
+  Semua: 'All',
+  Akademik: 'Academic',
+  Surat: 'Letters',
+  'CV & Lamaran': 'Resumes & Cover Letters',
+  Bisnis: 'Business',
+  'Brosur & Flyer': 'Brochures & Flyers',
+  'Kalender & Jadwal': 'Calendars & Schedules',
+};
+
+const TEMPLATE_EN_META: Record<
+  GalleryTemplateId,
+  { name: string; subtitle: string; badge?: string }
+> = {
+  kosong: {
+    name: 'Blank Document',
+    subtitle: 'Clean A4 canvas ready for typing',
+  },
+  kosong_tunggal: {
+    name: 'Single Spaced (Blank)',
+    subtitle: 'Compact 1.0 blank document with zero paragraph spacing',
+  },
+  panduan_cepat: {
+    name: 'AwanDocs Quick Guide',
+    subtitle: 'Short tour of the editor, Ribbon, and .docx export',
+    badge: 'Tour',
+  },
+  makalah: {
+    name: 'Academic Paper',
+    subtitle: 'Cover + Auto Metadata + 3 Chapters + Bibliography',
+    badge: 'Popular',
+  },
+  skripsi: {
+    name: 'Thesis / Final Project',
+    subtitle: '4-4-3-3 cm layout + 8 Front Pages + 5 Chapters',
+    badge: 'Full',
+  },
+  proposal: {
+    name: 'Research / Event Proposal',
+    subtitle: 'Cover, Approval Page, TOC & 3 Core Chapters',
+  },
+  laporan: {
+    name: 'Lab / Internship Report',
+    subtitle: 'Methods, Observations, Data Tables & Conclusion',
+  },
+  soal_ujian: {
+    name: 'Exam Paper (2 Columns)',
+    subtitle: '1-column letterhead + 2-column exam questions for F4 print',
+  },
+  daftar_isi_pertama: {
+    name: 'Quick Table of Contents',
+    subtitle: 'Chapter structure & auto-updating TOC ready to fill',
+  },
+  cv_modern: {
+    name: 'Modern ATS-Friendly Resume',
+    subtitle: 'Clean structure optimized for ATS recruitment scanners',
+    badge: 'ATS',
+  },
+  cv_kreatif: {
+    name: 'Minimalist Creative Resume',
+    subtitle: 'Refined color accents for portfolio & design roles',
+  },
+  surat_lamaran: {
+    name: 'Job Cover Letter',
+    subtitle: 'Formal cover letter layout with attachment checklist',
+  },
+  surat_resmi: {
+    name: 'Official Letter (Letterhead)',
+    subtitle: 'Double-ruled letterhead, reference number, subject & sign-off',
+  },
+  surat_undangan: {
+    name: 'Invitation / Notice Letter',
+    subtitle: 'Meeting or event invitation with date, time & venue block',
+  },
+  surat_permohonan: {
+    name: 'Permission / Request Letter',
+    subtitle: 'Template for research, internship, or facility requests',
+  },
+  notulensi_rapat: {
+    name: 'Meeting Minutes (MoM)',
+    subtitle: 'Agenda, attendees, decisions & action items table',
+  },
+  invoice_bisnis: {
+    name: 'Business Invoice',
+    subtitle: 'Line items, subtotal, tax & payment transfer details',
+  },
+  brosur_acara: {
+    name: 'Event Brochure / Flyer',
+    subtitle: '2-column layout for seminars, workshops, or competitions',
+  },
+  kalender_bulanan: {
+    name: 'Monthly Calendar (Schedule)',
+    subtitle: '7-day calendar grid + monthly priority notes',
+  },
+};
+
 /* Miniature Visual Thumbnail Preview for Every Template (Never a Blank Box) */
-const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean }> = ({
-  tpl,
-  compact = false,
-}) => {
+const TemplateThumbnail: React.FC<{
+  tpl: GalleryTemplateInfo;
+  badgeText?: string;
+  compact?: boolean;
+}> = ({ tpl, badgeText, compact = false }) => {
+  const { pick } = useI18n();
   const accent = tpl.accentHex || '#0B57D0';
   const hClass = compact ? 'h-[112px]' : 'h-[136px]';
+  const displayBadge = badgeText ?? tpl.badge;
 
   return (
     <div
@@ -123,7 +223,9 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
             </div>
           </div>
           <div className="text-[8px] font-semibold text-slate-400 text-right">
-            {tpl.id === 'kosong_tunggal' ? 'Rapat 1.0' : 'Kanvas Bersih'}
+            {tpl.id === 'kosong_tunggal'
+              ? pick('Rapat 1.0', 'Single 1.0')
+              : pick('Kanvas Bersih', 'Blank Canvas')}
           </div>
         </div>
       ) : tpl.id === 'kalender_bulanan' ? (
@@ -132,8 +234,8 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
             className="h-4 rounded px-1.5 flex items-center justify-between text-white text-[8px] font-bold"
             style={{ backgroundColor: accent }}
           >
-            <span>JUNI 2026</span>
-            <span>JADWAL</span>
+            <span>{pick('JUNI 2026', 'JUNE 2026')}</span>
+            <span>{pick('JADWAL', 'PLAN')}</span>
           </div>
           <div className="grid grid-cols-7 gap-0.5 flex-1">
             {Array.from({ length: 21 }, (_, idx) => (
@@ -152,7 +254,9 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
             className="h-5 rounded px-1.5 flex items-center justify-center text-white text-[7.5px] font-bold tracking-wide"
             style={{ backgroundColor: accent }}
           >
-            {tpl.id === 'soal_ujian' ? 'UJIAN AKHIR SEMESTER' : 'SEMINAR & WORKSHOP'}
+            {tpl.id === 'soal_ujian'
+              ? pick('UJIAN AKHIR SEMESTER', 'FINAL EXAMINATION')
+              : 'SEMINAR & WORKSHOP'}
           </div>
           <div className="grid grid-cols-2 gap-1.5 flex-1">
             {[0, 1].map((col) => (
@@ -195,7 +299,7 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
         <div className="h-full flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <span className="text-[8px] font-extrabold" style={{ color: accent }}>
-              {tpl.id === 'invoice_bisnis' ? 'INVOICE #001' : 'NOTULENSI'}
+              {tpl.id === 'invoice_bisnis' ? 'INVOICE #001' : pick('NOTULENSI', 'MINUTES')}
             </span>
             <div className="h-2 w-8 rounded bg-slate-200" />
           </div>
@@ -215,10 +319,13 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
       ) : tpl.id === 'daftar_isi_pertama' ? (
         <div className="h-full flex flex-col gap-1.5">
           <div className="text-[8px] font-extrabold text-center tracking-wide" style={{ color: accent }}>
-            DAFTAR ISI
+            {pick('DAFTAR ISI', 'CONTENTS')}
           </div>
           <div className="space-y-1.5 flex-1">
-            {['BAB I', '1.1 Latar', 'BAB II', 'BAB III'].map((row, idx) => (
+            {pick(
+              ['BAB I', '1.1 Latar', 'BAB II', 'BAB III'],
+              ['CH I', '1.1 Intro', 'CH II', 'CH III']
+            ).map((row, idx) => (
               <div key={row} className="flex items-center gap-1 text-[6.5px] text-slate-600">
                 <span className={idx === 1 ? 'pl-2' : 'font-bold'}>{row}</span>
                 <span className="flex-1 border-b border-dotted border-slate-300" />
@@ -264,12 +371,12 @@ const TemplateThumbnail: React.FC<{ tpl: GalleryTemplateInfo; compact?: boolean 
         </div>
       )}
 
-      {tpl.badge && (
+      {displayBadge && (
         <span
           className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-full text-[8.5px] font-bold text-white"
           style={{ backgroundColor: accent }}
         >
-          {tpl.badge}
+          {displayBadge}
         </span>
       )}
     </div>
@@ -312,6 +419,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   onOpenAccessibilityCheck,
   onCloseDocumentToBlank,
 }) => {
+  const { isEn, locale, t, pick } = useI18n();
   const [section, setSection] = useState<BackstageSection>(initialSection);
   const [fileSearch, setFileSearch] = useState('');
   const [fileListTab, setFileListTab] = useState<'recent' | 'favorites' | 'import'>('recent');
@@ -326,6 +434,27 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   const dropInputRef = useRef<HTMLInputElement | null>(null);
   const saveAsInputRef = useRef<HTMLInputElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+
+  const getCategoryLabel = (cat: TemplateCategory): string =>
+    isEn ? TEMPLATE_CATEGORY_EN[cat] || cat : cat;
+
+  const getTemplateDisplay = (tpl: GalleryTemplateInfo) => {
+    if (!isEn) {
+      return {
+        name: tpl.name,
+        subtitle: tpl.subtitle,
+        category: tpl.category,
+        badge: tpl.badge,
+      };
+    }
+    const en = TEMPLATE_EN_META[tpl.id];
+    return {
+      name: en?.name || tpl.name,
+      subtitle: en?.subtitle || tpl.subtitle,
+      category: TEMPLATE_CATEGORY_EN[tpl.category] || tpl.category,
+      badge: en?.badge ?? tpl.badge,
+    };
+  };
 
   const requestClose = () => {
     if (isClosing) return;
@@ -387,25 +516,30 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   }, [open, isClosing, options.reduceMotion]);
 
   const quickHomeTemplates = useMemo(
-    () => TEMPLATE_GALLERY.filter((t) => t.quickHome).slice(0, 5),
+    () => TEMPLATE_GALLERY.filter((tpl) => tpl.quickHome).slice(0, 5),
     []
   );
 
   const heroBlankTemplates = useMemo(
-    () => TEMPLATE_GALLERY.filter((t) => t.isBlankHero),
+    () => TEMPLATE_GALLERY.filter((tpl) => tpl.isBlankHero),
     []
   );
 
   const filteredGalleryTemplates = useMemo(() => {
     const q = templateSearch.trim().toLowerCase();
-    return TEMPLATE_GALLERY.filter((t) => {
-      if (t.isBlankHero && !q && templateCategory === 'Semua') return false;
-      const matchCat = templateCategory === 'Semua' || t.category === templateCategory;
+    return TEMPLATE_GALLERY.filter((tpl) => {
+      if (tpl.isBlankHero && !q && templateCategory === 'Semua') return false;
+      const matchCat = templateCategory === 'Semua' || tpl.category === templateCategory;
+      const en = TEMPLATE_EN_META[tpl.id];
+      const enCat = TEMPLATE_CATEGORY_EN[tpl.category] || '';
       const matchQ =
         !q ||
-        t.name.toLowerCase().includes(q) ||
-        t.subtitle.toLowerCase().includes(q) ||
-        t.category.toLowerCase().includes(q);
+        tpl.name.toLowerCase().includes(q) ||
+        tpl.subtitle.toLowerCase().includes(q) ||
+        tpl.category.toLowerCase().includes(q) ||
+        (en?.name.toLowerCase().includes(q) ?? false) ||
+        (en?.subtitle.toLowerCase().includes(q) ?? false) ||
+        enCat.toLowerCase().includes(q);
       return matchCat && matchQ;
     });
   }, [templateSearch, templateCategory]);
@@ -439,9 +573,9 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
     onClose();
   };
 
-  const formatDateId = (iso: string) => {
+  const formatDate = (iso: string) => {
     try {
-      return new Date(iso).toLocaleString('id-ID', {
+      return new Date(iso).toLocaleString(locale, {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
@@ -454,19 +588,19 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   };
 
   const navTop: Array<{ id: BackstageSection; label: string; icon: React.ReactNode }> = [
-    { id: 'home', label: 'Beranda', icon: <Home className="w-4 h-4" /> },
-    { id: 'new', label: 'Baru', icon: <FilePlus2 className="w-4 h-4" /> },
-    { id: 'open', label: 'Buka', icon: <FolderOpen className="w-4 h-4" /> },
-    { id: 'share', label: 'Bagikan', icon: <Share2 className="w-4 h-4" /> },
+    { id: 'home', label: t('backstage.nav.home'), icon: <Home className="w-4 h-4" /> },
+    { id: 'new', label: t('backstage.nav.new'), icon: <FilePlus2 className="w-4 h-4" /> },
+    { id: 'open', label: t('backstage.nav.open'), icon: <FolderOpen className="w-4 h-4" /> },
+    { id: 'share', label: t('backstage.nav.share'), icon: <Share2 className="w-4 h-4" /> },
   ];
 
   const navMid: Array<{ id: BackstageSection; label: string; icon: React.ReactNode }> = [
-    { id: 'info', label: 'Info', icon: <Info className="w-4 h-4" /> },
-    { id: 'save', label: 'Simpan', icon: <Save className="w-4 h-4" /> },
-    { id: 'saveAs', label: 'Simpan Sebagai', icon: <Copy className="w-4 h-4" /> },
-    { id: 'print', label: 'Cetak', icon: <Printer className="w-4 h-4" /> },
-    { id: 'export', label: 'Ekspor', icon: <Download className="w-4 h-4" /> },
-    { id: 'close', label: 'Tutup', icon: <XCircle className="w-4 h-4" /> },
+    { id: 'info', label: t('backstage.nav.info'), icon: <Info className="w-4 h-4" /> },
+    { id: 'save', label: t('backstage.nav.save'), icon: <Save className="w-4 h-4" /> },
+    { id: 'saveAs', label: t('backstage.nav.saveAs'), icon: <Copy className="w-4 h-4" /> },
+    { id: 'print', label: t('backstage.nav.print'), icon: <Printer className="w-4 h-4" /> },
+    { id: 'export', label: t('backstage.nav.export'), icon: <Download className="w-4 h-4" /> },
+    { id: 'close', label: t('backstage.nav.close'), icon: <XCircle className="w-4 h-4" /> },
   ];
 
   const handleSaveMenuClick = async () => {
@@ -515,11 +649,19 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
     );
   };
 
+  const orientationLabel =
+    doc.pageSetup.orientation === 'landscape'
+      ? t('pageSetup.landscape')
+      : t('pageSetup.portrait');
+
+  const themeModeLabel =
+    themeMode === 'dark' ? pick('Gelap', 'Dark') : pick('Terang', 'Light');
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Menu File Backstage AwanDocs"
+      aria-label={t('backstage.ariaLabel')}
       className={`no-print fixed inset-0 z-50 flex bg-[var(--m3-surface)] text-[var(--m3-on-surface)] overflow-hidden ${
         isClosing ? 'm3-backstage-exit' : ''
       }`}
@@ -542,39 +684,45 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
           <button
             type="button"
             onClick={requestClose}
-            aria-label="Kembali ke Dokumen (Esc)"
-            title="Kembali ke Dokumen (Esc)"
+            aria-label={t('backstage.backToDoc')}
+            title={t('backstage.backToDoc')}
             className="m3-tactile h-8 w-8 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] hover:bg-[var(--m3-secondary-container)] text-[var(--m3-on-surface)] flex items-center justify-center cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className="min-w-0">
             <div className="text-sm font-bold text-[var(--m3-on-surface)] truncate">AwanDocs</div>
-            <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate">Menu File</div>
+            <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate">
+              {t('backstage.fileMenu')}
+            </div>
           </div>
         </div>
 
         {/* Group 1: Home, New, Open, Share */}
-        <nav aria-label="Menu Utama File" className="space-y-0.5">
+        <nav aria-label={t('backstage.navMainAria')} className="space-y-0.5">
           {navTop.map(renderNavBtn)}
         </nav>
 
         <div className="my-2 border-t border-[var(--m3-outline-variant)]" />
 
         {/* Group 2: Info, Save, Save As, Print, Export, Close */}
-        <nav aria-label="Aksi Dokumen" className="space-y-0.5">
+        <nav aria-label={t('backstage.navActionsAria')} className="space-y-0.5">
           {navMid.map(renderNavBtn)}
         </nav>
 
         <div className="mt-auto pt-2 border-t border-[var(--m3-outline-variant)] space-y-0.5">
-          {renderNavBtn({ id: 'account', label: 'Profil / Tentang', icon: <User className="w-4 h-4" /> })}
+          {renderNavBtn({
+            id: 'account',
+            label: t('backstage.nav.account'),
+            icon: <User className="w-4 h-4" />,
+          })}
           <button
             type="button"
             onClick={onOpenOptions}
             className="m3-tactile w-full h-9 px-3 rounded-xl flex items-center gap-2.5 text-xs font-semibold text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <Settings className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
-            <span className="truncate">Opsi (Options)</span>
+            <span className="truncate">{t('backstage.nav.options')}</span>
           </button>
         </div>
       </aside>
@@ -582,16 +730,21 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       {/* RIGHT CONTENT PANEL */}
       <main className="flex-1 min-w-0 h-full overflow-y-auto p-5 sm:p-8 bg-[var(--m3-surface)]">
         <div key={section} className="m3-backstage-panel-enter max-w-5xl mx-auto space-y-6">
-          {/* ==================== 1. BERANDA (HOME) ==================== */}
+          {/* ==================== 1. HOME ==================== */}
           {section === 'home' && (
             <>
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h1 className="text-2xl font-bold text-[var(--m3-on-surface)]">
-                    Selamat Datang, {options.userName || doc.metadata.authorName || 'Penulis'}
+                    {t('backstage.welcome', {
+                      name: options.userName || doc.metadata.authorName || t('backstage.defaultAuthor'),
+                    })}
                   </h1>
                   <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                    Buat dokumen baru dari template atau lanjutkan pekerjaan tersimpan di browser Anda.
+                    {pick(
+                      'Buat dokumen baru dari template atau lanjutkan pekerjaan tersimpan di browser Anda.',
+                      'Create a new document from a template or continue working on documents saved in your browser.'
+                    )}
                   </p>
                 </div>
                 <button
@@ -599,45 +752,50 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   onClick={onClose}
                   className="m3-tactile h-9 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer shrink-0"
                 >
-                  Lanjut Sunting
+                  {t('backstage.continueEditing')}
                 </button>
               </div>
 
               {/* Quick New Strip (5 Cards + More Templates) */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-[var(--m3-on-surface)]">Baru</h2>
+                  <h2 className="text-sm font-bold text-[var(--m3-on-surface)]">
+                    {t('backstage.nav.new')}
+                  </h2>
                   <button
                     type="button"
                     onClick={() => setSection('new')}
                     className="text-xs font-semibold text-[var(--m3-primary)] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
-                    <span>Template lainnya</span>
+                    <span>{t('backstage.moreTemplates')}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                  {quickHomeTemplates.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectGalleryTemplate(tpl.id);
-                        onClose();
-                      }}
-                      className="m3-tactile group p-2.5 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left flex flex-col gap-2 cursor-pointer"
-                    >
-                      <TemplateThumbnail tpl={tpl} compact />
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold text-[var(--m3-on-surface)] line-clamp-2 leading-snug group-hover:text-[var(--m3-primary)]">
-                          {tpl.name}
+                  {quickHomeTemplates.map((tpl) => {
+                    const disp = getTemplateDisplay(tpl);
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectGalleryTemplate(tpl.id);
+                          onClose();
+                        }}
+                        className="m3-tactile group p-2.5 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left flex flex-col gap-2 cursor-pointer"
+                      >
+                        <TemplateThumbnail tpl={tpl} badgeText={disp.badge} compact />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[var(--m3-on-surface)] line-clamp-2 leading-snug group-hover:text-[var(--m3-primary)]">
+                            {disp.name}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate mt-0.5">
+                            {disp.category}
+                          </div>
                         </div>
-                        <div className="text-[10.5px] text-[var(--m3-on-surface-variant)] truncate mt-0.5">
-                          {tpl.category}
-                        </div>
-                      </div>
-                    </button>
-                  ))}
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
 
@@ -647,9 +805,9 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   <div className="flex items-center gap-1">
                     {(
                       [
-                        ['recent', 'Terbaru'],
-                        ['favorites', `Favorit (${pinnedIds.length})`],
-                        ['import', 'Impor Lokal'],
+                        ['recent', t('backstage.tab.recent')],
+                        ['favorites', t('backstage.tab.favorites', { count: pinnedIds.length })],
+                        ['import', t('backstage.tab.import')],
                       ] as const
                     ).map(([id, lbl]) => (
                       <button
@@ -672,7 +830,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       type="text"
                       value={fileSearch}
                       onChange={(e) => setFileSearch(e.target.value)}
-                      placeholder="Cari file..."
+                      placeholder={t('backstage.searchFiles')}
                       className="w-full h-9 pl-8 pr-3 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                     />
                   </div>
@@ -681,9 +839,21 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                 {fileListTab === 'import' ? (
                   <div className="rounded-2xl border-2 border-dashed border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-8 text-center space-y-3">
                     <Upload className="w-8 h-8 text-[var(--m3-primary)] mx-auto" />
-                    <div className="text-sm font-bold">Impor Dokumen dari Perangkat Lokal</div>
+                    <div className="text-sm font-bold">
+                      {pick('Impor Dokumen dari Perangkat Lokal', 'Import Document from This Device')}
+                    </div>
                     <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                      Mendukung Microsoft Word (<strong>.docx, .doc</strong>), <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks Polos (.txt), dan Proyek AwanDocs (.json/.awandocs).
+                      {isEn ? (
+                        <>
+                          Supports Microsoft Word (<strong>.docx, .doc</strong>),{' '}
+                          <strong>PDF (.pdf → Edit / Convert to DOCX)</strong>, Markdown (.md), Plain Text (.txt), and AwanDocs Projects (.json/.awandocs).
+                        </>
+                      ) : (
+                        <>
+                          Mendukung Microsoft Word (<strong>.docx, .doc</strong>),{' '}
+                          <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks Polos (.txt), dan Proyek AwanDocs (.json/.awandocs).
+                        </>
+                      )}
                     </p>
                     <button
                       type="button"
@@ -694,14 +864,22 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       {isImporting && (
                         <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
                       )}
-                      {isImporting ? 'Mengonversi dokumen...' : 'Pilih File dari Perangkat...'}
+                      {isImporting
+                        ? pick('Mengonversi dokumen...', 'Converting document...')
+                        : pick('Pilih File dari Perangkat...', 'Choose File from Device...')}
                     </button>
                   </div>
                 ) : filteredStoredDocs.length === 0 ? (
                   <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-6 text-center text-xs text-[var(--m3-on-surface-variant)]">
                     {fileListTab === 'favorites'
-                      ? 'Belum ada dokumen yang disematkan. Klik ikon bintang pada daftar Terbaru untuk menandai favorit.'
-                      : 'Tidak ada dokumen yang cocok dengan pencarian Anda.'}
+                      ? pick(
+                          'Belum ada dokumen yang disematkan. Klik ikon bintang pada daftar Terbaru untuk menandai favorit.',
+                          'No pinned documents yet. Click the star icon in the Recent list to pin a document.'
+                        )
+                      : pick(
+                          'Tidak ada dokumen yang cocok dengan pencarian Anda.',
+                          'No documents match your search.'
+                        )}
                   </div>
                 ) : (
                   <div className="rounded-2xl border border-[var(--m3-outline-variant)] divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
@@ -731,16 +909,16 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                                 </span>
                                 {isActive && (
                                   <span className="px-1.5 py-0.5 rounded bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[9.5px] font-bold shrink-0">
-                                    Aktif
+                                    {t('modal.common.active')}
                                   </span>
                                 )}
                               </div>
                               <div className="text-[11px] text-[var(--m3-on-surface-variant)] flex items-center gap-2 mt-0.5">
-                                <span>Penyimpanan Lokal (IndexedDB)</span>
+                                <span>{t('backstage.localStorageLabel')}</span>
                                 <span>·</span>
                                 <span className="inline-flex items-center gap-1">
                                   <Clock className="w-3 h-3" />
-                                  {formatDateId(item.updatedAt)}
+                                  {formatDate(item.updatedAt)}
                                 </span>
                               </div>
                             </div>
@@ -749,8 +927,8 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleTogglePin(item.id)}
-                              title={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}
-                              aria-label={isPinned ? 'Lepas dari Favorit' : 'Sematkan ke Favorit'}
+                              title={isPinned ? t('backstage.unpin') : t('backstage.pin')}
+                              aria-label={isPinned ? t('backstage.unpin') : t('backstage.pin')}
                               className={`h-8 w-8 rounded-lg flex items-center justify-center cursor-pointer ${
                                 isPinned
                                   ? 'text-amber-500 bg-amber-500/15'
@@ -767,14 +945,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                               }}
                               className="m3-tactile h-8 px-3 rounded-lg bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-semibold cursor-pointer"
                             >
-                              Buka
+                              {t('modal.common.open')}
                             </button>
                             {storedDocuments.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => onDeleteStoredDocument(item.id)}
-                                title="Hapus dokumen"
-                                aria-label="Hapus dokumen"
+                                title={t('backstage.deleteDoc')}
+                                aria-label={t('backstage.deleteDoc')}
                                 className="h-8 w-8 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center justify-center cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -790,42 +968,50 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
             </>
           )}
 
-          {/* ==================== 2. BARU (NEW) - 19 TEMPLATES GALLERY ==================== */}
+          {/* ==================== 2. NEW - 19 TEMPLATES GALLERY ==================== */}
           {section === 'new' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold text-[var(--m3-on-surface)]">Baru</h1>
+                <h1 className="text-2xl font-bold text-[var(--m3-on-surface)]">
+                  {t('backstage.nav.new')}
+                </h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Pilih kanvas kosong atau gunakan salah satu dari 17+ template siap pakai AwanDocs.
+                  {pick(
+                    'Pilih kanvas kosong atau gunakan salah satu dari 17+ template siap pakai AwanDocs.',
+                    'Choose a blank canvas or start with one of AwanDocs’s 17+ ready-to-use templates.'
+                  )}
                 </p>
               </div>
 
               {/* Hero Blank Document Cards */}
               {!templateSearch.trim() && templateCategory === 'Semua' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                  {heroBlankTemplates.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        onSelectGalleryTemplate(tpl.id);
-                        onClose();
-                      }}
-                      className="m3-tactile p-3.5 rounded-2xl border-2 border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] bg-[var(--m3-surface-container-low)] flex items-center gap-4 text-left overflow-hidden cursor-pointer"
-                    >
-                      <div className="w-24 shrink-0">
-                        <TemplateThumbnail tpl={tpl} compact />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-bold text-[var(--m3-on-surface)] leading-snug break-words">
-                          {tpl.name}
+                  {heroBlankTemplates.map((tpl) => {
+                    const disp = getTemplateDisplay(tpl);
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => {
+                          onSelectGalleryTemplate(tpl.id);
+                          onClose();
+                        }}
+                        className="m3-tactile p-3.5 rounded-2xl border-2 border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] bg-[var(--m3-surface-container-low)] flex items-center gap-4 text-left overflow-hidden cursor-pointer"
+                      >
+                        <div className="w-24 shrink-0">
+                          <TemplateThumbnail tpl={tpl} badgeText={disp.badge} compact />
                         </div>
-                        <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1 leading-relaxed break-words">
-                          {tpl.subtitle}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold text-[var(--m3-on-surface)] leading-snug break-words">
+                            {disp.name}
+                          </div>
+                          <p className="text-xs text-[var(--m3-on-surface-variant)] mt-1 leading-relaxed break-words">
+                            {disp.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -837,7 +1023,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     type="text"
                     value={templateSearch}
                     onChange={(e) => setTemplateSearch(e.target.value)}
-                    placeholder="Cari template (Skripsi, CV, Surat, Invoice, Kalender)..."
+                    placeholder={t('backstage.searchTemplates')}
                     className="w-full h-10 pl-10 pr-4 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   />
                 </div>
@@ -853,7 +1039,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                           : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-high)]'
                       }`}
                     >
-                      {cat}
+                      {getCategoryLabel(cat)}
                     </button>
                   ))}
                 </div>
@@ -861,43 +1047,60 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
 
               {/* Template Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5">
-                {filteredGalleryTemplates.map((tpl) => (
-                  <button
-                    key={tpl.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectGalleryTemplate(tpl.id);
-                      onClose();
-                    }}
-                    className="m3-tactile group p-3 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left flex flex-col gap-2.5 cursor-pointer"
-                  >
-                    <TemplateThumbnail tpl={tpl} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] truncate">
-                        {tpl.name}
+                {filteredGalleryTemplates.map((tpl) => {
+                  const disp = getTemplateDisplay(tpl);
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectGalleryTemplate(tpl.id);
+                        onClose();
+                      }}
+                      className="m3-tactile group p-3 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left flex flex-col gap-2.5 cursor-pointer"
+                    >
+                      <TemplateThumbnail tpl={tpl} badgeText={disp.badge} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--m3-on-surface)] group-hover:text-[var(--m3-primary)] truncate">
+                          {disp.name}
+                        </div>
+                        <div className="text-[11px] text-[var(--m3-on-surface-variant)] line-clamp-2 mt-0.5">
+                          {disp.subtitle}
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[var(--m3-on-surface-variant)] line-clamp-2 mt-0.5">
-                        {tpl.subtitle}
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  );
+                })}
               </div>
               {filteredGalleryTemplates.length === 0 && (
                 <p className="text-xs text-center text-[var(--m3-on-surface-variant)] py-6">
-                  Tidak ada template yang cocok dengan kata kunci &ldquo;{templateSearch}&rdquo;.
+                  {isEn ? (
+                    <>No templates match &ldquo;{templateSearch}&rdquo;.</>
+                  ) : (
+                    <>Tidak ada template yang cocok dengan kata kunci &ldquo;{templateSearch}&rdquo;.</>
+                  )}
                 </p>
               )}
             </>
           )}
 
-          {/* ==================== 3. BUKA (OPEN) ==================== */}
+          {/* ==================== 3. OPEN ==================== */}
           {section === 'open' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Buka</h1>
+                <h1 className="text-2xl font-bold">{t('backstage.nav.open')}</h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Mendukung <strong>Word (.docx, .doc)</strong>, <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks (.txt), dan Proyek (.json/.awandocs) 100% lokal di browser.
+                  {isEn ? (
+                    <>
+                      Supports <strong>Word (.docx, .doc)</strong>,{' '}
+                      <strong>PDF (.pdf → Edit / Convert to DOCX)</strong>, Markdown (.md), Plain Text (.txt), and Projects (.json/.awandocs) 100% locally in your browser.
+                    </>
+                  ) : (
+                    <>
+                      Mendukung <strong>Word (.docx, .doc)</strong>,{' '}
+                      <strong>PDF (.pdf → Edit / Konversi ke DOCX)</strong>, Markdown (.md), Teks (.txt), dan Proyek (.json/.awandocs) 100% lokal di browser.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -921,8 +1124,11 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                 <Upload className="w-8 h-8 text-[var(--m3-primary)] mx-auto" />
                 <div className="text-sm font-bold">
                   {isImporting
-                    ? 'Sedang mengonversi dokumen secara lokal...'
-                    : 'Seret & Lepas file .docx, .doc, .pdf, .txt, .md, atau .json ke sini'}
+                    ? pick('Sedang mengonversi dokumen secara lokal...', 'Converting document locally...')
+                    : pick(
+                        'Seret & Lepas file .docx, .doc, .pdf, .txt, .md, atau .json ke sini',
+                        'Drag & Drop .docx, .doc, .pdf, .txt, .md, or .json files here'
+                      )}
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <button
@@ -934,7 +1140,9 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     {isImporting && (
                       <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
                     )}
-                    {isImporting ? 'Memproses...' : 'Telusuri Perangkat...'}
+                    {isImporting
+                      ? pick('Memproses...', 'Processing...')
+                      : pick('Telusuri Perangkat...', 'Browse This Device...')}
                   </button>
                   <button
                     type="button"
@@ -944,13 +1152,18 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     }}
                     className="m3-tactile h-9 px-4 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-xs font-semibold cursor-pointer"
                   >
-                    Dialog Impor Cepat
+                    {pick('Dialog Impor Cepat', 'Quick Import Dialog')}
                   </button>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <h2 className="text-sm font-bold">Dokumen Tersimpan Lokal ({storedDocuments.length})</h2>
+                <h2 className="text-sm font-bold">
+                  {pick(
+                    `Dokumen Tersimpan Lokal (${storedDocuments.length})`,
+                    `Locally Saved Documents (${storedDocuments.length})`
+                  )}
+                </h2>
                 <div className="rounded-2xl border border-[var(--m3-outline-variant)] divide-y divide-[var(--m3-outline-variant)] overflow-hidden">
                   {storedDocuments.map((item) => (
                     <div
@@ -960,7 +1173,10 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       <div className="min-w-0">
                         <div className="text-xs font-bold truncate">{item.title}</div>
                         <div className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                          Diperbarui {formatDateId(item.updatedAt)} · {item.sectionCount} bagian
+                          {pick(
+                            `Diperbarui ${formatDate(item.updatedAt)} · ${item.sectionCount} bagian`,
+                            `Updated ${formatDate(item.updatedAt)} · ${item.sectionCount} ${item.sectionCount === 1 ? 'section' : 'sections'}`
+                          )}
                         </div>
                       </div>
                       <button
@@ -971,7 +1187,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                         }}
                         className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer shrink-0"
                       >
-                        Buka
+                        {t('modal.common.open')}
                       </button>
                     </div>
                   ))}
@@ -984,9 +1200,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
           {section === 'info' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Info Dokumen</h1>
+                <h1 className="text-2xl font-bold">
+                  {pick('Info Dokumen', 'Document Info')}
+                </h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Ringkasan statistik, perlindungan dokumen, pemeriksaan aksesibilitas, dan properti metadata.
+                  {pick(
+                    'Ringkasan statistik, perlindungan dokumen, pemeriksaan aksesibilitas, dan properti metadata.',
+                    'Statistics summary, document protection, accessibility check, and metadata properties.'
+                  )}
                 </p>
               </div>
 
@@ -996,9 +1217,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="flex items-center gap-3">
                       <Lock className="w-5 h-5 text-[var(--m3-primary)] shrink-0" />
                       <div>
-                        <div className="text-xs font-bold">Lindungi Dokumen</div>
+                        <div className="text-xs font-bold">
+                          {pick('Lindungi Dokumen', 'Protect Document')}
+                        </div>
                         <div className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                          Status saat ini: {doc.restrictEditing ? 'Terkunci (Read-Only)' : 'Dapat Disunting'}
+                          {pick('Status saat ini: ', 'Current status: ')}
+                          {doc.restrictEditing
+                            ? pick('Terkunci (Read-Only)', 'Locked (Read-Only)')
+                            : pick('Dapat Disunting', 'Editable')}
                         </div>
                       </div>
                     </div>
@@ -1010,7 +1236,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       }}
                       className="m3-tactile h-8 px-3.5 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer shrink-0"
                     >
-                      Atur Kunci
+                      {pick('Atur Kunci', 'Manage Lock')}
                     </button>
                   </div>
 
@@ -1018,9 +1244,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="flex items-center gap-3">
                       <Accessibility className="w-5 h-5 text-[var(--m3-primary)] shrink-0" />
                       <div>
-                        <div className="text-xs font-bold">Periksa Aksesibilitas</div>
+                        <div className="text-xs font-bold">
+                          {pick('Periksa Aksesibilitas', 'Check Accessibility')}
+                        </div>
                         <div className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                          Audit gambar tanpa alt text, urutan judul, header tabel, dan kontras teks.
+                          {pick(
+                            'Audit gambar tanpa alt text, urutan judul, header tabel, dan kontras teks.',
+                            'Audit missing image alt text, heading order, table headers, and text contrast.'
+                          )}
                         </div>
                       </div>
                     </div>
@@ -1032,17 +1263,19 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       }}
                       className="m3-tactile h-8 px-3.5 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer shrink-0"
                     >
-                      Periksa
+                      {pick('Periksa', 'Inspect')}
                     </button>
                   </div>
 
                   {/* Properties Form */}
                   <div className="p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-3">
-                    <div className="text-xs font-bold">Properti Dokumen</div>
+                    <div className="text-xs font-bold">
+                      {pick('Properti Dokumen', 'Document Properties')}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1">
-                          Judul Dokumen
+                          {pick('Judul Dokumen', 'Document Title')}
                         </label>
                         <input
                           type="text"
@@ -1053,7 +1286,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1">
-                          Penulis
+                          {pick('Penulis', 'Author')}
                         </label>
                         <input
                           type="text"
@@ -1064,7 +1297,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1">
-                          Subjek / Jenis Dokumen
+                          {pick('Subjek / Jenis Dokumen', 'Subject / Document Type')}
                         </label>
                         <input
                           type="text"
@@ -1075,7 +1308,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       </div>
                       <div>
                         <label className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1">
-                          Kata Kunci
+                          {pick('Kata Kunci', 'Keywords')}
                         </label>
                         <input
                           type="text"
@@ -1090,15 +1323,38 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
 
                 {/* Stats Summary Column */}
                 <div className="p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-2.5 h-fit">
-                  <div className="text-xs font-bold">Statistik Dokumen</div>
+                  <div className="text-xs font-bold">
+                    {pick('Statistik Dokumen', 'Document Statistics')}
+                  </div>
                   {(
                     [
-                      ['Halaman', `${totalPages} halaman`],
-                      ['Jumlah Kata', `${docStats.words.toLocaleString('id-ID')} kata`],
-                      ['Karakter (dengan spasi)', docStats.charsWithSpaces.toLocaleString('id-ID')],
-                      ['Paragraf', String(docStats.paragraphs)],
-                      ['Estimasi Waktu Baca', `${docStats.readingTimeMinutes} menit`],
-                      ['Terakhir Diubah', formatDateId(doc.updatedAt)],
+                      [
+                        pick('Halaman', 'Pages'),
+                        pick(
+                          `${totalPages} halaman`,
+                          `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`
+                        ),
+                      ],
+                      [
+                        pick('Jumlah Kata', 'Word Count'),
+                        pick(
+                          `${docStats.words.toLocaleString(locale)} kata`,
+                          `${docStats.words.toLocaleString(locale)} words`
+                        ),
+                      ],
+                      [
+                        pick('Karakter (dengan spasi)', 'Characters (with spaces)'),
+                        docStats.charsWithSpaces.toLocaleString(locale),
+                      ],
+                      [pick('Paragraf', 'Paragraphs'), docStats.paragraphs.toLocaleString(locale)],
+                      [
+                        pick('Estimasi Waktu Baca', 'Estimated Reading Time'),
+                        pick(
+                          `${docStats.readingTimeMinutes} menit`,
+                          `${docStats.readingTimeMinutes} min`
+                        ),
+                      ],
+                      [pick('Terakhir Diubah', 'Last Modified'), formatDate(doc.updatedAt)],
                     ] as const
                   ).map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-[var(--m3-outline-variant)]/50 last:border-b-0">
@@ -1111,20 +1367,23 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
             </>
           )}
 
-          {/* ==================== 5. SIMPAN SEBAGAI (SAVE AS) ==================== */}
+          {/* ==================== 5. SAVE AS ==================== */}
           {section === 'saveAs' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Simpan Sebagai</h1>
+                <h1 className="text-2xl font-bold">{t('backstage.nav.saveAs')}</h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Beri nama baru untuk membuat salinan tanpa menimpa dokumen lama, atau pilih tujuan format ekspor.
+                  {pick(
+                    'Beri nama baru untuk membuat salinan tanpa menimpa dokumen lama, atau pilih tujuan format ekspor.',
+                    'Enter a new name to save a copy without overwriting the original, or choose an export format.'
+                  )}
                 </p>
               </div>
 
               <div className="p-5 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-4">
                 <div className="space-y-1.5 max-w-xl">
                   <label htmlFor="save-as-title" className="block text-xs font-bold">
-                    Nama Dokumen Baru
+                    {pick('Nama Dokumen Baru', 'New Document Name')}
                   </label>
                   <input
                     id="save-as-title"
@@ -1132,7 +1391,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     type="text"
                     value={saveAsName}
                     onChange={(e) => setSaveAsName(e.target.value)}
-                    placeholder="Masukkan nama dokumen..."
+                    placeholder={pick('Masukkan nama dokumen...', 'Enter document name...')}
                     className="w-full h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
                   />
                 </div>
@@ -1149,12 +1408,17 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       } else {
                         await onDuplicateDocument(doc.id);
                       }
-                      setSavedNotice(`Salinan baru "${cleanName}" disimpan di IndexedDB tanpa menimpa dokumen lama.`);
+                      setSavedNotice(
+                        pick(
+                          `Salinan baru "${cleanName}" disimpan di IndexedDB tanpa menimpa dokumen lama.`,
+                          `New copy "${cleanName}" saved to IndexedDB without overwriting the original.`
+                        )
+                      );
                     }}
                     className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
-                    Simpan sebagai Salinan Baru
+                    {pick('Simpan sebagai Salinan Baru', 'Save as New Copy')}
                   </button>
                   <button
                     type="button"
@@ -1170,7 +1434,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     className="m3-tactile h-9 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-45 cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5" />
-                    Ganti Nama &amp; Simpan Dokumen Ini
+                    {pick('Ganti Nama & Simpan Dokumen Ini', 'Rename & Save This Document')}
                   </button>
                 </div>
 
@@ -1185,29 +1449,41 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
               {/* Destination & Format Cards */}
               <div className="space-y-2.5">
                 <h2 className="text-sm font-bold text-[var(--m3-on-surface)]">
-                  Pilih Tujuan &amp; Format Penyimpanan
+                  {pick('Pilih Tujuan & Format Penyimpanan', 'Choose Destination & Save Format')}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   <button
                     type="button"
                     disabled={isSaving}
                     onClick={async () => {
-                      const cleanName = saveAsName.trim() || `${doc.metadata.projectTitle} (Salinan)`;
+                      const cleanName =
+                        saveAsName.trim() ||
+                        `${doc.metadata.projectTitle} (${pick('Salinan', 'Copy')})`;
                       if (onSaveAsNewCopy) {
                         await onSaveAsNewCopy(cleanName);
                       } else {
                         await onDuplicateDocument(doc.id);
                       }
-                      setSavedNotice(`Salinan "${cleanName}" tersimpan di AwanDocs (IndexedDB).`);
+                      setSavedNotice(
+                        pick(
+                          `Salinan "${cleanName}" tersimpan di AwanDocs (IndexedDB).`,
+                          `Copy "${cleanName}" saved in AwanDocs (IndexedDB).`
+                        )
+                      );
                     }}
                     className="m3-tactile p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left space-y-2 cursor-pointer"
                   >
                     <div className="h-9 w-9 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] flex items-center justify-center">
                       <Save className="w-4 h-4" />
                     </div>
-                    <div className="text-xs font-bold">Simpan Salinan di AwanDocs (IndexedDB)</div>
+                    <div className="text-xs font-bold">
+                      {pick('Simpan Salinan di AwanDocs (IndexedDB)', 'Save a Copy in AwanDocs (IndexedDB)')}
+                    </div>
                     <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                      Simpan salinan baru lokal di browser tanpa menimpa dokumen asli.
+                      {pick(
+                        'Simpan salinan baru lokal di browser tanpa menimpa dokumen asli.',
+                        'Save a new local copy in your browser without overwriting the original.'
+                      )}
                     </p>
                   </button>
 
@@ -1220,9 +1496,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="h-9 w-9 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] flex items-center justify-center">
                       <FileText className="w-4 h-4" />
                     </div>
-                    <div className="text-xs font-bold">Unduh Microsoft Word (.docx)</div>
+                    <div className="text-xs font-bold">
+                      {pick('Unduh Microsoft Word (.docx)', 'Download Microsoft Word (.docx)')}
+                    </div>
                     <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                      Format standar Word lengkap margin, indentasi, tabel &amp; gambar.
+                      {pick(
+                        'Format standar Word lengkap margin, indentasi, tabel & gambar.',
+                        'Standard Word format with margins, indentation, tables & images.'
+                      )}
                     </p>
                   </button>
 
@@ -1237,9 +1518,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="h-9 w-9 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] flex items-center justify-center">
                       <Printer className="w-4 h-4" />
                     </div>
-                    <div className="text-xs font-bold">Ekspor PDF (Siap Cetak)</div>
+                    <div className="text-xs font-bold">
+                      {pick('Ekspor PDF (Siap Cetak)', 'Export PDF (Print-Ready)')}
+                    </div>
                     <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                      Simpan sebagai PDF berpresisi tinggi melalui dialog cetak browser.
+                      {pick(
+                        'Simpan sebagai PDF berpresisi tinggi melalui dialog cetak browser.',
+                        'Save as a high-precision PDF using your browser print dialog.'
+                      )}
                     </p>
                   </button>
 
@@ -1251,9 +1537,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="h-9 w-9 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] flex items-center justify-center">
                       <FileJson className="w-4 h-4" />
                     </div>
-                    <div className="text-xs font-bold">Proyek AwanDocs (.json)</div>
+                    <div className="text-xs font-bold">
+                      {pick('Proyek AwanDocs (.json)', 'AwanDocs Project (.json)')}
+                    </div>
                     <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                      Arsip proyek utuh termasuk metadata, sitasi, dan komentar revisi.
+                      {pick(
+                        'Arsip proyek utuh termasuk metadata, sitasi, dan komentar revisi.',
+                        'Full project archive including metadata, citations, and review comments.'
+                      )}
                     </p>
                   </button>
 
@@ -1261,9 +1552,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <div className="h-9 w-9 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] flex items-center justify-center">
                       <FileCode2 className="w-4 h-4" />
                     </div>
-                    <div className="text-xs font-bold">Markdown / Teks (.md / .txt)</div>
+                    <div className="text-xs font-bold">
+                      {pick('Markdown / Teks (.md / .txt)', 'Markdown / Plain Text (.md / .txt)')}
+                    </div>
                     <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                      Ekspor ringkas untuk catatan teks atau repositori dokumentasi.
+                      {pick(
+                        'Ekspor ringkas untuk catatan teks atau repositori dokumentasi.',
+                        'Lightweight export for text notes or documentation repositories.'
+                      )}
                     </p>
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
@@ -1271,14 +1567,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                         onClick={onExportMarkdown}
                         className="m3-tactile h-7 px-3 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] text-[11px] font-semibold cursor-pointer"
                       >
-                        Unduh .MD
+                        {pick('Unduh .MD', 'Download .MD')}
                       </button>
                       <button
                         type="button"
                         onClick={onExportPlainTextFile}
                         className="m3-tactile h-7 px-3 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:border-[var(--m3-primary)] text-[11px] font-semibold cursor-pointer"
                       >
-                        Unduh .TXT
+                        {pick('Unduh .TXT', 'Download .TXT')}
                       </button>
                     </div>
                   </div>
@@ -1287,30 +1583,43 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
             </>
           )}
 
-          {/* ==================== 6. CETAK (PRINT) ==================== */}
+          {/* ==================== 6. PRINT ==================== */}
           {section === 'print' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Cetak &amp; Simpan PDF</h1>
+                <h1 className="text-2xl font-bold">
+                  {pick('Cetak & Simpan PDF', 'Print & Save PDF')}
+                </h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Periksa ringkasan tata letak sebelum mencetak atau menyimpan sebagai PDF melalui browser.
+                  {pick(
+                    'Periksa ringkasan tata letak sebelum mencetak atau menyimpan sebagai PDF melalui browser.',
+                    'Review your layout summary before printing or saving as PDF through your browser.'
+                  )}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="p-5 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-3">
-                  <div className="text-xs font-bold">Ringkasan Tata Letak Cetak</div>
+                  <div className="text-xs font-bold">
+                    {pick('Ringkasan Tata Letak Cetak', 'Print Layout Summary')}
+                  </div>
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Ukuran Kertas</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Ukuran Kertas', 'Paper Size')}
+                      </span>
                       <span className="font-semibold">{doc.pageSetup.paperSize}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Orientasi</span>
-                      <span className="font-semibold capitalize">{doc.pageSetup.orientation}</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Orientasi', 'Orientation')}
+                      </span>
+                      <span className="font-semibold">{orientationLabel}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Margin (A/Ki/B/Ka)</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Margin (A/Ki/B/Ka)', 'Margins (T/L/B/R)')}
+                      </span>
                       <span className="font-semibold">
                         {formatLengthFromCm(doc.pageSetup.margins.top, options.measurementUnit)} /{' '}
                         {formatLengthFromCm(doc.pageSetup.margins.left, options.measurementUnit)} /{' '}
@@ -1319,8 +1628,15 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Estimasi Halaman</span>
-                      <span className="font-semibold">{totalPages} halaman</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Estimasi Halaman', 'Estimated Pages')}
+                      </span>
+                      <span className="font-semibold">
+                        {pick(
+                          `${totalPages} halaman`,
+                          `${totalPages} ${totalPages === 1 ? 'page' : 'pages'}`
+                        )}
+                      </span>
                     </div>
                   </div>
                   <button
@@ -1332,7 +1648,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     className="m3-tactile w-full h-10 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Printer className="w-4 h-4" />
-                    Cetak / Simpan sebagai PDF
+                    {pick('Cetak / Simpan sebagai PDF', 'Print / Save as PDF')}
                   </button>
                 </div>
 
@@ -1353,20 +1669,26 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     </div>
                   </div>
                   <span className="text-[11px] text-[var(--m3-on-surface-variant)] mt-2.5">
-                    Pratinjau Halaman 1 dari {totalPages}
+                    {pick(
+                      `Pratinjau Halaman 1 dari ${totalPages}`,
+                      `Preview Page 1 of ${totalPages}`
+                    )}
                   </span>
                 </div>
               </div>
             </>
           )}
 
-          {/* ==================== 7. EKSPOR (EXPORT) ==================== */}
+          {/* ==================== 7. EXPORT ==================== */}
           {section === 'export' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Ekspor</h1>
+                <h1 className="text-2xl font-bold">{t('backstage.nav.export')}</h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Konversi dokumen aktif ke berbagai format siap pakai.
+                  {pick(
+                    'Konversi dokumen aktif ke berbagai format siap pakai.',
+                    'Convert the active document into multiple ready-to-share formats.'
+                  )}
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1374,13 +1696,19 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   [
                     {
                       title: 'Microsoft Word (.docx)',
-                      desc: 'Format standar MS Word dengan margin, gaya heading, tabel & gambar.',
+                      desc: pick(
+                        'Format standar MS Word dengan margin, gaya heading, tabel & gambar.',
+                        'Standard MS Word format with margins, heading styles, tables & images.'
+                      ),
                       icon: <FileText className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: onExportDocx,
                     },
                     {
-                      title: 'Dokumen PDF (via Cetak)',
-                      desc: 'Tata letak halaman siap cetak menggunakan mesin cetak PDF browser.',
+                      title: pick('Dokumen PDF (via Cetak)', 'PDF Document (via Print)'),
+                      desc: pick(
+                        'Tata letak halaman siap cetak menggunakan mesin cetak PDF browser.',
+                        'Print-ready page layout using your browser PDF print engine.'
+                      ),
                       icon: <Printer className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: () => {
                         onClose();
@@ -1388,26 +1716,38 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       },
                     },
                     {
-                      title: 'Halaman Web (.html)',
-                      desc: 'Berkas HTML mandiri lengkap dengan gaya paragraf dan tabel.',
+                      title: pick('Halaman Web (.html)', 'Web Page (.html)'),
+                      desc: pick(
+                        'Berkas HTML mandiri lengkap dengan gaya paragraf dan tabel.',
+                        'Standalone HTML file complete with paragraph styles and tables.'
+                      ),
                       icon: <FileCode2 className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: onExportHtml,
                     },
                     {
                       title: 'Markdown (.md)',
-                      desc: 'Format teks terstruktur untuk dokumentasi teknis atau GitHub.',
+                      desc: pick(
+                        'Format teks terstruktur untuk dokumentasi teknis atau GitHub.',
+                        'Structured text format for technical docs or GitHub.'
+                      ),
                       icon: <FileCode2 className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: onExportMarkdown,
                     },
                     {
-                      title: 'Teks Polos (.txt)',
-                      desc: 'Teks bersih tanpa pemformatan untuk olah cepat di editor lain.',
+                      title: pick('Teks Polos (.txt)', 'Plain Text (.txt)'),
+                      desc: pick(
+                        'Teks bersih tanpa pemformatan untuk olah cepat di editor lain.',
+                        'Clean unformatted text for quick editing in any text editor.'
+                      ),
                       icon: <FileText className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: onExportPlainTextFile,
                     },
                     {
-                      title: 'Proyek AwanDocs (.json)',
-                      desc: 'Cadangan penuh termasuk metadata, daftar pustaka & komentar.',
+                      title: pick('Proyek AwanDocs (.json)', 'AwanDocs Project (.json)'),
+                      desc: pick(
+                        'Cadangan penuh termasuk metadata, daftar pustaka & komentar.',
+                        'Complete backup including metadata, bibliography & comments.'
+                      ),
                       icon: <FileJson className="w-5 h-5 text-[var(--m3-primary)]" />,
                       onClick: onSaveProjectJson,
                     },
@@ -1431,13 +1771,16 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
             </>
           )}
 
-          {/* ==================== 8. BAGIKAN (SHARE) ==================== */}
+          {/* ==================== 8. SHARE ==================== */}
           {section === 'share' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Bagikan</h1>
+                <h1 className="text-2xl font-bold">{t('backstage.nav.share')}</h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  AwanDocs berjalan 100% lokal demi privasi. Ekspor berkas siap kirim atau salin ringkasan tautan dokumen.
+                  {pick(
+                    'AwanDocs berjalan 100% lokal demi privasi. Ekspor berkas siap kirim atau salin ringkasan tautan dokumen.',
+                    'AwanDocs runs 100% locally for privacy. Export a ready-to-send file or copy a document summary link.'
+                  )}
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 max-w-3xl">
@@ -1447,9 +1790,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   className="m3-tactile p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left space-y-2 cursor-pointer"
                 >
                   <Copy className="w-5 h-5 text-[var(--m3-primary)]" />
-                  <div className="text-xs font-bold">Salin Tautan &amp; Ringkasan</div>
+                  <div className="text-xs font-bold">
+                    {pick('Salin Tautan & Ringkasan', 'Copy Link & Summary')}
+                  </div>
                   <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                    Salin URL aplikasi &amp; ringkasan judul dokumen ke papan klip.
+                    {pick(
+                      'Salin URL aplikasi & ringkasan judul dokumen ke papan klip.',
+                      'Copy the app URL & document title summary to your clipboard.'
+                    )}
                   </p>
                 </button>
                 <button
@@ -1458,9 +1806,14 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   className="m3-tactile p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left space-y-2 cursor-pointer"
                 >
                   <FileText className="w-5 h-5 text-[var(--m3-primary)]" />
-                  <div className="text-xs font-bold">Kirim sebagai .DOCX</div>
+                  <div className="text-xs font-bold">
+                    {pick('Kirim sebagai .DOCX', 'Send as .DOCX')}
+                  </div>
                   <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                    Unduh berkas Word siap lampirkan ke email, WhatsApp, atau Google Drive.
+                    {pick(
+                      'Unduh berkas Word siap lampirkan ke email, WhatsApp, atau Google Drive.',
+                      'Download a Word file ready to attach to email, WhatsApp, or Google Drive.'
+                    )}
                   </p>
                 </button>
                 <button
@@ -1472,34 +1825,48 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   className="m3-tactile p-4 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:border-[var(--m3-primary)] text-left space-y-2 cursor-pointer"
                 >
                   <Printer className="w-5 h-5 text-[var(--m3-primary)]" />
-                  <div className="text-xs font-bold">Kirim sebagai PDF</div>
+                  <div className="text-xs font-bold">
+                    {pick('Kirim sebagai PDF', 'Send as PDF')}
+                  </div>
                   <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
-                    Ekspor PDF siap kirim agar tata letak tidak berubah di perangkat penerima.
+                    {pick(
+                      'Ekspor PDF siap kirim agar tata letak tidak berubah di perangkat penerima.',
+                      'Export a share-ready PDF so the layout stays identical on any device.'
+                    )}
                   </p>
                 </button>
               </div>
             </>
           )}
 
-          {/* ==================== 9. TUTUP (CLOSE) ==================== */}
+          {/* ==================== 9. CLOSE ==================== */}
           {section === 'close' && (
             <div className="max-w-lg p-6 rounded-3xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-4">
               <div className="flex items-center gap-3">
                 <XCircle className="w-6 h-6 text-[var(--m3-primary)] shrink-0" />
                 <div>
-                  <h1 className="text-lg font-bold">Tutup Dokumen Aktif</h1>
+                  <h1 className="text-lg font-bold">
+                    {pick('Tutup Dokumen Aktif', 'Close Active Document')}
+                  </h1>
                   <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                    Dokumen: <strong>{doc.metadata.projectTitle}</strong>
+                    {pick('Dokumen: ', 'Document: ')}
+                    <strong>{doc.metadata.projectTitle}</strong>
                   </p>
                 </div>
               </div>
               {isSaving || closeConfirmPending ? (
                 <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">
-                  Pastikan perubahan terakhir sudah tersimpan sebelum menutup dokumen ini.
+                  {pick(
+                    'Pastikan perubahan terakhir sudah tersimpan sebelum menutup dokumen ini.',
+                    'Make sure your latest changes are saved before closing this document.'
+                  )}
                 </p>
               ) : (
                 <p className="text-xs text-[var(--m3-on-surface-variant)]">
-                  Dokumen Anda sudah tersimpan otomatis di penyimpanan lokal IndexedDB. Anda dapat membuka dokumen kosong baru atau kembali ke Beranda.
+                  {pick(
+                    'Dokumen Anda sudah tersimpan otomatis di penyimpanan lokal IndexedDB. Anda dapat membuka dokumen kosong baru atau kembali ke Beranda.',
+                    'Your document is auto-saved in local IndexedDB storage. You can open a new blank document or return to Home.'
+                  )}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1512,7 +1879,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   }}
                   className="m3-tactile h-9 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
                 >
-                  Simpan &amp; Buat Dokumen Kosong
+                  {pick('Simpan & Buat Dokumen Kosong', 'Save & Create Blank Document')}
                 </button>
                 <button
                   type="button"
@@ -1523,19 +1890,24 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                   }}
                   className="m3-tactile h-9 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer"
                 >
-                  Tutup &amp; Tetap di Beranda
+                  {pick('Tutup & Tetap di Beranda', 'Close & Stay on Home')}
                 </button>
               </div>
             </div>
           )}
 
-          {/* ==================== 10. PROFIL / TENTANG (ACCOUNT) ==================== */}
+          {/* ==================== 10. ACCOUNT ==================== */}
           {section === 'account' && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">Profil &amp; Tentang AwanDocs</h1>
+                <h1 className="text-2xl font-bold">
+                  {pick('Akun & Tentang AwanDocs', 'Account & About AwanDocs')}
+                </h1>
                 <p className="text-xs text-[var(--m3-on-surface-variant)] mt-0.5">
-                  Informasi pengguna lokal, tampilan aktif, dan kredit pengembangan aplikasi.
+                  {pick(
+                    'Informasi pengguna lokal, tampilan aktif, dan kredit pengembangan aplikasi.',
+                    'Local user profile, active appearance settings, and application credits.'
+                  )}
                 </p>
               </div>
 
@@ -1546,19 +1918,28 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                       {(options.userInitials || 'PA').slice(0, 3).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-bold truncate">{options.userName || 'Penulis AwanDocs'}</div>
+                      <div className="text-sm font-bold truncate">
+                        {options.userName || pick('Penulis AwanDocs', 'AwanDocs Author')}
+                      </div>
                       <div className="text-xs text-[var(--m3-on-surface-variant)]">
-                        Profil Penulis Lokal (Tersimpan di Browser)
+                        {pick(
+                          'Profil Penulis Lokal (Tersimpan di Browser)',
+                          'Local Author Profile (Saved in Browser)'
+                        )}
                       </div>
                     </div>
                   </div>
                   <div className="space-y-1.5 text-xs pt-2 border-t border-[var(--m3-outline-variant)]">
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Mode Tema</span>
-                      <span className="font-semibold capitalize">{themeMode}</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Mode Tema', 'Theme Mode')}
+                      </span>
+                      <span className="font-semibold">{themeModeLabel}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-[var(--m3-on-surface-variant)]">Palet Warna</span>
+                      <span className="text-[var(--m3-on-surface-variant)]">
+                        {pick('Palet Warna', 'Color Palette')}
+                      </span>
                       <span className="font-semibold capitalize">{themePalette}</span>
                     </div>
                   </div>
@@ -1567,7 +1948,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     onClick={onOpenOptions}
                     className="m3-tactile h-8 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold cursor-pointer"
                   >
-                    Ubah Profil &amp; Preferensi di Opsi
+                    {pick('Ubah Profil & Preferensi di Opsi', 'Edit Profile & Preferences in Options')}
                   </button>
                 </div>
 
@@ -1576,14 +1957,21 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                     <img src="/logo.svg" alt="AwanDocs" width={40} height={40} className="h-10 w-10 rounded-xl" />
                     <div>
                       <div className="text-sm font-bold">AwanDocs</div>
-                      <div className="text-xs font-mono text-[var(--m3-primary)] font-semibold">Versi v1.0.5</div>
+                      <div className="text-xs font-mono text-[var(--m3-primary)] font-semibold">
+                        {pick('Versi v1.0.5', 'Version v1.0.5')}
+                      </div>
                     </div>
                   </div>
                   <p className="text-xs text-[var(--m3-on-surface-variant)] leading-relaxed">
-                    Pengolah kata akademik berbasis web modern (React, TypeScript, Vite) yang ringan, bebas instalasi, dan kompatibel dengan format Microsoft Word (.docx).
+                    {pick(
+                      'Pengolah kata akademik berbasis web modern (React, TypeScript, Vite) yang ringan, bebas instalasi, dan kompatibel dengan format Microsoft Word (.docx).',
+                      'A lightweight, install-free web word processor (React, TypeScript, Vite) built for academic and professional writing, compatible with Microsoft Word (.docx).'
+                    )}
                   </p>
                   <div className="pt-2 border-t border-[var(--m3-outline-variant)] text-xs">
-                    <span className="text-[var(--m3-on-surface-variant)]">Dikembangkan oleh: </span>
+                    <span className="text-[var(--m3-on-surface-variant)]">
+                      {pick('Dikembangkan oleh: ', 'Developed by: ')}
+                    </span>
                     <strong className="text-[var(--m3-on-surface)]">
                       Awan (@gueawan)
                     </strong>

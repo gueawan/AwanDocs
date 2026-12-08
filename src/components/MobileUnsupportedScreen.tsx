@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Copy, Laptop, Tablet } from 'lucide-react';
+import { Check, Copy, Globe, Laptop, Tablet } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export const MobileUnsupportedScreen: React.FC = () => {
+  const { lang, setLang, t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -46,12 +48,43 @@ export const MobileUnsupportedScreen: React.FC = () => {
       data-testid="mobile-unsupported-screen"
       className="min-h-dvh w-full overflow-hidden bg-[var(--m3-surface)] text-[var(--m3-on-surface)] flex flex-col items-center justify-center px-5 py-8 select-none"
     >
-      <section className="w-full max-w-[400px] rounded-3xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-6 py-8 text-center shadow-sm">
+      <section className="relative w-full max-w-[400px] rounded-3xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-6 py-8 text-center shadow-sm">
+        {/* Quick ID / EN Language Toggle */}
+        <div className="absolute top-4 right-4 inline-flex items-center rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] p-0.5 text-[11px] font-semibold">
+          <Globe className="w-3 h-3 ml-1.5 mr-1 text-[var(--m3-primary)]" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => setLang('id')}
+            aria-label={`${t('mobile.switchLangAria')}: Bahasa Indonesia`}
+            aria-pressed={lang === 'id'}
+            className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+              lang === 'id'
+                ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                : 'text-[var(--m3-on-surface-variant)]'
+            }`}
+          >
+            ID
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            aria-label={`${t('mobile.switchLangAria')}: English`}
+            aria-pressed={lang === 'en'}
+            className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+              lang === 'en'
+                ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                : 'text-[var(--m3-on-surface-variant)]'
+            }`}
+          >
+            EN
+          </button>
+        </div>
+
         {/* Brand Identity */}
-        <div className="inline-flex items-center justify-center gap-2.5 mb-6">
+        <div className="inline-flex items-center justify-center gap-2.5 mb-6 mt-2">
           <img
             src="/logo.svg"
-            alt="Logo AwanDocs"
+            alt={t('mobile.logoAlt')}
             width={36}
             height={36}
             className="h-9 w-9 rounded-xl shrink-0"
@@ -72,12 +105,10 @@ export const MobileUnsupportedScreen: React.FC = () => {
 
         {/* Main Message */}
         <h1 className="text-xl font-bold tracking-tight text-[var(--m3-on-surface)] mb-2.5">
-          Buka di Tablet atau Komputer
+          {t('mobile.title')}
         </h1>
         <p className="text-[13.5px] leading-relaxed text-[var(--m3-on-surface-variant)] mb-6">
-          Untuk sementara, AwanDocs dirancang khusus untuk layar Tablet dan Komputer agar pengalaman
-          mengetik, penggaris A4, dan tata letak dokumen tetap presisi. Dukungan untuk HP akan hadir
-          di pembaruan mendatang.
+          {t('mobile.description')}
         </p>
 
         {/* Copy Link Action */}
@@ -89,23 +120,23 @@ export const MobileUnsupportedScreen: React.FC = () => {
           {copied ? (
             <>
               <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Tautan disalin!</span>
+              <span>{t('mobile.linkCopied')}</span>
             </>
           ) : (
             <>
               <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Salin Tautan</span>
+              <span>{t('mobile.copyLink')}</span>
             </>
           )}
         </button>
 
         <div className="sr-only" role="status" aria-live="polite">
-          {copied ? 'Tautan disalin ke papan klip.' : ''}
+          {copied ? t('mobile.linkCopiedSr') : ''}
         </div>
 
         {/* Requirement Hint */}
         <p className="mt-5 text-[11.5px] font-medium text-[var(--m3-on-surface-variant)]">
-          Disarankan menggunakan layar minimal 768px (Tablet / Laptop)
+          {t('mobile.requirementHint')}
         </p>
       </section>
     </main>

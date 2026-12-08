@@ -37,6 +37,7 @@ import { useEditorActions } from './hooks/useEditorActions';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useModalManager } from './hooks/useModalManager';
 import { useQuickCommands } from './hooks/useQuickCommands';
+import { useI18n } from './i18n';
 import {
   DocumentViewMode,
   EditorMode,
@@ -65,6 +66,7 @@ const ReviewingPanePanel = lazy(() =>
 );
 
 export default function App() {
+  const { lang, t, pick } = useI18n();
   const {
     doc,
     setDoc,
@@ -326,7 +328,7 @@ export default function App() {
       if (focusMode) setFocusMode(false);
       if (actions.formatPainterStyle) {
         actions.setFormatPainterStyle(null);
-        showToast('Format Painter dimatikan.');
+        showToast(t('toast.formatPainterOff'));
       }
       if (findReplaceOpen) setFindReplaceOpen(false);
     },
@@ -343,6 +345,11 @@ export default function App() {
     showToast,
     depsKey: `${doc.id}-${activeSection.id}-${actions.speechStatus}-${doc.trackChangesEnabled}`,
   });
+
+  // Keep appOptions.uiLanguage synced whenever global UI language changes (e.g. from StatusBar / ReviewTab)
+  useEffect(() => {
+    setAppOptions((prev) => (prev.uiLanguage === lang ? prev : { ...prev, uiLanguage: lang }));
+  }, [lang]);
 
   // Side effects: Theme, Palette, Options, AutoSave, Ruler Sync, Format Sync, ResizeObserver, Speech cleanup
   useEffect(() => {
@@ -536,7 +543,7 @@ export default function App() {
           className="no-print fixed bottom-12 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[var(--m3-inverse-surface,#1E293B)] text-[var(--m3-inverse-on-surface,#F8FAFC)] text-xs font-semibold shadow-lg flex items-center gap-2.5"
         >
           <span className="w-3.5 h-3.5 rounded-full border-2 border-current border-t-transparent animate-spin" aria-hidden="true" />
-          <span>Mengonversi dokumen secara lokal...</span>
+          <span>{t('app.convertingLocally')}</span>
         </div>
       )}
       {/* Hidden File Inputs */}
@@ -544,7 +551,7 @@ export default function App() {
         ref={fileImportInputRef}
         type="file"
         accept=".docx,.doc,.pdf,.md,.markdown,.txt,.json,.awandocs"
-        aria-label="Impor berkas dokumen (.docx, .doc, .pdf, .md, .txt, .json)"
+        aria-label={t('app.inputImportAria')}
         onChange={actions.handleImportFileChange}
         className="sr-only"
       />
@@ -552,7 +559,7 @@ export default function App() {
         ref={changePictureInputRef}
         type="file"
         accept="image/*"
-        aria-label="Ganti gambar terpilih"
+        aria-label={t('app.inputChangePicAria')}
         onChange={actions.handleChangePictureFile}
         className="sr-only"
       />
@@ -560,7 +567,7 @@ export default function App() {
         ref={insertObjectFileRef}
         type="file"
         accept=".txt,.md,.docx,.doc,.pdf"
-        aria-label="Sisipkan teks dari berkas"
+        aria-label={t('app.inputInsertFileAria')}
         onChange={actions.handleInsertObjectFileChange}
         className="sr-only"
       />
@@ -568,7 +575,7 @@ export default function App() {
         ref={mailMergeCsvInputRef}
         type="file"
         accept=".csv,.json,.txt"
-        aria-label="Impor daftar penerima Mail Merge (.csv atau .json)"
+        aria-label={t('app.inputMailMergeCsvAria')}
         onChange={actions.handleImportMailMergeCsvChange}
         className="sr-only"
       />
@@ -578,7 +585,7 @@ export default function App() {
         <div className="no-print shrink-0 h-11 px-4 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-[var(--m3-on-surface)] min-w-0">
             <BookOpen className="w-4 h-4 text-[var(--m3-primary)] shrink-0" />
-            <span className="truncate">Mode Baca: {doc.metadata.projectTitle}</span>
+            <span className="truncate">{t('app.readModeTitle', { title: doc.metadata.projectTitle })}</span>
             <span className="text-[var(--m3-on-surface-variant)] hidden sm:inline">
               ({activeSection.title})
             </span>
@@ -589,7 +596,7 @@ export default function App() {
               onClick={() => setViewMode((v) => (v === 'single' ? 'all' : 'single'))}
               className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] text-xs font-semibold text-[var(--m3-on-surface)] cursor-pointer"
             >
-              {viewMode === 'single' ? 'Semua Halaman' : 'Fokus Bagian'}
+              {viewMode === 'single' ? t('app.viewAllPages') : t('app.viewSingleSection')}
             </button>
             <button
               type="button"
@@ -597,7 +604,7 @@ export default function App() {
               className="m3-tactile h-7 px-3.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
-              Keluar Mode Baca (Esc)
+              {t('app.exitReadMode')}
             </button>
           </div>
         </div>
@@ -622,7 +629,7 @@ export default function App() {
           canRedo={canRedo}
           onUndo={actions.handleUndo}
           onRedo={actions.handleRedo}
-          saveStatusText={isSaving ? 'Menyimpan...' : lastSavedLabel}
+          saveStatusText={isSaving ? t('save.saving') : lastSavedLabel}
           isSaving={isSaving}
           isExporting={actions.isExporting}
           themeMode={themeMode}
@@ -652,7 +659,7 @@ export default function App() {
           citationStyle={doc.citationStyle}
           onChangeCitationStyle={(style) => {
             setDoc((prev) => ({ ...prev, citationStyle: style, updatedAt: new Date().toISOString() }));
-            showToast(`Gaya sitasi diubah ke ${style === 'APA' ? 'APA 7th' : 'IEEE'}.`);
+            showToast(t('toast.citationStyleChanged', { style: style === 'APA' ? 'APA 7th' : 'IEEE' }));
           }}
           viewMode={viewMode}
           onChangeViewMode={setViewMode}
@@ -668,7 +675,7 @@ export default function App() {
           onToggleDrawer={() => setDrawerOpen((d) => !d)}
           onZoomReset100={() => {
             setZoomPercent(100);
-            showToast('Zoom diatur ulang ke 100%.');
+            showToast(t('toast.zoomReset100'));
           }}
           onZoomPageWidth={actions.handleZoomPageWidth}
           templatePanelOpen={templatePanelOpen}
@@ -750,7 +757,7 @@ export default function App() {
           onApplyStyleSet={actions.handleApplyStyleSet}
           onUpdatePageSetup={(patch) => {
             updatePageSetup(patch);
-            showToast('Tata letak halaman diperbarui.');
+            showToast(t('toast.pageLayoutUpdated'));
           }}
           onOpenPageSetupModal={() => modals.setPageSetupModalOpen(true)}
           onRefreshAutoIndexes={actions.handleRefreshAutoIndexes}
@@ -764,8 +771,8 @@ export default function App() {
               const next = !p;
               showToast(
                 next
-                  ? `Pratinjau Mail Merge aktif (${actions.mailMergeRecipients[actions.safeMailMergeIndex]?.nama || ''}).`
-                  : 'Pratinjau Mail Merge dimatikan.'
+                  ? t('toast.mailMergePreviewOn', { name: actions.mailMergeRecipients[actions.safeMailMergeIndex]?.nama || '' })
+                  : t('toast.mailMergePreviewOff')
               );
               return next;
             });
@@ -806,7 +813,7 @@ export default function App() {
           onInsertNumberingStyle={actions.handleInsertNumberingStyle}
           onSelectObjects={() => {
             modals.setSelectionPaneOpen(true);
-            showToast('Selection Pane dibuka untuk memilih objek visual.');
+            showToast(t('toast.selectionPaneOpened'));
           }}
           onOpenAcademicTools={() => modals.setAcademicToolsOpen(true)}
           onOpenFontModal={() => modals.setFontModalOpen(true)}
@@ -816,7 +823,7 @@ export default function App() {
           onInsertTextFromFile={() => insertObjectFileRef.current?.click()}
           onSaveDesignDefault={() => {
             window.localStorage.setItem('awandocs_design_defaults_v1', JSON.stringify(doc.pageSetup));
-            showToast('Desain & font saat ini disimpan sebagai Default bawaan.');
+            showToast(t('toast.designSavedDefault'));
           }}
           onArrangeMedia={actions.handleArrangeMedia}
           selectionPaneOpen={modals.selectionPaneOpen}
@@ -826,7 +833,7 @@ export default function App() {
             else if (lvl === 1) actions.handleApplyVisualStyle('h1');
             else if (lvl === 2) actions.handleApplyVisualStyle('h2');
             else actions.handleApplyVisualStyle('h3');
-            showToast(lvl === 0 ? 'Teks dikeluarkan dari Daftar Isi.' : `Teks ditetapkan sebagai Heading Level ${lvl}.`);
+            showToast(lvl === 0 ? t('toast.tocLevelRemoved') : t('toast.tocLevelSet', { level: lvl }));
           }}
           onNextFootnote={() => actions.handleNavigateFootnote('next-fn')}
           onOpenManageSources={() => modals.setManageSourcesOpen(true)}
@@ -835,13 +842,13 @@ export default function App() {
           onInsertAddressBlock={() =>
             actions.handleInsertHtmlBlock(
               `<p class="no-indent">Kepada Yth.<br/><strong>{{Nama}}</strong><br/>NIM. {{NIM}}<br/>Program Studi {{Prodi}}</p>`,
-              'Address Block Mail Merge disisipkan.'
+              t('toast.addressBlockInserted')
             )
           }
           onInsertGreetingLine={() =>
             actions.handleInsertHtmlBlock(
               `<p class="no-indent">Dengan hormat, Saudara/i <strong>{{Nama}}</strong>,</p>`,
-              'Greeting Line disisipkan.'
+              t('toast.greetingLineInserted')
             )
           }
           onHighlightMergeFields={actions.handleToggleHighlightMergeFields}
@@ -851,8 +858,8 @@ export default function App() {
             );
             showToast(
               unknown.length === 0
-                ? 'Pemeriksaan selesai: 0 kesalahan field Mail Merge ditemukan.'
-                : `Ditemukan field tidak dikenal: ${unknown.join(', ')}`
+                ? t('toast.mailMergeNoErrors')
+                : t('toast.mailMergeUnknownFields', { fields: unknown.join(', ') })
             );
           }}
           onOpenThesaurus={() => {
@@ -893,19 +900,19 @@ export default function App() {
           readAloudRate={actions.readAloudRate}
           onChangeReadAloudRate={(rate) => {
             actions.setReadAloudRate(rate);
-            showToast(`Kecepatan Baca Keras diatur ke ${rate}x.`);
+            showToast(t('toast.readAloudRateSet', { rate }));
           }}
           onOpenAccessibilityCheck={() => modals.setAccessibilityModalOpen(true)}
           proofingLanguage={doc.proofingLanguage || 'id'}
-          onChangeProofingLanguage={(lang) => {
-            setDoc((prev) => ({ ...prev, proofingLanguage: lang, updatedAt: new Date().toISOString() }));
-            showToast(`Bahasa pemeriksaan diatur ke ${lang === 'en' ? 'English' : 'Bahasa Indonesia'}.`);
+          onChangeProofingLanguage={(nextProofLang) => {
+            setDoc((prev) => ({ ...prev, proofingLanguage: nextProofLang, updatedAt: new Date().toISOString() }));
+            showToast(t('toast.proofingLanguageChanged', { lang: nextProofLang === 'en' ? 'English' : 'Bahasa Indonesia' }));
           }}
           onDeleteActiveComment={actions.handleDeleteActiveComment}
           markupView={markupView}
           onChangeMarkupView={(mode) => {
             setMarkupView(mode);
-            showToast(`Mode tampilan markup diubah ke ${mode.toUpperCase()}.`);
+            showToast(t('toast.markupViewChanged', { mode: mode.toUpperCase() }));
           }}
           markupFilters={markupFilters}
           onToggleMarkupFilter={(key) => setMarkupFilters((prev) => ({ ...prev, [key]: !prev[key] }))}
@@ -919,7 +926,7 @@ export default function App() {
           hideInk={hideInk}
           onToggleHideInk={() => {
             setHideInk((v) => {
-              showToast(!v ? 'Tinta & tanda tangan digital disembunyikan.' : 'Tinta & tanda tangan digital ditampilkan kembali.');
+              showToast(!v ? t('toast.inkHidden') : t('toast.inkShown'));
               return !v;
             });
           }}
@@ -929,36 +936,36 @@ export default function App() {
           documentViewMode={documentViewMode}
           onChangeDocumentViewMode={(m) => {
             setDocumentViewMode(m);
-            showToast(`Tampilan diubah ke ${m.toUpperCase()} Layout.`);
+            showToast(t('toast.viewModeChanged', { mode: m.toUpperCase() }));
           }}
           pageMovement={pageMovement}
           onChangePageMovement={(m) => {
             setPageMovement(m);
-            showToast(m === 'side-by-side' ? 'Tampilan Side-to-Side (berdampingan) aktif.' : 'Tampilan gulir vertikal aktif.');
+            showToast(m === 'side-by-side' ? t('toast.pageMoveSideBySide') : t('toast.pageMoveVertical'));
           }}
           onOpenImmersiveReader={() => modals.setImmersiveReaderOpen(true)}
           onOpenZoomModal={() => modals.setZoomModalOpen(true)}
           onZoomOnePage={() => {
             setViewMode('single');
             setZoomPercent(75);
-            showToast('Zoom disesuaikan untuk Satu Halaman Penuh.');
+            showToast(t('toast.zoomOnePage'));
           }}
           onZoomMultiplePages={() => {
             setViewMode('all');
             setPageMovement('side-by-side');
             setZoomPercent(60);
-            showToast('Tampilan Banyak Halaman (Side-by-Side) aktif.');
+            showToast(t('toast.zoomMultiplePages'));
           }}
           splitView={splitView}
           onToggleSplitView={() => {
             setSplitView((v) => {
-              showToast(!v ? 'Split Screen (layar atas/bawah) diaktifkan.' : 'Split Screen ditutup.');
+              showToast(!v ? t('toast.splitScreenOn') : t('toast.splitScreenOff'));
               return !v;
             });
           }}
           onOpenNewWindow={() => {
             window.open(window.location.href, '_blank', 'noopener');
-            showToast('Membuka jendela AwanDocs baru.');
+            showToast(t('toast.newWindowOpened'));
           }}
           onOpenMacros={() => modals.setMacrosModalOpen(true)}
           onOpenDocProperties={() => modals.setDocPropertiesOpen(true)}
@@ -1037,7 +1044,10 @@ export default function App() {
             <div className="w-full max-w-[210mm] mx-auto mb-2.5 h-9 rounded-xl bg-[var(--m3-secondary-container)] px-3 text-[11.5px] text-[var(--m3-on-secondary-container)] flex items-center justify-between gap-2">
               <span className="truncate flex items-center gap-1.5">
                 <Mail className="w-3.5 h-3.5 shrink-0" />
-                Pratinjau Mail Merge ({actions.safeMailMergeIndex + 1}/{actions.mailMergeRecipients.length}):{' '}
+                {t('app.mailMergeBanner', {
+                  current: actions.safeMailMergeIndex + 1,
+                  total: actions.mailMergeRecipients.length,
+                })}{' '}
                 <strong>{actions.activeMailMergeRecipient.nama}</strong> ({actions.activeMailMergeRecipient.nim})
               </span>
               <button
@@ -1045,7 +1055,7 @@ export default function App() {
                 onClick={() => actions.setMailMergePreview(false)}
                 className="m3-tactile h-6 px-2.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer shrink-0 whitespace-nowrap"
               >
-                Matikan Pratinjau
+                {t('app.mailMergeOffBtn')}
               </button>
             </div>
           )}
@@ -1094,12 +1104,12 @@ export default function App() {
                       onDoubleClick={() => modals.setPageSetupModalOpen(true)}
                       title={
                         activeTabType === 'center'
-                          ? `Tab Tengah (⊥) · Satuan ${appOptions.measurementUnit} · Klik untuk ganti tipe tab, klik ganda untuk Page Setup`
+                          ? t('app.tabStopCenterTitle', { unit: appOptions.measurementUnit })
                           : activeTabType === 'right'
-                            ? `Tab Kanan (┘) · Satuan ${appOptions.measurementUnit} · Klik untuk ganti tipe tab, klik ganda untuk Page Setup`
-                            : `Tab Kiri (∟) · Satuan ${appOptions.measurementUnit} · Klik untuk ganti tipe tab, klik ganda untuk Page Setup`
+                            ? t('app.tabStopRightTitle', { unit: appOptions.measurementUnit })
+                            : t('app.tabStopLeftTitle', { unit: appOptions.measurementUnit })
                       }
-                      aria-label={`Pemilih Tipe Tab Stop: ${activeTabType}`}
+                      aria-label={t('app.tabStopAria', { type: activeTabType })}
                       className="no-print w-5 sm:w-6 h-7 mr-1 sm:mr-2 box-border shrink-0 rounded-sm bg-[var(--m3-surface-container-high)] border border-[var(--m3-outline-variant)] flex items-center justify-center text-xs font-mono font-bold text-[var(--m3-primary)] hover:border-[var(--m3-primary)] cursor-pointer"
                     >
                       {activeTabType === 'center' ? '⊥' : activeTabType === 'right' ? '┘' : '∟'}
@@ -1204,7 +1214,7 @@ export default function App() {
                         onUpdateMetadata={updateMetadata}
                         onUpdatePageSetup={(patch) => {
                           updatePageSetup(patch);
-                          showToast('Pengaturan Header, Footer & Penomoran diperbarui.');
+                          showToast(t('toast.headerFooterUpdated'));
                         }}
                         onUndo={actions.handleUndo}
                         onRedo={actions.handleRedo}
@@ -1278,7 +1288,7 @@ export default function App() {
                           onUpdateMetadata={updateMetadata}
                           onUpdatePageSetup={(patch) => {
                             updatePageSetup(patch);
-                            showToast('Pengaturan Header, Footer & Penomoran diperbarui.');
+                            showToast(t('toast.headerFooterUpdated'));
                           }}
                           onUndo={actions.handleUndo}
                           onRedo={actions.handleRedo}
@@ -1305,18 +1315,18 @@ export default function App() {
             <div className="no-print mt-6 pt-4 border-t-4 border-[var(--m3-primary)]">
               <div className="max-w-[210mm] mx-auto mb-2 flex items-center justify-between text-xs font-sans">
                 <span className="font-bold text-[var(--m3-primary)]">
-                  Panel Split Screen (Pratinjau Referensi Langsung: {activeSection.title})
+                  {t('app.splitScreenHeading', { title: activeSection.title })}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSplitView(false)}
                   className="px-2.5 py-1 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
                 >
-                  Tutup Split
+                  {t('app.closeSplit')}
                 </button>
               </div>
               <div className="max-w-[210mm] mx-auto rounded-2xl border border-[var(--m3-outline-variant)] bg-white text-black p-6 max-h-64 overflow-y-auto font-serif text-sm leading-relaxed">
-                <div dangerouslySetInnerHTML={{ __html: activeSection.contentHtml || '<p>(Kosong)</p>' }} />
+                <div dangerouslySetInnerHTML={{ __html: activeSection.contentHtml || pick('<p>(Kosong)</p>', '<p>(Empty)</p>') }} />
               </div>
             </div>
           )}
@@ -1329,7 +1339,7 @@ export default function App() {
             sections={doc.sections}
             activeSectionId={activeSection.id}
             comments={doc.comments || []}
-            defaultAuthor={appOptions.userName || doc.metadata.advisor1Name || doc.metadata.authorName || 'Peninjau'}
+            defaultAuthor={appOptions.userName || doc.metadata.advisor1Name || doc.metadata.authorName || t('app.defaultReviewer')}
             selectedQuote={selectedQuote}
             onClose={() => setCommentsPanelOpen(false)}
             onAddComment={actions.handleAddComment}
@@ -1373,6 +1383,10 @@ export default function App() {
         onOpenGoTo={() => modals.setGoToModalOpen(true)}
         onOpenPageSetup={() => modals.setPageSetupModalOpen(true)}
         onOpenLanguageOptions={() => modals.setOptionsModalOpen(true)}
+        onChangeProofingLanguage={(nextProofLang) => {
+          setDoc((prev) => ({ ...prev, proofingLanguage: nextProofLang, updatedAt: new Date().toISOString() }));
+          showToast(t('toast.proofingLanguageChanged', { lang: nextProofLang === 'en' ? 'English' : 'Bahasa Indonesia' }));
+        }}
         focusMode={focusMode}
         onToggleFocusMode={() => setFocusMode((f) => !f)}
       />
@@ -1438,7 +1452,7 @@ export default function App() {
             const u = new SpeechSynthesisUtterance(txt);
             u.lang = doc.proofingLanguage === 'en' ? 'en-US' : 'id-ID';
             window.speechSynthesis.speak(u);
-            showToast('Membacakan teks terpilih...');
+            showToast(t('toast.readingSelection'));
           } else {
             actions.handleToggleReadAloud();
           }
@@ -1448,7 +1462,7 @@ export default function App() {
         onStartCropMedia={(el) => {
           setSelectedMediaEl(el);
           setExternalCropMediaEl(el);
-          showToast('Mode Crop aktif: geser sisi hitam, lalu tekan Enter untuk menerapkan.');
+          showToast(t('toast.cropModeActive'));
         }}
         onChangePicture={(el) => {
           changePictureTargetRef.current = el;
@@ -1462,13 +1476,13 @@ export default function App() {
           setSelectedMediaEl(el);
           applyMediaGeometry(el, { zIndex: 35 });
           if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-          showToast('Objek dibawa ke depan (Bring to Front).');
+          showToast(t('toast.bringToFront'));
         }}
         onSendToBack={(el) => {
           setSelectedMediaEl(el);
           applyMediaGeometry(el, { zIndex: 1 });
           if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-          showToast('Objek dikirim ke belakang (Send to Back).');
+          showToast(t('toast.sendToBack'));
         }}
         onSaveAsPicture={actions.handleSaveAsPicture}
         onInsertCaptionForMedia={() => modals.setCaptionModalOpen(true)}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Replace, Search, X } from 'lucide-react';
 import { stripHtml } from '../utils/documentLogic';
+import { useI18n } from '../i18n';
 
 interface FindReplaceBarProps {
   open: boolean;
@@ -21,6 +22,7 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
   onReplaceAll,
   onReplaceOne,
 }) => {
+  const { t } = useI18n();
   const [findQuery, setFindQuery] = useState('');
   const [replaceQuery, setReplaceQuery] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -46,25 +48,25 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
   return (
     <div
       role="region"
-      aria-label="Cari dan Ganti Teks"
+      aria-label={t('findBar.regionAria')}
       className="no-print m3-slide-down w-full max-w-2xl mx-auto mb-3 bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] rounded-2xl shadow-sm px-3.5 py-2.5 flex flex-wrap items-center gap-2"
     >
       <div className="flex items-center gap-2 flex-1 min-w-[180px] bg-[var(--m3-surface-container-low)] rounded-xl px-2.5 h-8 border border-[var(--m3-outline-variant)] focus-within:border-[var(--m3-primary)] focus-within:ring-2 focus-within:ring-[var(--m3-primary)]/35 transition-colors">
         <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
         <input
           type="text"
-          aria-label="Cari teks"
+          aria-label={t('findBar.findAria')}
           value={findQuery}
           onChange={(e) => {
             setFindQuery(e.target.value);
             setFeedback('');
           }}
-          placeholder="Cari kata di bagian ini..."
+          placeholder={t('findBar.findPlaceholder')}
           className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
         />
         {findQuery.trim() && (
           <span className="text-[11px] font-mono tabular-nums text-[var(--m3-primary)] shrink-0">
-            {matchCount} cocok
+            {t('findBar.matchCount', { count: matchCount })}
           </span>
         )}
       </div>
@@ -73,10 +75,10 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
         <Replace className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] shrink-0" />
         <input
           type="text"
-          aria-label="Ganti dengan teks"
+          aria-label={t('findBar.replaceAria')}
           value={replaceQuery}
           onChange={(e) => setReplaceQuery(e.target.value)}
-          placeholder="Ganti dengan..."
+          placeholder={t('findBar.replacePlaceholder')}
           className="w-full bg-transparent text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus-visible:shadow-none"
         />
       </div>
@@ -87,27 +89,27 @@ export const FindReplaceBar: React.FC<FindReplaceBarProps> = ({
           disabled={!findQuery.trim() || matchCount === 0}
           onClick={() => {
             const ok = onReplaceOne(findQuery, replaceQuery);
-            setFeedback(ok ? '1 kecocokan diganti' : 'Tidak ditemukan');
+            setFeedback(ok ? t('findBar.replacedOne') : t('findBar.notFound'));
           }}
           className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-surface-container)] hover:bg-[var(--m3-secondary-container)] disabled:opacity-45 text-[var(--m3-on-surface)] text-xs font-semibold cursor-pointer whitespace-nowrap"
         >
-          Ganti 1
+          {t('findBar.replaceOneBtn')}
         </button>
         <button
           type="button"
           disabled={!findQuery.trim() || matchCount === 0}
           onClick={() => {
             const count = onReplaceAll(findQuery, replaceQuery);
-            setFeedback(`${count} kecocokan diganti`);
+            setFeedback(t('findBar.replacedAll', { count }));
           }}
           className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-primary)] disabled:opacity-45 text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer whitespace-nowrap"
         >
-          Ganti Semua
+          {t('findBar.replaceAllBtn')}
         </button>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup Cari dan Ganti"
+          aria-label={t('findBar.closeAria')}
           className="m3-tactile h-8 w-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
         >
           <X className="w-4 h-4" />

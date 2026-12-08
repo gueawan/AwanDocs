@@ -50,6 +50,7 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
 - **Multi-Section Layout (`pageSetupOverride`) & Auto-Numbering Kustom:** Mendukung campuran 1 kolom & multi-kolom dalam satu halaman melalui *continuous section break* (`<w:type w:val="continuous"/>`), campuran halaman Portrait & Landscape beserta margin masing-masing, serta preservasi format penomoran kustom (`I.`, `A.`, `[1]`, multi-level list, dan pembersihan bullet ganda).
 - **Sinkronisasi Tabel, Heading, & Struktur Impor:** Menangkap tabel di dalam `<w:txbxContent>` (textbox) maupun floating table (`<w:tblpPr>`), mendukung `<w:tblInd>` negatif + lebar `tblGrid`, `vertical-align: top`, `<w:cantSplit/>` eksplisit, mempertahankan `<br>` pada heading 2 baris, menjaga item `1.` terpisah, merapikan leading tab ganda, serta tidak menimpa urutan section maupun Daftar Isi asli milik dokumen impor.
 - **Impor Format Baru `.doc` & `.pdf`:** Penambahan konverter client-side *lazy-loaded* untuk `.doc` (`cfb`) dan `.pdf` (`pdfjs-dist`), termasuk pembaruan *file picker*, *Drag & Drop*, layar *Backstage*, dan indikator loading.
+- **Lokalisasi Antarmuka Penuh (ID ↔ EN) & Tampilan Kertas Bersih:** Perbaikan penuh pengalih bahasa antarmuka (**Bahasa Indonesia ↔ English**) yang bekerja instan tanpa reload di seluruh Ribbon, modal, Backstage, sidebar, status bar, tooltip, notifikasi toast, serta layar info HP (tersimpan di `localStorage` tanpa menyentuh isi dokumen), ditambah penghapusan *focus ring* pada area ketik kertas A4 agar tampil bersih seperti MS Word / Google Docs.
 
 ### Fitur Utama
 
@@ -64,12 +65,10 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
 - **Batasan Alami Browser:** Perbedaan *font metrics* / substitusi font antar-sistem operasi dapat menyebabkan pergeseran *line wrap* ±2%–5% dibanding Microsoft Word desktop, dan editor web belum memiliki mesin auto-paginasi real-time ala MS Word (*widow/orphan control* atau pemecahan baris tabel otomatis lintas halaman saat mengetik).
 - **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, persamaan OMML (`<m:oMath>`), internal bookmark link (`<w:hyperlink w:anchor>`), serta format kaya (*bold/italic*) di dalam catatan kaki (*footnote*) belum 1:1.
 - **Batasan `.doc` & `.pdf`:** Impor `.doc` biner lawas berfokus pada ekstraksi teks dan struktur dasar (paragraf, heading, tabel sederhana); `.pdf` hasil scan/gambar tanpa lapisan teks belum didukung karena belum tersedia OCR.
-- **Bug Pengalih Bahasa UI (ID ↔ EN):** Opsi ganti bahasa Indonesia/Inggris sudah tersedia di menu, namun saat memilih Bahasa Inggris, antarmuka aplikasi saat ini masih tetap tampil dalam Bahasa Indonesia (belum terhubung penuh ke sistem i18n). Perbaikan lokalisasi antarmuka penuh dijadwalkan pada pembaruan berikutnya.
 - **Bug itu aslinya gak beberapa aja, pasti banyak:** web ini tuh baru rilis pasti bugnya gak sedkit, maka dari itu pelan-pelan gue perbaiki bug dan keterbatasannya, ditambah web ini tuh gak bakal jadi 100 persen sempurna dan perfect, karna produk yang udah kita kenal aja kayak Microsoft Word, WPS office, Google Docs masih sering update untuk mencoba menyempurnakan, begitupun web ini.
 
 #### Roadmap
 - Migrasi inti editor dari `contentEditable`/`execCommand` ke arsitektur AST berbasis **TipTap / ProseMirror**.
-- Penyelesaian lokalisasi antarmuka penuh (**ID ↔ EN** i18n) untuk seluruh menu Ribbon, modal, dan notifikasi.
 - Peningkatan dukungan *rich footnotes* (format kaya di dalam catatan kaki), *internal bookmark links*, serta posisi *floating anchor* (`<wp:anchor>`).
 - Dukungan antarmuka responsif untuk perangkat **Ponsel (`< 768px`)**.
 
@@ -145,6 +144,11 @@ AwanDocs/
 │   │   ├── useModalManager.ts           # State buka/tutup seluruh modal & panel secara terpusat
 │   │   ├── useQuickCommands.ts          # Daftar perintah untuk pencarian cepat & menu klik kanan
 │   │   └── useUndoRedo.ts               # Riwayat Undo/Redo dokumen
+│   ├── i18n/                            # Sistem lokalisasi antarmuka instan (ID ↔ EN)
+│   │   ├── dictionaries/                # Kamus translasi modular (core, ribbon, modals, builders, actions)
+│   │   ├── index.tsx                    # I18nProvider, hook useI18n & persistensi localStorage
+│   │   ├── translations.ts              # Penggabung kamus dengan validasi paritas key TypeScript
+│   │   └── types.ts                     # Tipe bahasa UI & parameter interpolasi
 │   ├── types/
 │   │   └── document.ts                  # Definisi tipe TypeScript (dokumen, pageSetupOverride, dll.)
 │   ├── utils/                           # Mesin impor/ekspor, logika inti & unit test
@@ -235,6 +239,7 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
 - **Multi-Section Layout (`pageSetupOverride`) & Custom Auto-Numbering:** Supports mixed 1-column and multi-column sections on the same page via continuous section breaks (`<w:type w:val="continuous"/>`), mixed Portrait & Landscape sections with independent margins, and custom numbering formats (`I.`, `A.`, `[1]`, multi-level lists, and deduplicated bullets).
 - **Imported Table, Heading, & Structure Integrity:** Captures tables inside `<w:txbxContent>` textboxes and floating `<w:tblpPr>` frames, supports negative `<w:tblInd>` + `tblGrid` widths, `vertical-align: top`, explicit `<w:cantSplit/>`, preserves `<br>` inside 2-line headings, keeps isolated `"1."` paragraphs intact, normalizes stacked leading tabs, and preserves original section ordering and Tables of Contents without overwriting them.
 - **New `.doc` & `.pdf` Import Support:** Added lazy-loaded client-side `.doc` (`cfb`) and `.pdf` (`pdfjs-dist`) converters integrated across file pickers, Drag & Drop, Backstage view, and loading indicators.
+- **Full Instant UI Localization (ID ↔ EN) & Clean A4 Focus:** Fixed the UI language switcher end-to-end with instant, reload-free **Indonesian ↔ English** switching across all Ribbon tabs, modals, Backstage, sidebar, status bar, tooltips, toasts, and mobile notice screen (persisted in `localStorage` without altering user document content), plus removed the focus ring around the A4 typing area for a clean MS Word / Google Docs canvas.
 
 ### Key Features
 
@@ -249,12 +254,10 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
 - **Natural Browser Boundaries:** Cross-OS font metric differences and font substitution can cause ~2%–5% line-wrap drift compared to desktop Microsoft Word, and the web editor does not yet have a real-time MS Word auto-pagination engine (*widow/orphan control* or live multi-page table splitting while typing).
 - **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, OMML math equations (`<m:oMath>`), internal bookmark links (`<w:hyperlink w:anchor>`), and rich inline formatting (*bold/italic*) inside footnotes are not yet 1:1.
 - **`.doc` & `.pdf` Boundaries:** Legacy binary `.doc` import focuses on clean text and core structure (paragraphs, headings, simple tables); scanned/image-only `.pdf` files without a text layer are not yet supported (no built-in OCR).
-- **UI Language Switcher Bug (ID ↔ EN):** The Indonesian/English language option is available in the menu, but selecting English currently keeps the application interface in Indonesian (full UI i18n wiring is not yet completed). Full UI localization is planned for an upcoming update.
 - **There aren't just a few bugs—there are definitely a ton:** Because the site just went live, running into bugs is inevitable, so I'm working through the fixes and limitations bit by bit. Also, it's never going to be 100% flawless. Even household names like Microsoft Word, WPS Office, and Google Docs are constantly updating to refine things—and this project is no different
 
 #### Roadmap
 - Migrate the editing core from `contentEditable`/`execCommand` to an AST-based editor using **TipTap / ProseMirror**.
-- Complete full UI localization (**ID ↔ EN** i18n) across Ribbon menus, modals, and toasts.
 - Add rich formatting inside footnotes, internal bookmark links, and floating image anchor coordinates (`<wp:anchor>`).
 - Introduce responsive mobile phone support (`< 768px`).
 
@@ -330,6 +333,11 @@ AwanDocs/
 │   │   ├── useModalManager.ts           # Centralized open/close state for all modals & panels
 │   │   ├── useQuickCommands.ts          # Command list for quick search & right-click menu
 │   │   └── useUndoRedo.ts               # Document Undo/Redo history stack
+│   ├── i18n/                            # Instant bilingual UI localization engine (ID ↔ EN)
+│   │   ├── dictionaries/                # Modular translation dictionaries (core, ribbon, modals, builders, actions)
+│   │   ├── index.tsx                    # I18nProvider, useI18n hook & localStorage persistence
+│   │   ├── translations.ts              # Merged dictionary with compile-time TypeScript key parity
+│   │   └── types.ts                     # UI language & interpolation parameter types
 │   ├── types/
 │   │   └── document.ts                  # TypeScript interfaces (documents, pageSetupOverride, etc.)
 │   ├── utils/                           # Import/export engines, core logic & unit tests

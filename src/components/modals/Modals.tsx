@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Check, ImagePlus, Link2, Plus, Table2, Upload, X } from 'lucide-react';
 import { TEMPLATE_PRESETS } from '../../data/templates';
 import { DocSection, TemplateKind } from '../../types/document';
+import { useI18n } from '../../i18n';
 
 interface ModalShellProps {
   open: boolean;
@@ -24,6 +25,8 @@ const ModalShell: React.FC<ModalShellProps> = ({
   footer,
   children,
 }) => {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!open) return;
     const handleEsc = (e: KeyboardEvent) => {
@@ -62,7 +65,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Tutup ${title}`}
+            aria-label={t('modal.common.closeNamed', { title })}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -97,6 +100,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
   onClose,
   onConfirm,
 }) => {
+  const { t, pick } = useI18n();
   const [kind, setKind] = useState<'bab' | 'subbab'>('subbab');
   const [parentId, setParentId] = useState<string>(defaultParentId || babList[0]?.id || '');
   const [title, setTitle] = useState('');
@@ -107,7 +111,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Judul bagian dokumen wajib diisi.');
+      setError(t('addSection.requiredError'));
       return;
     }
     onConfirm({
@@ -123,8 +127,8 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
   return (
     <ModalShell
       open={open}
-      title="Tambah Bab / Sub-bab"
-      subtitle="Bagian baru otomatis masuk ke struktur dokumen dan Daftar Isi."
+      title={t('addSection.title')}
+      subtitle={t('addSection.subtitle')}
       onClose={onClose}
       onSubmit={handleSubmit}
       footer={
@@ -134,14 +138,14 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Tambahkan
+            {t('addSection.submit')}
           </button>
         </>
       }
@@ -157,7 +161,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
                 : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
             }`}
           >
-            Sub-bab Baru
+            {t('addSection.subchapter')}
           </button>
           <button
             type="button"
@@ -168,14 +172,14 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
                 : 'bg-[var(--m3-surface)] text-[var(--m3-on-surface-variant)]'
             }`}
           >
-            Bab Baru
+            {t('addSection.chapter')}
           </button>
         </div>
 
         {kind === 'subbab' && babList.length > 0 && (
           <div className="flex flex-col gap-1">
             <label htmlFor="add-sec-parent" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Induk Bab
+              {t('addSection.parentChapter')}
             </label>
             <select
               id="add-sec-parent"
@@ -194,7 +198,7 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
 
         <div className="flex flex-col gap-1">
           <label htmlFor="add-sec-title" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            {kind === 'bab' ? 'Judul Bab' : 'Judul Sub-bab'}
+            {kind === 'bab' ? t('addSection.chapterTitle') : t('addSection.subchapterTitle')}
           </label>
           <input
             id="add-sec-title"
@@ -206,8 +210,8 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
             }}
             placeholder={
               kind === 'bab'
-                ? 'Contoh: BAB VI LAMPIRAN PENELITIAN'
-                : 'Contoh: 1.8 Hipotesis Penelitian'
+                ? pick('Contoh: BAB VI LAMPIRAN PENELITIAN', 'Example: CHAPTER VI RESEARCH APPENDIX')
+                : pick('Contoh: 1.8 Hipotesis Penelitian', 'Example: 1.8 Research Hypothesis')
             }
             className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
@@ -219,6 +223,48 @@ export const AddSectionModal: React.FC<AddSectionModalProps> = ({
 };
 
 /* 2. Template Picker Modal with Geometric Miniature SVG Previews */
+const PRESET_EN_META: Record<
+  TemplateKind,
+  { name: string; chapterCountLabel: string; description: string }
+> = {
+  skripsi: {
+    name: 'Complete Thesis / Final Project',
+    chapterCountLabel: 'Cover + 8 Front Pages + 5 Chapters',
+    description:
+      'Complete thesis structure including Cover, Approval & Ratification pages, ID/EN Abstracts, Preface, auto Table of Contents/Figures/Tables, Chapters I to V, and Bibliography.',
+  },
+  proposal: {
+    name: 'Thesis Proposal',
+    chapterCountLabel: 'Cover + Approval + 3 Chapters',
+    description:
+      'Formal research proposal format with Cover, Approval Page, automatic Table of Contents, Chapter I Introduction, Chapter II Literature Review, Chapter III Methodology, and Bibliography.',
+  },
+  makalah: {
+    name: 'Academic Course Paper',
+    chapterCountLabel: 'Cover + Preface + 3 Chapters',
+    description:
+      'Concise academic paper layout with 3-3-3-3 cm margins, Preface, automatic Table of Contents, Introduction, Discussion, Conclusion, and Bibliography.',
+  },
+  laporan: {
+    name: 'Lab / Internship Report',
+    chapterCountLabel: 'Cover + Ratification + 4 Chapters',
+    description:
+      'Structured technical or lab report focused on methods, observation results, tabular data analysis, and conclusion.',
+  },
+  soal_ujian: {
+    name: 'Exam Paper (2 Columns)',
+    chapterCountLabel: '1-Column Header + 2-Column Questions + Key',
+    description:
+      'Print-ready F4 exam layout with 2 cm margins, full-width letterhead, exam info table, 2-column multiple-choice & essay questions, plus Answer Key.',
+  },
+  kosong: {
+    name: 'Blank Document (Word Canvas)',
+    chapterCountLabel: '1 Free Workspace Page',
+    description:
+      'Clean blank canvas ready to type without sample text — ideal for letters, essays, articles, or custom chapter structures.',
+  },
+};
+
 const PresetMiniatureSvg: React.FC<{ kind: TemplateKind }> = ({ kind }) => {
   return (
     <svg
@@ -411,11 +457,13 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
   onClose,
   onSelectTemplate,
 }) => {
+  const { isEn, t } = useI18n();
+
   return (
     <ModalShell
       open={open}
-      title="Galeri Preset Dokumen"
-      subtitle="Pilih tata letak dokumen siap pakai lengkap dengan struktur bab, margin, dan penomoran halaman otomatis."
+      title={t('templatePicker.title')}
+      subtitle={t('templatePicker.subtitle')}
       maxWidthClass="max-w-3xl"
       onClose={onClose}
       footer={
@@ -424,13 +472,18 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
           onClick={onClose}
           className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
         >
-          Tutup
+          {t('modal.common.close')}
         </button>
       }
     >
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {TEMPLATE_PRESETS.map((preset) => {
           const isCurrent = preset.id === currentTemplate;
+          const en = PRESET_EN_META[preset.id];
+          const displayName = isEn ? en.name : preset.name;
+          const displayCount = isEn ? en.chapterCountLabel : preset.chapterCountLabel;
+          const displayDesc = isEn ? en.description : preset.description;
+
           return (
             <button
               key={preset.id}
@@ -450,20 +503,20 @@ export const TemplatePickerModal: React.FC<TemplatePickerModalProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-sm font-bold text-[var(--m3-on-surface)] leading-snug">
-                    {preset.name}
+                    {displayName}
                   </div>
                   {isCurrent && (
                     <span className="text-[11px] font-bold text-[var(--m3-primary)] flex items-center gap-0.5 shrink-0 bg-[var(--m3-secondary-container)] px-2 py-0.5 rounded-full">
                       <Check className="w-3 h-3" />
-                      Aktif
+                      {t('modal.common.active')}
                     </span>
                   )}
                 </div>
                 <div className="text-[11px] font-semibold text-[var(--m3-primary)] mt-0.5">
-                  {preset.chapterCountLabel}
+                  {displayCount}
                 </div>
                 <p className="text-[11.5px] text-[var(--m3-on-surface-variant)] mt-1.5 leading-relaxed line-clamp-3">
-                  {preset.description}
+                  {displayDesc}
                 </p>
               </div>
             </button>
@@ -488,7 +541,10 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
   onClose,
   onInsert,
 }) => {
-  const [captionTitle, setCaptionTitle] = useState('Ringkasan Data Penelitian');
+  const { t, pick } = useI18n();
+  const [captionTitle, setCaptionTitle] = useState(() =>
+    pick('Ringkasan Data Penelitian', 'Research Data Summary')
+  );
   const [rows, setRows] = useState(3);
   const [cols, setCols] = useState(3);
 
@@ -496,9 +552,10 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
     e.preventDefault();
     const safeRows = Math.min(10, Math.max(1, rows));
     const safeCols = Math.min(8, Math.max(1, cols));
-    const fullCaption = `${suggestedPrefix} ${captionTitle.trim() || 'Data Penelitian'}`;
+    const fullCaption = `${suggestedPrefix} ${captionTitle.trim() || pick('Data Penelitian', 'Research Data')}`;
 
-    const headers = Array.from({ length: safeCols }, (_, idx) => `<th>Kolom ${idx + 1}</th>`).join('');
+    const colWord = pick('Kolom', 'Column');
+    const headers = Array.from({ length: safeCols }, (_, idx) => `<th>${colWord} ${idx + 1}</th>`).join('');
     const bodyRows = Array.from({ length: safeRows }, (_, rIdx) => {
       const cells = Array.from(
         { length: safeCols },
@@ -515,8 +572,8 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
   return (
     <ModalShell
       open={open}
-      title="Sisipkan Tabel Akademik"
-      subtitle="Judul tabel otomatis terdaftar pada halaman Daftar Tabel."
+      title={t('insertTable.title')}
+      subtitle={t('insertTable.subtitle')}
       onClose={onClose}
       onSubmit={handleSubmit}
       footer={
@@ -526,14 +583,14 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Table2 className="w-4 h-4" />
-            Sisipkan Tabel
+            {t('insertTable.submit')}
           </button>
         </>
       }
@@ -541,7 +598,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
       <div className="space-y-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="tbl-caption" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Judul Tabel ({suggestedPrefix})
+            {t('insertTable.captionLabel', { prefix: suggestedPrefix })}
           </label>
           <input
             id="tbl-caption"
@@ -555,7 +612,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
             <label htmlFor="tbl-rows" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Jumlah Baris Isi
+              {t('insertTable.rowsLabel')}
             </label>
             <input
               id="tbl-rows"
@@ -569,7 +626,7 @@ export const InsertTableModal: React.FC<InsertTableModalProps> = ({
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="tbl-cols" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Jumlah Kolom
+              {t('insertTable.colsLabel')}
             </label>
             <input
               id="tbl-cols"
@@ -618,14 +675,20 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
   onClose,
   onInsert,
 }) => {
-  const [captionTitle, setCaptionTitle] = useState('Diagram Arsitektur Sistem');
+  const { t, pick } = useI18n();
+  const [captionTitle, setCaptionTitle] = useState(() =>
+    pick('Diagram Arsitektur Sistem', 'System Architecture Diagram')
+  );
   const [imageDataUrl, setImageDataUrl] = useState<string>(DEFAULT_DIAGRAM_DATA_URL);
-  const [fileName, setFileName] = useState<string>('Diagram Blok Default (Siap Pakai)');
+  const [customFileName, setCustomFileName] = useState<string | null>(null);
+
+  const displayFileName =
+    customFileName || pick('Diagram Blok Default (Siap Pakai)', 'Default Block Diagram (Ready to Use)');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setFileName(file.name);
+    setCustomFileName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -637,7 +700,7 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const fullCaption = `${suggestedPrefix} ${captionTitle.trim() || 'Ilustrasi Penelitian'}`;
+    const fullCaption = `${suggestedPrefix} ${captionTitle.trim() || pick('Ilustrasi Penelitian', 'Research Illustration')}`;
     const html = `<figure class="academic-figure"><img src="${imageDataUrl}" alt="${fullCaption}" /><figcaption>${fullCaption}</figcaption></figure><p></p>`;
     onInsert(html);
     onClose();
@@ -646,8 +709,8 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
   return (
     <ModalShell
       open={open}
-      title="Sisipkan Gambar dengan Caption Otomatis"
-      subtitle="Gambar dan keterangannya langsung tersinkron ke Daftar Gambar."
+      title={t('insertImage.title')}
+      subtitle={t('insertImage.subtitle')}
       onClose={onClose}
       onSubmit={handleSubmit}
       footer={
@@ -657,14 +720,14 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <ImagePlus className="w-4 h-4" />
-            Sisipkan Gambar
+            {t('insertImage.submit')}
           </button>
         </>
       }
@@ -672,7 +735,7 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
       <div className="space-y-4">
         <div className="flex flex-col gap-1">
           <label htmlFor="img-caption" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Keterangan Gambar ({suggestedPrefix})
+            {t('insertImage.captionLabel', { prefix: suggestedPrefix })}
           </label>
           <input
             id="img-caption"
@@ -686,15 +749,15 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
         <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 text-center">
           <img
             src={imageDataUrl}
-            alt="Pratinjau Gambar"
+            alt={t('insertImage.previewAlt')}
             referrerPolicy="no-referrer"
             className="max-h-36 mx-auto rounded-lg bg-white border border-[var(--m3-outline-variant)] object-contain"
           />
           <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-            <span className="text-[var(--m3-on-surface-variant)] truncate">{fileName}</span>
+            <span className="text-[var(--m3-on-surface-variant)] truncate">{displayFileName}</span>
             <label className="m3-tactile inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface)] font-semibold cursor-pointer shrink-0">
               <Upload className="w-3.5 h-3.5" />
-              Pilih File Gambar
+              {t('insertImage.chooseFile')}
               <input type="file" accept="image/*" onChange={handleFileChange} className="sr-only" />
             </label>
           </div>
@@ -718,6 +781,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t } = useI18n();
   const [label, setLabel] = useState(initialText);
   const [url, setUrl] = useState('https://');
   const [error, setError] = useState('');
@@ -734,7 +798,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
     e.preventDefault();
     const rawUrl = url.trim();
     if (!rawUrl || rawUrl === 'https://') {
-      setError('Alamat tautan (URL) wajib diisi.');
+      setError(t('insertLink.urlRequired'));
       return;
     }
     const normalizedUrl = /^https?:\/\/|^mailto:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
@@ -746,8 +810,8 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
   return (
     <ModalShell
       open={open}
-      title="Sisipkan Hyperlink (Ctrl+K)"
-      subtitle="Tambahkan tautan rujukan web atau sumber daring ke dalam naskah."
+      title={t('insertLink.title')}
+      subtitle={t('insertLink.subtitle')}
       onClose={onClose}
       onSubmit={handleSubmit}
       footer={
@@ -757,14 +821,14 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('modal.common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Link2 className="w-4 h-4" />
-            Sisipkan Tautan
+            {t('insertLink.submit')}
           </button>
         </>
       }
@@ -775,14 +839,14 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
             htmlFor="link-label-input"
             className="text-xs font-semibold text-[var(--m3-on-surface-variant)]"
           >
-            Teks yang Ditampilkan
+            {t('insertLink.textLabel')}
           </label>
           <input
             id="link-label-input"
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Contoh: Portal Jurnal Nasional"
+            placeholder={t('insertLink.textPlaceholder')}
             className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
@@ -792,7 +856,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
             htmlFor="link-url-input"
             className="text-xs font-semibold text-[var(--m3-on-surface-variant)]"
           >
-            Alamat URL
+            {t('insertLink.urlLabel')}
           </label>
           <input
             id="link-url-input"

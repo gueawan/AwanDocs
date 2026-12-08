@@ -1,5 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import { createDocumentFromGalleryTemplate } from '../data/templates';
+import { useI18n } from '../i18n';
 import type { EditorActions } from '../hooks/useEditorActions';
 import { escapeHtml } from '../hooks/useEditorActions';
 import type { ModalManager } from '../hooks/useModalManager';
@@ -266,6 +267,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   updatePageSetup,
   showToast,
 }) => {
+  const { locale, t } = useI18n();
   return (
     <Suspense fallback={null}>
       {modals.addModalOpen && (
@@ -305,11 +307,12 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               updatedAt: new Date().toISOString(),
             }));
             showToast(
-              `Tata letak diperbarui: ${nextSetup.paperSize} ${
-                nextSetup.orientation === 'landscape' ? 'Landscape' : 'Portrait'
-              }, ${nextSetup.columns || 1} Kolom (${nextSetup.margins.top}-${nextSetup.margins.left}-${
-                nextSetup.margins.bottom
-              }-${nextSetup.margins.right} cm)`
+              t('toast.pageSetupDetailUpdated', {
+                paper: nextSetup.paperSize,
+                orientation: nextSetup.orientation === 'landscape' ? t('status.landscape') : t('status.portrait'),
+                columns: nextSetup.columns || 1,
+                margins: `${nextSetup.margins.top}-${nextSetup.margins.left}-${nextSetup.margins.bottom}-${nextSetup.margins.right}`,
+              })
             );
           }}
         />
@@ -320,9 +323,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           open={modals.tableModalOpen}
           suggestedPrefix={nextTablePrefix}
           onClose={() => modals.setTableModalOpen(false)}
-          onInsert={(html) =>
-            actions.handleInsertHtmlBlock(html, 'Tabel akademik disisipkan dan Daftar Tabel diperbarui.')
-          }
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.tableInserted'))}
         />
       )}
 
@@ -331,9 +332,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           open={modals.imageModalOpen}
           suggestedPrefix={nextFigurePrefix}
           onClose={() => modals.setImageModalOpen(false)}
-          onInsert={(html) =>
-            actions.handleInsertHtmlBlock(html, 'Gambar & caption disisipkan dan Daftar Gambar diperbarui.')
-          }
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.imageInserted'))}
         />
       )}
 
@@ -347,9 +346,9 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onInsert={(html, isEdit) => {
             if (isEdit && modals.chartModalState.onApplyEdit) {
               modals.chartModalState.onApplyEdit(html);
-              showToast('Grafik berhasil diperbarui.');
+              showToast(t('toast.chartUpdated'));
             } else {
-              actions.handleInsertHtmlBlock(html, 'Grafik SVG disisipkan dan Daftar Gambar diperbarui.');
+              actions.handleInsertHtmlBlock(html, t('toast.chartInserted'));
             }
           }}
         />
@@ -365,9 +364,9 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onInsert={(html, isEdit) => {
             if (isEdit && modals.drawingCanvasModalState.onApplyEdit) {
               modals.drawingCanvasModalState.onApplyEdit(html);
-              showToast('Kanvas Gambar berhasil diperbarui.');
+              showToast(t('toast.canvasUpdated'));
             } else {
-              actions.handleInsertHtmlBlock(html, 'Kanvas Gambar terpadu disisipkan ke dokumen.');
+              actions.handleInsertHtmlBlock(html, t('toast.canvasInserted'));
             }
           }}
         />
@@ -377,7 +376,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <FreeformScribbleModal
           open={modals.freeformModalOpen}
           onClose={() => modals.setFreeformModalOpen(false)}
-          onInsert={(html) => actions.handleInsertHtmlBlock(html, 'Coretan bebas (Scribble) disisipkan.')}
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.freeformInserted'))}
         />
       )}
 
@@ -392,12 +391,9 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onInsert={(html, isEdit) => {
             if (isEdit && modals.smartArtModalState.onApplyEdit) {
               modals.smartArtModalState.onApplyEdit(html);
-              showToast('Diagram SmartArt berhasil diperbarui.');
+              showToast(t('toast.smartArtUpdated'));
             } else {
-              actions.handleInsertHtmlBlock(
-                html,
-                'Diagram SmartArt disisipkan. Klik diagram di kertas kapan saja untuk mengedit ulang.'
-              );
+              actions.handleInsertHtmlBlock(html, t('toast.smartArtInserted'));
             }
           }}
         />
@@ -408,7 +404,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           open={modals.vectorIconModalOpen}
           accentHex={activeAccentHex}
           onClose={() => modals.setVectorIconModalOpen(false)}
-          onInsert={(html) => actions.handleInsertHtmlBlock(html, 'Ikon vektor SVG disisipkan ke dokumen.')}
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.vectorIconInserted'))}
         />
       )}
 
@@ -416,7 +412,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <OnlineVideoModal
           open={modals.onlineVideoModalOpen}
           onClose={() => modals.setOnlineVideoModalOpen(false)}
-          onInsert={(html) => actions.handleInsertHtmlBlock(html, 'Kartu video online disisipkan ke dokumen.')}
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.onlineVideoInserted'))}
         />
       )}
 
@@ -425,7 +421,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           open={modals.signatureLineModalOpen}
           defaultCity={doc.metadata.city || 'Yogyakarta'}
           onClose={() => modals.setSignatureLineModalOpen(false)}
-          onInsert={(html) => actions.handleInsertHtmlBlock(html, 'Blok garis tanda tangan resmi disisipkan.')}
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.signatureLineInserted'))}
         />
       )}
 
@@ -433,9 +429,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <ESignatureModal
           open={modals.eSignatureModalOpen}
           onClose={() => modals.setESignatureModalOpen(false)}
-          onInsert={(html) =>
-            actions.handleInsertHtmlBlock(html, 'Tanda tangan digital (PNG transparan) disisipkan.')
-          }
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.eSignatureInserted'))}
         />
       )}
 
@@ -504,7 +498,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
             if (feature === 'metadata') setTemplatePanelOpen(true);
             else if (feature === 'rulers') {
               setShowRulers(true);
-              showToast('Penggaris Horizontal & Vertikal ditampilkan.');
+              showToast(t('toast.rulersShown'));
             } else if (feature === 'backstage') {
               modals.setBackstageState({ open: true, section: 'new' });
             } else if (feature === 'export') {
@@ -541,7 +535,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           equationNumber={nextEquationNumber}
           onClose={() => modals.setEquationModalOpen(false)}
           onInsert={(html) =>
-            actions.handleInsertHtmlBlock(html, `Persamaan ilmiah ${nextEquationNumber} disisipkan.`)
+            actions.handleInsertHtmlBlock(html, t('toast.equationInserted', { num: nextEquationNumber }))
           }
         />
       )}
@@ -616,7 +610,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setEditPictureModalOpen(false)}
           onCommit={() => {
             if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-            showToast('Koreksi gambar diterapkan.');
+            showToast(t('toast.picCorrectionsApplied'));
           }}
         />
       )}
@@ -628,7 +622,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setSizePositionModalOpen(false)}
           onCommit={() => {
             if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-            showToast('Ukuran dan posisi gambar diperbarui.');
+            showToast(t('toast.picSizeUpdated'));
           }}
         />
       )}
@@ -640,7 +634,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setAltTextModalOpen(false)}
           onCommit={() => {
             if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-            showToast('Alt Text gambar disimpan.');
+            showToast(t('toast.altTextSaved'));
           }}
         />
       )}
@@ -651,7 +645,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           initialText={modals.translateModalState.text}
           onClose={() => modals.setTranslateModalState({ open: false, text: '' })}
           onInsertTranslated={(tr) =>
-            actions.handleInsertHtmlBlock(`<span>${escapeHtml(tr)}</span>`, 'Hasil terjemahan disisipkan.')
+            actions.handleInsertHtmlBlock(`<span>${escapeHtml(tr)}</span>`, t('toast.translationInserted'))
           }
         />
       )}
@@ -677,9 +671,9 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               defaultFontSizePt: 12,
               defaultLineSpacing: 1.5,
             });
-            showToast('Format Standar Skripsi 4-4-3-3 diterapkan.');
+            showToast(t('toast.standard4433Applied'));
           }}
-          onInsertHtml={(html) => actions.handleInsertHtmlBlock(html, 'Konten alat akademik disisipkan.')}
+          onInsertHtml={(html) => actions.handleInsertHtmlBlock(html, t('toast.academicContentInserted'))}
         />
       )}
 
@@ -687,7 +681,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <IsometricAssetsModal
           open={modals.isometricAssetsOpen}
           onClose={() => modals.setIsometricAssetsOpen(false)}
-          onInsert={(html) => actions.handleInsertHtmlBlock(html, 'Ilustrasi 3D / Vektor Aset disisipkan.')}
+          onInsert={(html) => actions.handleInsertHtmlBlock(html, t('toast.isometricInserted'))}
         />
       )}
 
@@ -698,7 +692,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setManageSourcesOpen(false)}
           onSave={(items) => {
             setDoc((prev) => ({ ...prev, bibliography: items, updatedAt: new Date().toISOString() }));
-            showToast(`Sumber pustaka disimpan (${items.length} referensi).`);
+            showToast(t('toast.sourcesSaved', { count: items.length }));
           }}
         />
       )}
@@ -715,19 +709,19 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               ...prev,
               indexEntries: Array.from(new Set([...(prev.indexEntries || []), term])).sort(),
             }));
-            showToast(`Istilah "${term}" ditambahkan ke Indeks.`);
+            showToast(t('toast.indexTermAdded', { term }));
           }}
           onInsertIndexTable={() => {
-            const sorted = [...(doc.indexEntries || [])].sort((a, b) => a.localeCompare(b, 'id'));
+            const sorted = [...(doc.indexEntries || [])].sort((a, b) => a.localeCompare(b, locale));
             const html =
               sorted.length === 0
                 ? '<p class="no-indent"><em>Belum ada entri indeks. Gunakan Mark Entry terlebih dahulu.</em></p>'
-                : `<h2>INDEKS ISTILAH</h2><p class="no-indent">${sorted.map((t) => escapeHtml(t)).join(' · ')}</p><p><br/></p>`;
-            actions.handleInsertHtmlBlock(html, 'Daftar Indeks alfabetis disisipkan.');
+                : `<h2>INDEKS ISTILAH</h2><p class="no-indent">${sorted.map((item) => escapeHtml(item)).join(' · ')}</p><p><br/></p>`;
+            actions.handleInsertHtmlBlock(html, t('toast.indexTableInserted'));
           }}
           onSaveGlossary={(entries) => {
             setDoc((prev) => ({ ...prev, glossaryEntries: entries }));
-            showToast('Entri Glosarium disimpan.');
+            showToast(t('toast.glossarySaved'));
           }}
           onInsertGlossaryTable={(entries) => {
             const rows = entries
@@ -735,7 +729,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               .join('');
             actions.handleInsertHtmlBlock(
               `<h2>GLOSARIUM</h2><table class="academic-table"><thead><tr><th>Istilah</th><th>Definisi</th></tr></thead><tbody>${rows || '<tr><td>Istilah</td><td>Definisi</td></tr>'}</tbody></table><p><br/></p>`,
-              'Tabel Glosarium disisipkan.'
+              t('toast.glossaryTableInserted')
             );
           }}
         />
@@ -746,9 +740,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           open={modals.envelopeLabelModal.open}
           mode={modals.envelopeLabelModal.mode}
           onClose={() => modals.setEnvelopeLabelModal((prev) => ({ ...prev, open: false }))}
-          onInsertHtml={(html) =>
-            actions.handleInsertHtmlBlock(html, 'Template surat/aturan Mail Merge disisipkan.')
-          }
+          onInsertHtml={(html) => actions.handleInsertHtmlBlock(html, t('toast.mailMergeTemplateInserted'))}
         />
       )}
 
@@ -779,7 +771,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setDocPropertiesOpen(false)}
           onSave={(patch) => {
             updateMetadata(patch);
-            showToast('Properti dokumen diperbarui.');
+            showToast(t('toast.docPropsUpdated'));
           }}
         />
       )}
@@ -791,7 +783,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setZoomModalOpen(false)}
           onApplyZoom={(pct) => {
             setZoomPercent(pct);
-            showToast(`Zoom diatur ke ${pct}%.`);
+            showToast(t('toast.zoomSet', { pct }));
           }}
         />
       )}
@@ -806,7 +798,9 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onApply={(border, config) => {
             updatePageSetup({ pageBorder: border, pageBorderConfig: config });
             showToast(
-              border === 'none' ? 'Bingkai halaman dihapus.' : `Batas halaman (${config.boxType}) diterapkan.`
+              border === 'none'
+                ? t('toast.pageBorderRemoved')
+                : t('toast.pageBorderApplied', { type: config.boxType })
             );
           }}
         />
@@ -826,7 +820,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               bibliography: [...prev.bibliography, ...added],
               updatedAt: new Date().toISOString(),
             }));
-            showToast(`${added.length} referensi berhasil diimpor ke Daftar Pustaka.`);
+            showToast(t('toast.bibTexImported', { count: added.length }));
           }}
         />
       )}
@@ -851,7 +845,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setMatchFieldsModalOpen(false)}
           onSave={(next) => {
             setMailMergeFieldMapping(next);
-            showToast('Pemetaan bidang Mail Merge disimpan.');
+            showToast(t('toast.matchFieldsSaved'));
           }}
         />
       )}
@@ -864,7 +858,12 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onSelectIndex={(idx) => {
             actions.setMailMergeIndex(idx);
             actions.setMailMergePreview(true);
-            showToast(`Melompat ke penerima #${idx + 1}: ${actions.mailMergeRecipients[idx]?.nama || ''}.`);
+            showToast(
+              t('toast.jumpedRecipient', {
+                index: idx + 1,
+                name: actions.mailMergeRecipients[idx]?.nama || '',
+              })
+            );
           }}
         />
       )}
@@ -902,11 +901,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               protectPinHash: pinHash,
               updatedAt: new Date().toISOString(),
             }));
-            showToast(
-              pinHash
-                ? 'Dokumen dikunci (Read-Only) dengan PIN lokal.'
-                : 'Dokumen dikunci (Mode Read-Only aktif).'
-            );
+            showToast(pinHash ? t('toast.docLockedPin') : t('toast.docLocked'));
           }}
           onUnlock={() => {
             setDoc((prev) => ({
@@ -915,7 +910,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               protectPinHash: undefined,
               updatedAt: new Date().toISOString(),
             }));
-            showToast('Kunci penyuntingan dibuka.');
+            showToast(t('toast.docUnlocked'));
           }}
         />
       )}
@@ -940,21 +935,21 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onOpenStoredDocument={async (id) => {
             const opened = await openStoredDocument(id);
             if (opened) {
-              setSyncToken((t) => t + 1);
-              showToast(`Dokumen "${opened.metadata.projectTitle}" dibuka.`);
+              setSyncToken((n) => n + 1);
+              showToast(t('toast.docOpened', { title: opened.metadata.projectTitle }));
             }
           }}
           onDeleteStoredDocument={async (id) => {
             await deleteDocumentById(id);
-            setSyncToken((t) => t + 1);
-            showToast('Dokumen dihapus dari penyimpanan lokal.');
+            setSyncToken((n) => n + 1);
+            showToast(t('toast.docDeletedLocal'));
           }}
           onDuplicateDocument={async (id) => {
             const copy = await duplicateDocumentById(id);
-            if (copy) showToast(`Salinan "${copy.metadata.projectTitle}" dibuat.`);
+            if (copy) showToast(t('toast.docDuplicated', { title: copy.metadata.projectTitle }));
           }}
           onSaveAsNewCopy={async (newTitle) => {
-            const clean = newTitle.trim() || `${doc.metadata.projectTitle} (Salinan)`;
+            const clean = newTitle.trim() || `${doc.metadata.projectTitle} (Copy)`;
             const cloned: AwanDocument = {
               ...structuredClone(doc),
               id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -967,24 +962,24 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
             await saveDocumentToIndexedDB(cloned);
             resetDocHistory(cloned);
             setActiveSectionId(cloned.sections[0]?.id || '');
-            setSyncToken((t) => t + 1);
-            const hhmm = new Date().toLocaleTimeString('id-ID', {
+            setSyncToken((n) => n + 1);
+            const hhmm = new Date().toLocaleTimeString(locale, {
               hour: '2-digit',
               minute: '2-digit',
             });
-            showToast(`Salinan "${clean}" disimpan · ${hhmm}`);
+            showToast(t('toast.docCopySavedAt', { title: clean, time: hhmm }));
           }}
           onRenameDocument={async (id, newTitle) => {
             const updated = await renameDocumentById(id, newTitle);
-            if (updated) showToast(`Dokumen diganti nama menjadi "${newTitle}".`);
+            if (updated) showToast(t('toast.docRenamed', { title: newTitle }));
           }}
           onSaveNow={async () => {
             await saveDocumentToIndexedDB(doc);
-            const hhmm = new Date().toLocaleTimeString('id-ID', {
+            const hhmm = new Date().toLocaleTimeString(locale, {
               hour: '2-digit',
               minute: '2-digit',
             });
-            showToast(`Perubahan tersimpan · ${hhmm}`);
+            showToast(t('toast.changesSavedAt', { time: hhmm }));
           }}
           onImportDroppedFile={actions.handleImportDroppedFile}
           onTriggerImportDialog={actions.handleTriggerImportFile}
@@ -1002,11 +997,11 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
             const fresh = createDocumentFromGalleryTemplate('kosong', appOptions.userName);
             resetDocHistory(fresh);
             setActiveSectionId(fresh.sections[0]?.id || '');
-            setSyncToken((t) => t + 1);
+            setSyncToken((n) => n + 1);
             if (!stayInBackstage) {
               modals.setBackstageState({ open: false, section: 'home' });
             }
-            showToast('Dokumen ditutup dan diganti dokumen kosong baru.');
+            showToast(t('toast.docClosedBlank'));
           }}
         />
       )}

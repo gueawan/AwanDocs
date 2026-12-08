@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import { buildDaftarPustakaHtml } from '../components/A4PaperRenderer';
 import { applyMediaGeometry, readMediaState } from '../components/InteractiveMediaOverlay';
 import type { ChartConfig } from '../components/modals/WordChartModal';
@@ -173,6 +174,7 @@ export interface UseEditorActionsParams {
 }
 
 export function useEditorActions(params: UseEditorActionsParams) {
+  const { setLang, locale, t, pick } = useI18n();
   const {
     doc,
     setDoc,
@@ -348,7 +350,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         ? currId
         : targetDoc.sections[0]?.id || 'cover'
     );
-    showToast('Undo diterapkan.');
+    showToast(t('toast.undoApplied'));
   }, [undoHistory, setSelectedMediaEl, setExternalCropMediaEl, setSyncToken, setActiveSectionId, showToast]);
 
   const handleRedo = useCallback(() => {
@@ -362,7 +364,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         ? currId
         : targetDoc.sections[0]?.id || 'cover'
     );
-    showToast('Redo diterapkan.');
+    showToast(t('toast.redoApplied'));
   }, [redoHistory, setSelectedMediaEl, setExternalCropMediaEl, setSyncToken, setActiveSectionId, showToast]);
 
   const handleInstantSave = useCallback(async () => {
@@ -373,26 +375,26 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
     if (isUntitled && !alreadySaved) {
       modals.setBackstageState({ open: true, section: 'saveAs' });
-      showToast('Beri nama dokumen terlebih dahulu di Simpan Sebagai.');
+      showToast(t('toast.nameDocFirst'));
       return;
     }
 
     try {
       await saveDocumentToIndexedDB(doc);
-      const hhmm = new Date().toLocaleTimeString('id-ID', {
+      const hhmm = new Date().toLocaleTimeString(locale, {
         hour: '2-digit',
         minute: '2-digit',
       });
-      showToast(`Perubahan tersimpan · ${hhmm}`);
+      showToast(t('toast.changesSavedAt', { time: hhmm }));
     } catch {
-      showToast('Gagal menyimpan ke penyimpanan lokal.');
+      showToast(t('toast.saveLocalFailed'));
     }
   }, [doc, storedDocIds, modals, showToast]);
 
   const handleResetManualOverride = (sectionId: string) => {
     updateSection(sectionId, { manualOverride: false, contentHtml: '' });
     setSyncToken((t) => t + 1);
-    showToast('Halaman disinkronkan ulang dari metadata otomatis.');
+    showToast(t('toast.sectionResynced'));
   };
 
   const handleEnableManualBibliography = (sectionId: string) => {
@@ -404,7 +406,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         : buildDaftarPustakaHtml(doc.bibliography, doc.citationStyle);
     updateSection(sectionId, { manualOverride: true, contentHtml: initialHtml });
     setSyncToken((t) => t + 1);
-    showToast('Daftar Pustaka siap disunting manual langsung di kertas.');
+    showToast(t('toast.bibManualReady'));
   };
 
   const handleSelectSection = useCallback(
@@ -471,16 +473,16 @@ export function useEditorActions(params: UseEditorActionsParams) {
         };
       });
       setActiveSectionId(newSec.id);
-      showToast(`${titleMap[kind]} otomatis dibuat dan disinkronkan dengan nomor halaman.`);
+      showToast(t('toast.autoSectionCreated', { title: titleMap[kind] }));
       return;
     }
 
-    showToast(`Bagian "${kind.replace('_', ' ')}" belum ada pada dokumen ini.`);
+    showToast(t('toast.sectionMissing', { name: kind.replace('_', ' ') }));
   };
 
   const handleAddSection = (payload: { kind: 'bab' | 'subbab'; title: string; parentId?: string }) => {
     const newSection = addSection(payload);
-    showToast(`"${newSection.title}" ditambahkan ke Struktur Dokumen.`);
+    showToast(t('toast.sectionAdded', { title: newSection.title }));
   };
 
   const handleReorderSection = (id: string, dir: 'up' | 'down') => {
@@ -489,7 +491,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
   const handleDeleteSection = (id: string) => {
     const target = deleteSection(id);
-    if (target) showToast(`"${target.title}" dihapus dari dokumen.`);
+    if (target) showToast(t('toast.sectionDeleted', { title: target.title }));
   };
 
   const handleAddBibliography = (item: Omit<BibliographyItem, 'id'>) => {
@@ -498,7 +500,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       updatedAt: new Date().toISOString(),
       bibliography: [...prev.bibliography, { ...item, id: `bib-${Date.now()}` }],
     }));
-    showToast('Referensi ditambahkan ke Daftar Pustaka.');
+    showToast(t('toast.bibAdded'));
   };
 
   const handleRemoveBibliography = (id: string) => {
@@ -520,7 +522,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     setActiveSectionId(fresh.sections[0]?.id || 'cover');
     setSyncToken((t) => t + 1);
     if (kind === 'kosong' || kind === 'soal_ujian') setActiveTab('home');
-    showToast(`Dokumen baru (${fresh.metadata.documentType || kind}) siap disunting.`);
+    showToast(t('toast.newDocReady', { type: fresh.metadata.documentType || kind }));
   };
 
   const handleNewBlankDocument = () => handleSwitchTemplate('kosong');
@@ -536,9 +538,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
       setIsImporting(true);
       const lowerName = file.name.toLowerCase();
       if (lowerName.endsWith('.pdf')) {
-        showToast(`Mengonversi PDF "${file.name}" secara lokal di browser...`);
+        showToast(t('toast.convertingPdf', { name: file.name }));
       } else if (lowerName.endsWith('.doc')) {
-        showToast(`Membaca dan mengonversi Word (.doc) "${file.name}" secara lokal...`);
+        showToast(t('toast.convertingDoc', { name: file.name }));
       }
       const { importDocumentFile } = await import('../utils/documentImporter');
       const { document: importedDoc, summary } = await importDocumentFile(file);
@@ -563,9 +565,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     try {
       const { exportDocumentToJsonFile } = await import('../utils/documentImporter');
       const fileName = exportDocumentToJsonFile(doc);
-      showToast(`Proyek disimpan: ${fileName}`);
+      showToast(t('toast.projectJsonSaved', { fileName }));
     } catch {
-      showToast('Gagal menyimpan file proyek .JSON.');
+      showToast(t('toast.projectJsonFailed'));
     }
   };
 
@@ -605,7 +607,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const el = manualEditorRef.current;
     const target = getActiveBlockElement();
     if (!el || !activeSection || !target) {
-      showToast('Klik pada paragraf terlebih dahulu untuk menerapkan Shading.');
+      showToast(t('toast.selectParagraphForShading'));
       return;
     }
     if (color === 'transparent') {
@@ -613,12 +615,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
       if (!target.style.border && !target.style.borderLeft && !target.style.borderBottom && !target.style.borderTop) {
         target.style.padding = '';
       }
-      showToast('Warna latar paragraf dihapus.');
+      showToast(t('toast.shadingRemoved'));
     } else {
       target.style.backgroundColor = color;
       target.style.padding = '5pt 8pt';
       target.style.borderRadius = '3px';
-      showToast('Shading paragraf diterapkan.');
+      showToast(t('toast.shadingApplied'));
     }
     commitFocusedEditorHtml(el.innerHTML);
   };
@@ -627,7 +629,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const el = manualEditorRef.current;
     const target = getActiveBlockElement();
     if (!el || !activeSection || !target) {
-      showToast('Klik pada paragraf terlebih dahulu untuk menerapkan garis batas.');
+      showToast(t('toast.selectParagraphForBorder'));
       return;
     }
     target.style.border = '';
@@ -638,24 +640,24 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
     if (border === 'none') {
       if (!target.style.backgroundColor) target.style.padding = '';
-      showToast('Garis batas paragraf dihapus.');
+      showToast(t('toast.borderRemoved'));
     } else if (border === 'all') {
       target.style.border = '1px solid #334155';
       target.style.padding = '6pt 8pt';
       target.style.borderRadius = '3px';
-      showToast('Garis batas kotak diterapkan.');
+      showToast(t('toast.borderBoxApplied'));
     } else if (border === 'bottom') {
       target.style.borderBottom = '1.5px solid #1F2937';
       target.style.paddingBottom = '4pt';
-      showToast('Garis bawah paragraf diterapkan.');
+      showToast(t('toast.borderBottomApplied'));
     } else if (border === 'top') {
       target.style.borderTop = '1.5px solid #1F2937';
       target.style.paddingTop = '4pt';
-      showToast('Garis atas paragraf diterapkan.');
+      showToast(t('toast.borderTopApplied'));
     } else if (border === 'left') {
       target.style.borderLeft = '3px solid #0B57D0';
       target.style.paddingLeft = '10pt';
-      showToast('Garis kiri aksen diterapkan.');
+      showToast(t('toast.borderLeftApplied'));
     }
     commitFocusedEditorHtml(el.innerHTML);
   };
@@ -664,7 +666,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const sel = window.getSelection();
     const selected = sel?.toString() || '';
     if (!selected) {
-      showToast('Blok teks terlebih dahulu untuk menyalin.');
+      showToast(t('toast.selectTextToCopy'));
       return;
     }
     try {
@@ -672,7 +674,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     } catch {
       document.execCommand('copy');
     }
-    showToast('Teks terpilih disalin ke clipboard.');
+    showToast(t('toast.copiedToClipboard'));
   };
 
   const handleClipboardCut = async () => {
@@ -680,7 +682,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const sel = window.getSelection();
     const selected = sel?.toString() || '';
     if (!el || !activeSection || !selected) {
-      showToast('Blok teks terlebih dahulu untuk memotong.');
+      showToast(t('toast.selectTextToCut'));
       return;
     }
     try {
@@ -691,7 +693,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     el.focus();
     document.execCommand('delete');
     commitFocusedEditorHtml(el.innerHTML);
-    showToast('Teks dipotong ke clipboard.');
+    showToast(t('toast.cutToClipboard'));
   };
 
   const handleClipboardPaste = async () => {
@@ -701,14 +703,14 @@ export function useEditorActions(params: UseEditorActionsParams) {
     try {
       const clipText = await navigator.clipboard.readText();
       if (!clipText) {
-        showToast('Clipboard kosong.');
+        showToast(t('toast.clipboardEmpty'));
         return;
       }
       document.execCommand('insertText', false, clipText);
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Teks ditempel dari clipboard.');
+      showToast(t('toast.pastedFromClipboard'));
     } catch {
-      showToast('Gunakan Ctrl+V untuk menempel jika browser membatasi akses clipboard.');
+      showToast(t('toast.clipboardFallbackCtrlV'));
     }
   };
 
@@ -746,12 +748,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
   const handleToggleFormatPainter = () => {
     if (formatPainterStyle) {
       setFormatPainterStyle(null);
-      showToast('Format Painter dimatikan.');
+      showToast(t('toast.formatPainterOff'));
       return;
     }
     const captured = captureCurrentSelectionFormat(false);
     setFormatPainterStyle(captured);
-    showToast('Format Painter aktif (1x pakai): blok teks target. Klik ganda tombol untuk mengunci.');
+    showToast(t('toast.formatPainterSingle'));
   };
 
   const handleLockFormatPainter = () => {
@@ -759,7 +761,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       ? { ...formatPainterStyle, locked: true }
       : captureCurrentSelectionFormat(true);
     setFormatPainterStyle(captured);
-    showToast('Format Painter TERKUNCI: terapkan ke beberapa teks, tekan Esc untuk selesai.');
+    showToast(t('toast.formatPainterLocked'));
   };
 
   const handleApplyVisualStyle = (styleId: VisualStyleId) => {
@@ -859,9 +861,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     refreshActiveFormats();
     if (!formatPainterStyle.locked) {
       setFormatPainterStyle(null);
-      showToast('Gaya Format Painter diterapkan.');
+      showToast(t('toast.formatPainterApplied'));
     } else {
-      showToast('Gaya diterapkan (Format Painter terkunci · tekan Esc untuk selesai).');
+      showToast(t('toast.formatPainterAppliedLocked'));
     }
   };
 
@@ -886,7 +888,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const current = doc.pageSetup.defaultFontSizePt || 12;
     const nextPt = direction === 'up' ? Math.min(72, current + 1) : Math.max(8, current - 1);
     handleApplyFontSize(nextPt);
-    showToast(`Ukuran huruf diubah ke ${nextPt}pt.`);
+    showToast(t('toast.fontSizeChanged', { size: nextPt }));
   };
 
   const handleTransformCase = (mode: TextCaseMode) => {
@@ -898,7 +900,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const transformed = applyTextCase(sel.toString(), mode);
       document.execCommand('insertText', false, transformed);
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Kapitalisasi teks terpilih diperbarui.');
+      showToast(t('toast.caseUpdatedSelection'));
       return;
     }
 
@@ -910,9 +912,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (block && el.contains(block) && block.textContent) {
       block.textContent = applyTextCase(block.textContent, mode);
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Kapitalisasi paragraf diperbarui.');
+      showToast(t('toast.caseUpdatedParagraph'));
     } else {
-      showToast('Blok teks atau letakkan kursor pada paragraf untuk mengubah kapitalisasi.');
+      showToast(t('toast.selectForCase'));
     }
   };
 
@@ -932,7 +934,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         targetP.style.textIndent = '0';
       }
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('First-line indent (1,27 cm) diperbarui.');
+      showToast(t('toast.firstLineIndentUpdated'));
     } else {
       handleExecManualCommand('indent');
     }
@@ -949,21 +951,21 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const updatedHtml = `${baseHtml}${htmlSnippet}`;
     commitSurfaceHtml(target.id, updatedHtml);
     setSyncToken((t) => t + 1);
-    showToast(toastText || 'Elemen berhasil disisipkan ke dokumen.');
+    showToast(toastText || t('toast.elementInserted'));
   };
 
   const handleInsertMultilevelList = () => {
     if (!activeSection) return;
     handleInsertHtmlBlock(
       '<ol class="multilevel-list"><li>Pokok bahasan utama<ol><li>Rincian sub-poin pertama</li><li>Rincian sub-poin kedua</li></ol></li><li>Pokok bahasan lanjutan</li></ol><p><br/></p>',
-      'Daftar bertingkat (Multilevel List) disisipkan.'
+      t('toast.multilevelListInserted')
     );
   };
 
   const handleSelectAllEditor = () => {
     const el = manualEditorRef.current;
     if (!el) {
-      showToast('Klik pada area kertas terlebih dahulu untuk memilih seluruh teks.');
+      showToast(t('toast.clickPaperToSelectAll'));
       return;
     }
     el.focus();
@@ -972,7 +974,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const sel = window.getSelection();
     sel?.removeAllRanges();
     sel?.addRange(range);
-    showToast('Seluruh teks pada area aktif dipilih.');
+    showToast(t('toast.allTextSelected'));
   };
 
   const handleSortText = (order: 'asc' | 'desc' = 'asc') => {
@@ -990,7 +992,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (listEl && el.contains(listEl)) {
       const items = Array.from(listEl.children).filter((c) => c.tagName === 'LI');
       if (items.length < 2) {
-        showToast('Daftar hanya memiliki 1 item.');
+        showToast(t('toast.listSingleItem'));
         return;
       }
       items.sort(
@@ -999,7 +1001,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       );
       items.forEach((li) => listEl.appendChild(li));
       commitFocusedEditorHtml(el.innerHTML);
-      showToast(`${items.length} item daftar diurutkan ${labelDir}.`);
+      showToast(t('toast.listSorted', { count: items.length, dir: labelDir }));
       return;
     }
 
@@ -1010,7 +1012,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         stripHtml(c.innerHTML).length > 0
     );
     if (paragraphs.length < 2) {
-      showToast('Perlu minimal 2 paragraf atau daftar poin untuk mengurutkan.');
+      showToast(t('toast.needTwoParagraphsToSort'));
       return;
     }
     const sorted = [...paragraphs].sort(
@@ -1021,7 +1023,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (parent) {
       sorted.forEach((p) => parent.appendChild(p));
       commitFocusedEditorHtml(el.innerHTML);
-      showToast(`${sorted.length} paragraf diurutkan secara alfabetis (${labelDir}).`);
+      showToast(t('toast.paragraphsSorted', { count: sorted.length, dir: labelDir }));
     }
   };
 
@@ -1033,14 +1035,14 @@ export function useEditorActions(params: UseEditorActionsParams) {
   const handleInsertBlankPage = () => {
     handleInsertHtmlBlock(
       '<hr class="page-break-marker" /><p class="no-indent"><br/></p><hr class="page-break-marker" /><p><br/></p>',
-      'Halaman kosong (Blank Page) disisipkan.'
+      t('toast.blankPageInserted')
     );
   };
 
   const handleInsertTextBox = () => {
     handleInsertHtmlBlock(
       '<aside class="academic-textbox"><p><strong>Sorotan Akademik:</strong> Tuliskan ringkasan definisi, catatan penting, atau temuan utama di dalam kotak teks ini.</p></aside><p><br/></p>',
-      'Kotak Teks / Sorotan Akademik disisipkan.'
+      t('toast.textBoxInserted')
     );
   };
 
@@ -1051,7 +1053,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const html = buildInteractiveShapeHtml(shape, soft, accent);
     handleInsertHtmlBlock(
       html,
-      'Bentuk SVG interaktif disisipkan. Klik bentuk di kertas untuk mengubah teks atau warnanya.'
+      t('toast.shapeInserted')
     );
   };
 
@@ -1072,26 +1074,26 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (kind === 'section-next') {
       handleInsertHtmlBlock(
         '<hr class="section-break-marker" data-section-break="nextPage" data-break-label="Pemisah Bagian (Next Page)" /><p><br/></p>',
-        'Section Break (Next Page) disisipkan.'
+        t('toast.sectionBreakNext')
       );
       return;
     }
     handleInsertHtmlBlock(
       '<hr class="section-break-marker" data-section-break="continuous" data-break-label="Pemisah Bagian (Continuous)" /><p><br/></p>',
-      'Section Break (Continuous) disisipkan.'
+      t('toast.sectionBreakContinuous')
     );
   };
 
   const handleInsertQuickPart = async (kind: QuickPartKind) => {
     const { buildQuickPartHtml } = await import('../components/modals/WordInsertBuilders');
     const html = buildQuickPartHtml(kind, doc.metadata);
-    handleInsertHtmlBlock(html, 'Blok Quick Parts akademik berhasil disisipkan.');
+    handleInsertHtmlBlock(html, t('toast.quickPartInserted'));
   };
 
   const handleInsertWordArt = async (styleId: WordArtStyleId) => {
     const { buildWordArtHtml } = await import('../components/modals/WordInsertBuilders');
     const html = buildWordArtHtml(styleId);
-    handleInsertHtmlBlock(html, 'WordArt disisipkan. Klik teks pada kertas untuk mengetik judul Anda.');
+    handleInsertHtmlBlock(html, t('toast.wordArtInserted'));
   };
 
   const handleInsertCrossReference = (label: string, targetSectionId: string) => {
@@ -1103,7 +1105,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const inserted = document.execCommand('insertHTML', false, refHtml);
       if (inserted) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Rujuk silang "${label}" disisipkan.`);
+        showToast(t('toast.crossRefInserted', { label }));
         return;
       }
     }
@@ -1129,17 +1131,17 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const el = manualEditorRef.current;
     const target = getActiveBlockElement();
     if (!el || !activeSection || !target) {
-      showToast('Klik pada paragraf terlebih dahulu untuk mengaktifkan Drop Cap.');
+      showToast(t('toast.selectParagraphForDropCap'));
       return;
     }
     if (target.classList.contains('drop-cap')) {
       target.classList.remove('drop-cap');
       target.classList.remove('no-indent');
-      showToast('Drop Cap dinonaktifkan pada paragraf ini.');
+      showToast(t('toast.dropCapRemoved'));
     } else {
       target.classList.add('drop-cap');
       target.classList.add('no-indent');
-      showToast('Drop Cap diterapkan pada huruf awal paragraf.');
+      showToast(t('toast.dropCapApplied'));
     }
     commitFocusedEditorHtml(el.innerHTML);
   };
@@ -1166,7 +1168,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const inserted = document.execCommand('insertHTML', false, html);
       if (inserted) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Bookmark "${name}" disisipkan.`);
+        showToast(t('toast.bookmarkInserted', { name }));
         return;
       }
     }
@@ -1179,7 +1181,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const nodes = Array.from(el.querySelectorAll<HTMLElement>('[data-bookmark]'));
     const target = nodes.find((n) => n.getAttribute('data-bookmark') === name);
     if (!target) {
-      showToast(`Bookmark "${name}" tidak ditemukan pada bagian aktif.`);
+      showToast(t('toast.bookmarkNotFound', { name }));
       return;
     }
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1190,7 +1192,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       sel.removeAllRanges();
       sel.addRange(range);
     }
-    showToast(`Melompat ke bookmark "${name}".`);
+    showToast(t('toast.bookmarkJumped', { name }));
   };
 
   const handleInsertEndnote = () => {
@@ -1205,7 +1207,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       document.execCommand('insertHTML', false, markerHtml);
       updateSection(activeSection.id, { contentHtml: `${el.innerHTML}${endnoteBlock}` });
       setSyncToken((t) => t + 1);
-      showToast(`Catatan akhir [e${nextNum}] disisipkan.`);
+      showToast(t('toast.endnoteInserted', { num: nextNum }));
       return;
     }
     handleInsertHtmlBlock(`<p>${markerHtml}</p>${endnoteBlock}`, `Catatan akhir [e${nextNum}] disisipkan.`);
@@ -1235,7 +1237,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         defaultLineSpacing: 1.5,
         docAccentColor: 'ocean',
       });
-      showToast('Set Gaya "Akademik Klasik" (Times New Roman 12pt · 1.5) diterapkan.');
+      showToast(t('toast.styleSetClassic'));
     } else if (setId === 'modern-clean') {
       updatePageSetup({
         defaultFontFamily: 'Calibri',
@@ -1243,7 +1245,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         defaultLineSpacing: 1.15,
         docAccentColor: 'emerald',
       });
-      showToast('Set Gaya "Modern Bersih" (Calibri 11pt · 1.15) diterapkan.');
+      showToast(t('toast.styleSetModern'));
     } else if (setId === 'journal-garamond') {
       updatePageSetup({
         defaultFontFamily: 'Garamond',
@@ -1251,7 +1253,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         defaultLineSpacing: 1.15,
         docAccentColor: 'violet',
       });
-      showToast('Set Gaya "Jurnal Garamond" (Garamond 12pt · 1.15) diterapkan.');
+      showToast(t('toast.styleSetGaramond'));
     } else {
       updatePageSetup({
         defaultFontFamily: 'Arial',
@@ -1259,7 +1261,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         defaultLineSpacing: 1.15,
         docAccentColor: 'classic-black',
       });
-      showToast('Set Gaya "Laporan Teknis" (Arial 11pt · 1.15) diterapkan.');
+      showToast(t('toast.styleSetTech'));
     }
   };
 
@@ -1276,7 +1278,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const ok = document.execCommand('insertText', false, formattedDate);
       if (ok) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Tanggal "${formattedDate}" disisipkan.`);
+        showToast(t('toast.dateInserted', { date: formattedDate }));
         return;
       }
     }
@@ -1299,7 +1301,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       document.execCommand('insertHTML', false, linkHtml);
       commitFocusedEditorHtml(el.innerHTML);
       savedSelectionRangeRef.current = null;
-      showToast(`Hyperlink "${label}" disisipkan.`);
+      showToast(t('toast.hyperlinkInserted', { label }));
       return;
     }
     handleInsertHtmlBlock(`<p>${linkHtml}</p>`, `Hyperlink "${label}" disisipkan.`);
@@ -1314,7 +1316,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       return `<tr>${cells}</tr>`;
     }).join('');
     const html = `<p class="table-caption">${prefix} Data Penelitian</p><table class="academic-table"><thead><tr>${headers}</tr></thead><tbody>${bodyRows}</tbody></table><p><br/></p>`;
-    handleInsertHtmlBlock(html, `Tabel ${rows} × ${cols} (${prefix}) disisipkan.`);
+    handleInsertHtmlBlock(html, t('toast.quickTableInserted', { rows, cols, prefix }));
   };
 
   const handleInsertFootnote = () => {
@@ -1328,7 +1330,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       document.execCommand('insertHTML', false, markerHtml);
       updateSection(activeSection.id, { contentHtml: `${el.innerHTML}${footnoteBlock}` });
       setSyncToken((t) => t + 1);
-      showToast(`Catatan kaki [${nextNum}] disisipkan.`);
+      showToast(t('toast.footnoteInserted', { num: nextNum }));
       return;
     }
     const current = activeSection.contentHtml || '';
@@ -1346,7 +1348,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const ok = document.execCommand('insertText', false, symbol);
       if (ok) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Simbol "${symbol}" disisipkan.`);
+        showToast(t('toast.symbolInserted', { symbol }));
         return;
       }
     }
@@ -1356,7 +1358,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       : `${current}<p>${symbol}</p>`;
     updateSection(activeSection.id, { contentHtml: nextHtml });
     setSyncToken((t) => t + 1);
-    showToast(`Simbol "${symbol}" disisipkan.`);
+    showToast(t('toast.symbolInserted', { symbol }));
   };
 
   const handleInsertInlineCitation = (inlineText: string) => {
@@ -1368,7 +1370,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const inserted = document.execCommand('insertHTML', false, citationMarkup);
       if (inserted) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Sitasi ${inlineText} disisipkan.`);
+        showToast(t('toast.citationInserted', { text: inlineText }));
         return;
       }
     }
@@ -1378,7 +1380,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       : `${current}<p>${citationMarkup.trim()}</p>`;
     updateSection(activeSection.id, { contentHtml: nextHtml });
     setSyncToken((t) => t + 1);
-    showToast(`Sitasi ${inlineText} disisipkan.`);
+    showToast(t('toast.citationInserted', { text: inlineText }));
   };
 
   const handleCreateAndInsertCitation = (
@@ -1417,7 +1419,11 @@ export function useEditorActions(params: UseEditorActionsParams) {
     });
     setSyncToken((t) => t + 1);
     showToast(
-      `Indeks diperbarui: ${tocEntries.length} Daftar Isi, ${figures.length} Gambar, ${tables.length} Tabel.`
+      t('toast.indexesRefreshed', {
+        toc: tocEntries.length,
+        figures: figures.length,
+        tables: tables.length,
+      })
     );
   };
 
@@ -1442,7 +1448,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       comments: [newComment, ...(prev.comments || [])],
     }));
     setSelectedQuote('');
-    showToast('Komentar revisi ditambahkan.');
+    showToast(t('toast.commentAdded'));
   };
 
   const handleToggleResolveComment = (commentId: string) => {
@@ -1461,7 +1467,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       updatedAt: new Date().toISOString(),
       comments: (prev.comments || []).filter((c) => c.id !== commentId),
     }));
-    showToast('Komentar dihapus.');
+    showToast(t('toast.commentDeleted'));
   };
 
   const handleToggleTrackChanges = () => {
@@ -1472,9 +1478,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       trackChangesEnabled: next,
     }));
     showToast(
-      next
-        ? 'Track Changes aktif: ketikan baru ditandai biru dan penghapusan dicoret merah.'
-        : 'Track Changes dinonaktifkan.'
+      next ? t('toast.trackChangesOn') : t('toast.trackChangesOff')
     );
   };
 
@@ -1482,25 +1486,25 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const el = manualEditorRef.current;
     const sel = window.getSelection();
     if (!el || !activeSection || !sel || sel.isCollapsed || !el.contains(sel.anchorNode)) {
-      showToast('Blok teks di kertas untuk menandai penghapusan revisi.');
+      showToast(t('toast.selectTextForTrackedDel'));
       return;
     }
     const safe = escapeHtml(sel.toString());
     el.focus();
     document.execCommand('insertHTML', false, `<del class="track-del">${safe}</del>`);
     commitFocusedEditorHtml(el.innerHTML);
-    showToast('Teks ditandai sebagai penghapusan revisi.');
+    showToast(t('toast.trackedDelMarked'));
   };
 
   const handleNavigateTrackedChange = (direction: 'prev' | 'next') => {
     const el = manualEditorRef.current;
     if (!el) {
-      showToast('Pilih bagian isi (Bab/Sub-bab) untuk menavigasi revisi.');
+      showToast(t('toast.selectBodyForRevisions'));
       return;
     }
     const changes = Array.from(el.querySelectorAll<HTMLElement>('ins.track-ins, del.track-del'));
     if (changes.length === 0) {
-      showToast('Tidak ada revisi Track Changes pada bagian ini.');
+      showToast(t('toast.noTrackedRevisions'));
       return;
     }
     changes.forEach((node) => node.classList.remove('track-active-focus'));
@@ -1524,7 +1528,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       sel.addRange(range);
     }
     const kindLabel = target.tagName.toLowerCase() === 'ins' ? 'Penambahan' : 'Penghapusan';
-    showToast(`Revisi ${nextIdx + 1} dari ${changes.length} (${kindLabel}).`);
+    showToast(t('toast.revisionPosition', { index: nextIdx + 1, total: changes.length, kind: kindLabel }));
   };
 
   const handleAcceptCurrentChange = () => {
@@ -1534,7 +1538,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       (el.querySelector('ins.track-ins.track-active-focus, del.track-del.track-active-focus') as HTMLElement | null) ||
       (el.querySelector('ins.track-ins, del.track-del') as HTMLElement | null);
     if (!target) {
-      showToast('Tidak ada revisi Track Changes yang dipilih pada bagian ini.');
+      showToast(t('toast.noSelectedRevision'));
       return;
     }
     if (target.tagName.toLowerCase() === 'del') {
@@ -1544,7 +1548,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       target.remove();
     }
     commitFocusedEditorHtml(el.innerHTML);
-    showToast('1 revisi diterima.');
+    showToast(t('toast.oneRevisionAccepted'));
   };
 
   const handleRejectCurrentChange = () => {
@@ -1554,7 +1558,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       (el.querySelector('ins.track-ins.track-active-focus, del.track-del.track-active-focus') as HTMLElement | null) ||
       (el.querySelector('ins.track-ins, del.track-del') as HTMLElement | null);
     if (!target) {
-      showToast('Tidak ada revisi Track Changes yang dipilih pada bagian ini.');
+      showToast(t('toast.noSelectedRevision'));
       return;
     }
     if (target.tagName.toLowerCase() === 'ins') {
@@ -1564,14 +1568,14 @@ export function useEditorActions(params: UseEditorActionsParams) {
       target.remove();
     }
     commitFocusedEditorHtml(el.innerHTML);
-    showToast('1 revisi ditolak.');
+    showToast(t('toast.oneRevisionRejected'));
   };
 
   const handleNavigateComment = (direction: 'prev' | 'next') => {
     const list = doc.comments || [];
     if (list.length === 0) {
       setCommentsPanelOpen(true);
-      showToast('Belum ada komentar pada dokumen ini.');
+      showToast(t('toast.noCommentsYet'));
       return;
     }
     let nextIdx = activeCommentIdxRef.current;
@@ -1585,7 +1589,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const target = list[nextIdx];
     setCommentsPanelOpen(true);
     if (target.sectionId !== activeSection.id) handleSelectSection(target.sectionId);
-    showToast(`Komentar ${nextIdx + 1} dari ${list.length} (${target.author}).`);
+    showToast(t('toast.commentPosition', { index: nextIdx + 1, total: list.length, author: target.author }));
   };
 
   const mailMergeRecipients = useMemo(
@@ -1608,7 +1612,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       mailMergeRecipients: next,
     }));
     setMailMergeIndex(0);
-    showToast(`Data penerima Mail Merge disimpan (${next.length} penerima).`);
+    showToast(t('toast.mailMergeRecipientsSaved', { count: next.length }));
   };
 
   const handleInsertMailMergeField = (fieldTag: string) => {
@@ -1620,7 +1624,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       const inserted = document.execCommand('insertText', false, fieldTag);
       if (inserted) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(`Field ${fieldTag} disisipkan.`);
+        showToast(t('toast.mailMergeFieldInserted', { tag: fieldTag }));
         return;
       }
     }
@@ -1647,7 +1651,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     window.addEventListener('afterprint', cleanup);
     window.setTimeout(() => window.print(), 80);
     window.setTimeout(cleanup, 15000);
-    showToast(`Menyiapkan cetak massal untuk ${mailMergeRecipients.length} penerima...`);
+    showToast(t('toast.mailMergePrintPrep', { count: mailMergeRecipients.length }));
   };
 
   const puebiIssues = useMemo(
@@ -1663,7 +1667,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
     updateSection(activeSection.id, { contentHtml: nextHtml });
     setSyncToken((t) => t + 1);
     showToast(
-      `Diperbaiki: "${issue.original.trim() || 'spasi ganda'}" -> "${issue.suggestion.trim() || '1 spasi'}".`
+      t('toast.puebiFixedOne', {
+        from: issue.original.trim() || pick('spasi ganda', 'double space'),
+        to: issue.suggestion.trim() || pick('1 spasi', 'single space'),
+      })
     );
   };
 
@@ -1677,30 +1684,30 @@ export function useEditorActions(params: UseEditorActionsParams) {
     });
     updateSection(activeSection.id, { contentHtml: nextHtml });
     setSyncToken((t) => t + 1);
-    showToast(`${puebiIssues.length} temuan ejaan & PUEBI diperbaiki.`);
+    showToast(t('toast.puebiFixedAll', { count: puebiIssues.length }));
   };
 
   const handleToggleReadAloud = () => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
-      showToast('Browser ini belum mendukung fitur Baca Lantang (SpeechSynthesis).');
+      showToast(t('toast.speechUnsupported'));
       return;
     }
     const synth = window.speechSynthesis;
     if (speechStatus === 'speaking') {
       synth.pause();
       setSpeechStatus('paused');
-      showToast('Baca Lantang dijeda.');
+      showToast(t('toast.readAloudPaused'));
       return;
     }
     if (speechStatus === 'paused') {
       synth.resume();
       setSpeechStatus('speaking');
-      showToast('Baca Lantang dilanjutkan.');
+      showToast(t('toast.readAloudResumed'));
       return;
     }
     const plain = `${activeSection.title}. ${stripHtml(activeSection.contentHtml || '')}`.trim();
     if (!plain) {
-      showToast('Tidak ada teks untuk dibacakan pada bagian ini.');
+      showToast(t('toast.readAloudEmpty'));
       return;
     }
     synth.cancel();
@@ -1711,7 +1718,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     utterance.onerror = () => setSpeechStatus('idle');
     setSpeechStatus('speaking');
     synth.speak(utterance);
-    showToast(`Membacakan "${activeSection.title}" (${readAloudRate}x)...`);
+    showToast(t('toast.readAloudSpeaking', { title: activeSection.title, rate: readAloudRate }));
   };
 
   const handleStopReadAloud = () => {
@@ -1719,7 +1726,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       window.speechSynthesis.cancel();
     }
     setSpeechStatus('idle');
-    showToast('Baca Lantang dihentikan.');
+    showToast(t('toast.readAloudStopped'));
   };
 
   const handleZoomPageWidth = () => {
@@ -1734,7 +1741,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const rawPct = Math.floor(((availablePx / paperPx) * 100) / 5) * 5;
     const clamped = Math.min(150, Math.max(35, rawPct));
     setZoomPercent(clamped);
-    showToast(`Zoom disesuaikan ke Lebar Layar (${clamped}%).`);
+    showToast(t('toast.zoomFitWidth', { pct: clamped }));
   };
 
   const handleQuickFindText = (query: string) => {
@@ -1753,7 +1760,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const delNodes = root.querySelectorAll('del.track-del');
     const insNodes = root.querySelectorAll('ins.track-ins');
     if (delNodes.length === 0 && insNodes.length === 0) {
-      showToast('Tidak ada revisi Track Changes pada bagian ini.');
+      showToast(t('toast.noTrackedRevisions'));
       return;
     }
     delNodes.forEach((n) => n.remove());
@@ -1766,7 +1773,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     activeRevisionIdxRef.current = -1;
     updateSection(activeSection.id, { contentHtml: root.innerHTML });
     setSyncToken((t) => t + 1);
-    showToast('Semua revisi pada bagian ini diterima.');
+    showToast(t('toast.allRevisionsAccepted'));
   };
 
   const handleRejectAllTrackedChanges = () => {
@@ -1778,7 +1785,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const delNodes = root.querySelectorAll('del.track-del');
     const insNodes = root.querySelectorAll('ins.track-ins');
     if (delNodes.length === 0 && insNodes.length === 0) {
-      showToast('Tidak ada revisi Track Changes pada bagian ini.');
+      showToast(t('toast.noTrackedRevisions'));
       return;
     }
     insNodes.forEach((n) => n.remove());
@@ -1791,7 +1798,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     activeRevisionIdxRef.current = -1;
     updateSection(activeSection.id, { contentHtml: root.innerHTML });
     setSyncToken((t) => t + 1);
-    showToast('Semua revisi pada bagian ini ditolak dan dikembalikan.');
+    showToast(t('toast.allRevisionsRejected'));
   };
 
   const handleReplaceOne = (findText: string, replaceText: string): boolean => {
@@ -1826,9 +1833,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
       setIsExporting(true);
       const { exportDocumentToDocx } = await import('../utils/docxExporter');
       const fileName = await exportDocumentToDocx(doc);
-      showToast(`Dokumen berhasil diunduh: ${fileName}`);
+      showToast(t('toast.docxDownloaded', { fileName }));
     } catch {
-      showToast('Gagal mengekspor .DOCX. Silakan coba lagi.');
+      showToast(t('toast.docxExportFailed'));
     } finally {
       setIsExporting(false);
     }
@@ -1840,9 +1847,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     try {
       const { exportDocumentToMarkdownFile } = await import('../utils/docxExporter');
       const fileName = exportDocumentToMarkdownFile(doc);
-      showToast(`Markdown berhasil diunduh: ${fileName}`);
+      showToast(t('toast.markdownDownloaded', { fileName }));
     } catch {
-      showToast('Gagal mengunduh file Markdown.');
+      showToast(t('toast.markdownFailed'));
     }
   };
 
@@ -1850,7 +1857,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const plain = documentToPlainText(doc);
     try {
       await navigator.clipboard.writeText(plain);
-      showToast('Seluruh teks dokumen disalin ke clipboard.');
+      showToast(t('toast.allPlainTextCopied'));
     } catch {
       const ta = document.createElement('textarea');
       ta.value = plain;
@@ -1858,7 +1865,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Seluruh teks dokumen disalin ke clipboard.');
+      showToast(t('toast.allPlainTextCopied'));
     }
   };
 
@@ -1880,9 +1887,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
             document.execCommand('insertHTML', false, htmlText);
             commitFocusedEditorHtml(el.innerHTML);
             showToast(
-              mode === 'keep'
-                ? 'Ditempel rapi dengan Smart Paste Sanitizer.'
-                : 'Ditempel (Gabungkan Format).'
+              mode === 'keep' ? t('toast.pasteSanitized') : t('toast.pasteMerged')
             );
             return;
           }
@@ -1890,22 +1895,22 @@ export function useEditorActions(params: UseEditorActionsParams) {
       }
       const txt = await navigator.clipboard.readText();
       if (!txt) {
-        showToast('Clipboard kosong.');
+        showToast(t('toast.clipboardEmpty'));
         return;
       }
       const cleanHtml = plainTextToSanitizedHtml(txt);
       document.execCommand('insertHTML', false, cleanHtml || escapeHtml(txt));
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Ditempel tanpa format (Ctrl+Shift+V).');
+      showToast(t('toast.pastePlain'));
     } catch {
-      showToast('Gunakan Ctrl+V atau Ctrl+Shift+V langsung di kertas jika browser membatasi akses clipboard.');
+      showToast(t('toast.clipboardFallbackPaste'));
     }
   };
 
   const handleCopyAsMarkdown = async () => {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed) {
-      showToast('Blok teks terlebih dahulu untuk menyalin sebagai Markdown.');
+      showToast(t('toast.selectTextForMarkdown'));
       return;
     }
     const container = document.createElement('div');
@@ -1923,9 +1928,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
       .trim();
     try {
       await navigator.clipboard.writeText(md || sel.toString());
-      showToast('Teks terpilih disalin dalam format Markdown.');
+      showToast(t('toast.copiedAsMarkdown'));
     } catch {
-      showToast('Gagal mengakses clipboard browser.');
+      showToast(t('toast.clipboardAccessFailed'));
     }
   };
 
@@ -1933,9 +1938,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const url = `${window.location.origin}${window.location.pathname}#section-${activeSection.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      showToast(`Tautan bagian "${activeSection.title}" disalin.`);
+      showToast(t('toast.sectionLinkCopied', { title: activeSection.title }));
     } catch {
-      showToast(`Anchor lokasi: #section-${activeSection.id}`);
+      showToast(t('toast.sectionAnchorInfo', { id: activeSection.id }));
     }
   };
 
@@ -1943,7 +1948,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const el = manualEditorRef.current;
     const sel = window.getSelection();
     if (!el || !sel || sel.isCollapsed) {
-      showToast('Blok teks terlebih dahulu untuk menerapkan gaya garis bawah.');
+      showToast(t('toast.selectTextForUnderline'));
       return;
     }
     const txt = escapeHtml(sel.toString());
@@ -1962,7 +1967,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         el.focus();
         document.execCommand('insertText', false, plain);
         commitFocusedEditorHtml(el.innerHTML);
-        showToast('Efek teks dihapus dari teks terpilih.');
+        showToast(t('toast.textEffectClearedSel'));
         return;
       }
       const anchorEl =
@@ -1972,15 +1977,15 @@ export function useEditorActions(params: UseEditorActionsParams) {
       if (anchorEl && el.contains(anchorEl)) {
         anchorEl.replaceWith(document.createTextNode(anchorEl.textContent || ''));
         commitFocusedEditorHtml(el.innerHTML);
-        showToast('Efek teks dihapus.');
+        showToast(t('toast.textEffectCleared'));
       } else {
-        showToast('Blok teks berefek terlebih dahulu untuk menghapus efek teks.');
+        showToast(t('toast.selectEffectTextToClear'));
       }
       return;
     }
 
     if (!sel || sel.isCollapsed || !el.contains(sel.anchorNode)) {
-      showToast('Blok teks terlebih dahulu untuk menerapkan efek tipografi.');
+      showToast(t('toast.selectTextForEffect'));
       return;
     }
     const preset = TEXT_EFFECT_PRESETS.find((p) => p.id === effect);
@@ -1993,7 +1998,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       `<span data-text-effect="${preset.id}" style="${preset.inlineCss}">${txt}</span>`
     );
     commitFocusedEditorHtml(el.innerHTML);
-    showToast(`Efek "${preset.label}" diterapkan.`);
+    showToast(t('toast.textEffectApplied', { label: preset.label }));
   };
 
   const handleApplyFontDetail = (cfg: FontDetailConfig) => {
@@ -2021,7 +2026,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     } else {
       updatePageSetup({ defaultFontFamily: cfg.fontFamily, defaultFontSizePt: cfg.fontSizePt });
     }
-    showToast('Pengaturan Font detail diterapkan.');
+    showToast(t('toast.fontDetailApplied'));
   };
 
   const handleApplyParagraphDetail = (patch: {
@@ -2052,7 +2057,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       paragraphSpacingAfterPt: patch.afterPt,
       defaultLineSpacing: patch.lineSpacing,
     });
-    showToast('Pengaturan Paragraf detail diterapkan.');
+    showToast(t('toast.paraDetailApplied'));
   };
 
   const handleInsertNumberingStyle = (
@@ -2073,7 +2078,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     };
     updateMetadata({ documentType: typeMap[preset] });
     handleJumpToSectionKind('cover');
-    showToast(`Gaya halaman sampul "${typeMap[preset]}" diterapkan.`);
+    showToast(t('toast.coverPresetApplied', { name: typeMap[preset] }));
   };
 
   const handleCaptureScreenshot = async () => {
@@ -2123,7 +2128,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     } catch {
       // ignore
     }
-    showToast('Tangkapan layar dibatalkan. Anda juga bisa menyisipkan gambar lewat tombol Gambar.');
+    showToast(t('toast.screenshotCancelled'));
   };
 
   const handleInsertObjectFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2138,7 +2143,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
           .filter((s) => s.contentHtml)
           .map((s) => s.contentHtml)
           .join('');
-        handleInsertHtmlBlock(bodyHtml || '<p>(File kosong)</p>', `Teks dari "${file.name}" disisipkan.`);
+        handleInsertHtmlBlock(bodyHtml || '<p>(File kosong)</p>', t('toast.textFromFileInserted', { name: file.name }));
       } else {
         const text = await file.text();
         const html = text
@@ -2146,10 +2151,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
           .filter((p) => p.trim())
           .map((p) => `<p>${escapeHtml(p.trim()).replace(/\n/g, '<br/>')}</p>`)
           .join('');
-        handleInsertHtmlBlock(html || '<p>(File kosong)</p>', `Teks dari "${file.name}" disisipkan.`);
+        handleInsertHtmlBlock(html || '<p>(File kosong)</p>', t('toast.textFromFileInserted', { name: file.name }));
       }
     } catch {
-      showToast('Gagal membaca berkas objek yang dipilih.');
+      showToast(t('toast.readObjectFileFailed'));
     }
   };
 
@@ -2164,7 +2169,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       if (img) {
         img.src = String(reader.result || '');
         if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-        showToast('Gambar berhasil diganti.');
+        showToast(t('toast.pictureReplaced'));
       }
     };
     reader.readAsDataURL(file);
@@ -2173,21 +2178,21 @@ export function useEditorActions(params: UseEditorActionsParams) {
   const handleSaveAsPicture = (el: HTMLElement) => {
     const img = el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector('img');
     if (!img || !img.src) {
-      showToast('Objek terpilih tidak memiliki sumber gambar untuk diunduh.');
+      showToast(t('toast.noImageToSave'));
       return;
     }
     const a = document.createElement('a');
     a.href = img.src;
     a.download = img.src.startsWith('data:image/svg') ? 'awandocs-ilustrasi.svg' : 'awandocs-gambar.png';
     a.click();
-    showToast('Gambar diunduh ke perangkat Anda.');
+    showToast(t('toast.imageSaved'));
   };
 
   const handleArrangeMedia = (action: ArrangeAction) => {
     const editor = manualEditorRef.current;
     const target = selectedMediaEl;
     if (!target || !editor?.contains(target)) {
-      showToast('Klik gambar, bentuk, SmartArt, atau kotak teks di kertas terlebih dahulu.');
+      showToast(t('toast.selectMediaFirst'));
       return;
     }
     const curr = readMediaState(target);
@@ -2260,10 +2265,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
         wrapper.appendChild(nextSibling);
         setSelectedMediaEl(wrapper);
         commitFocusedEditorHtml(editor.innerHTML);
-        showToast('2 objek visual digabungkan dalam 1 grup.');
+        showToast(t('toast.objectsGrouped'));
         return;
       }
-      showToast('Letakkan 2 objek visual berurutan untuk mengelompokkannya (Group).');
+      showToast(t('toast.needAdjacentObjects'));
       return;
     } else if (action === 'ungroup') {
       const groupEl = target.closest('[data-object-group="true"]') as HTMLElement | null;
@@ -2272,14 +2277,14 @@ export function useEditorActions(params: UseEditorActionsParams) {
         groupEl.remove();
         setSelectedMediaEl(null);
         commitFocusedEditorHtml(editor.innerHTML);
-        showToast('Grup objek berhasil dipisahkan (Ungroup).');
+        showToast(t('toast.objectsUngrouped'));
         return;
       }
-      showToast('Objek terpilih tidak berada di dalam grup.');
+      showToast(t('toast.objectNotInGroup'));
       return;
     }
     commitFocusedEditorHtml(editor.innerHTML);
-    showToast('Susunan objek diperbarui.');
+    showToast(t('toast.arrangeUpdated'));
   };
 
   const handleApplyDocumentTheme = (theme: DocumentThemePreset) => {
@@ -2291,7 +2296,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       defaultLineSpacing: theme.lineSpacing,
       paragraphSpacingAfterPt: theme.paraAfterPt,
     });
-    showToast(`Tema "${theme.label}" (${theme.desc}) diterapkan.`);
+    showToast(t('toast.themeApplied', { label: theme.label, desc: theme.desc }));
   };
 
   const handleApplyTocPreset = (preset: 'classic' | 'modern') => {
@@ -2308,7 +2313,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       .join('');
     handleInsertHtmlBlock(
       `<div class="academic-toc-block" style="border-left:3px solid var(--doc-accent,#0B57D0);padding-left:10pt;margin:10pt 0;"><h2 style="margin:0 0 8pt 0;">DAFTAR ISI</h2>${items || '<p class="no-indent"><em>Belum ada bab.</em></p>'}</div><p><br/></p>`,
-      'Blok Daftar Isi Otomatis 2 (Modern) disisipkan.'
+      t('toast.tocModernInserted')
     );
   };
 
@@ -2316,7 +2321,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const tocSec = doc.sections.find((s) => s.kind === 'daftar_isi');
     if (tocSec && doc.sections.length > 1) {
       deleteSection(tocSec.id);
-      showToast('Bagian Daftar Isi dihapus dari struktur dokumen.');
+      showToast(t('toast.tocSectionRemoved'));
       return;
     }
     const el = manualEditorRef.current;
@@ -2324,10 +2329,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (el && block) {
       block.remove();
       commitFocusedEditorHtml(el.innerHTML);
-      showToast('Blok Daftar Isi dihapus dari halaman aktif.');
+      showToast(t('toast.tocBlockRemoved'));
       return;
     }
-    showToast('Tidak ada Daftar Isi yang dapat dihapus.');
+    showToast(t('toast.noTocToRemove'));
   };
 
   const handleNavigateFootnote = (dir: 'next-fn' | 'prev-fn' | 'next-en' | 'prev-en') => {
@@ -2337,9 +2342,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const nodes = Array.from(el.querySelectorAll<HTMLElement>(selector));
     if (nodes.length === 0) {
       showToast(
-        dir.endsWith('-en')
-          ? 'Belum ada catatan akhir pada bagian ini.'
-          : 'Belum ada catatan kaki pada bagian ini.'
+        dir.endsWith('-en') ? t('toast.noEndnotes') : t('toast.noFootnotes')
       );
       return;
     }
@@ -2351,7 +2354,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         : activeFootnoteIdxRef.current - 1;
     activeFootnoteIdxRef.current = nextIdx;
     nodes[nextIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-    showToast(`Catatan ${nextIdx + 1} dari ${nodes.length}.`);
+    showToast(t('toast.notePosition', { index: nextIdx + 1, total: nodes.length }));
   };
 
   const handleShowNotes = () => {
@@ -2359,9 +2362,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const note = el?.querySelector<HTMLElement>('.academic-footnote, .academic-endnote');
     if (note) {
       note.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      showToast('Menampilkan area Catatan Kaki / Catatan Akhir.');
+      showToast(t('toast.showingNotesArea'));
     } else {
-      showToast('Belum ada catatan kaki atau catatan akhir pada bagian ini.');
+      showToast(t('toast.noNotesInSection'));
     }
   };
 
@@ -2373,7 +2376,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
         indexEntries: Array.from(new Set([...(prev.indexEntries || []), selText])).sort(),
         updatedAt: new Date().toISOString(),
       }));
-      showToast(`"${selText}" ditandai sebagai entri Indeks.`);
+      showToast(t('toast.indexEntryMarked', { term: selText }));
     } else {
       modals.setIndexGlossaryOpen(true);
     }
@@ -2383,11 +2386,11 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const sorted = [...(doc.indexEntries || [])].sort((a, b) => a.localeCompare(b, 'id'));
     if (sorted.length === 0) {
       modals.setIndexGlossaryOpen(true);
-      showToast('Tambahkan entri indeks terlebih dahulu sebelum menyisipkan Indeks.');
+      showToast(t('toast.addIndexEntryFirst'));
       return;
     }
     const html = `<h2>INDEKS ISTILAH</h2><p class="no-indent">${sorted.map((t) => escapeHtml(t)).join(' · ')}</p><p><br/></p>`;
-    handleInsertHtmlBlock(html, `Daftar Indeks (${sorted.length} istilah) disisipkan.`);
+    handleInsertHtmlBlock(html, t('toast.indexBlockInserted', { count: sorted.length }));
   };
 
   const handleMarkAuthorityCitation = () => {
@@ -2402,7 +2405,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       authorityCitations: [...(prev.authorityCitations || []), entry],
       updatedAt: new Date().toISOString(),
     }));
-    showToast(`Kutipan otoritas (${item.category}) ditambahkan.`);
+    showToast(t('toast.authorityCitationAdded', { category: item.category }));
   };
 
   const handleRemoveAuthorityCitation = (id: string) => {
@@ -2442,10 +2445,10 @@ export function useEditorActions(params: UseEditorActionsParams) {
     else if (kind === 'direktori') {
       handleInsertHtmlBlock(
         `<p class="no-indent"><strong>{{Nama}}</strong> ({{NIM}}) - {{Prodi}} | {{Keterangan}}</p><p><br/></p>`,
-        'Mode Mail Merge: Direktori disisipkan.'
+        t('toast.mailMergeDirectoryInserted')
       );
     } else {
-      showToast('Mode Mail Merge diatur ke Surat (Letters).');
+      showToast(t('toast.mailMergeLettersMode'));
     }
   };
 
@@ -2482,12 +2485,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
         });
       }
       if (imported.length === 0) {
-        showToast('Berkas tidak memiliki baris data penerima yang valid.');
+        showToast(t('toast.csvNoValidRows'));
         return;
       }
       handleSaveMailMergeRecipients(imported);
     } catch {
-      showToast('Gagal mengimpor berkas penerima (.csv / .json).');
+      showToast(t('toast.csvImportFailed'));
     }
   };
 
@@ -2513,7 +2516,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       }
       commitFocusedEditorHtml(el.innerHTML);
     }
-    showToast(next ? 'Sorotan bidang Mail Merge diaktifkan.' : 'Sorotan bidang Mail Merge dimatikan.');
+    showToast(next ? t('toast.mergeHighlightOn') : t('toast.mergeHighlightOff'));
   };
 
   const handleUpdateAllLabels = () => {
@@ -2521,12 +2524,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (!el) return;
     const table = el.querySelector('table');
     if (!table) {
-      showToast('Sisipkan lembar Label terlebih dahulu melalui tombol Label.');
+      showToast(t('toast.insertLabelFirst'));
       return;
     }
     const cells = Array.from(table.querySelectorAll('td'));
     if (cells.length < 2) {
-      showToast('Tabel label membutuhkan minimal 2 sel untuk disalin.');
+      showToast(t('toast.labelNeedsTwoCells'));
       return;
     }
     const templateHtml = cells[0].innerHTML;
@@ -2534,7 +2537,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       td.innerHTML = templateHtml;
     });
     commitFocusedEditorHtml(el.innerHTML);
-    showToast(`Format label pertama disalin ke seluruh ${cells.length} sel label.`);
+    showToast(t('toast.labelsUpdated', { count: cells.length }));
   };
 
   const handleGenerateAllMailMergePages = () => {
@@ -2549,7 +2552,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     updateSection(activeSection.id, { contentHtml: mergedPages });
     setMailMergePreview(false);
     setSyncToken((t) => t + 1);
-    showToast(`${mailMergeRecipients.length} halaman surat Mail Merge berhasil digabungkan ke dokumen.`);
+    showToast(t('toast.mailMergePagesGenerated', { count: mailMergeRecipients.length }));
   };
 
   const handleExportMailMergeDocx = async () => {
@@ -2558,9 +2561,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     try {
       const { exportMailMergeDocx } = await import('../utils/docxExporter');
       const fileName = await exportMailMergeDocx(doc, mailMergeRecipients);
-      showToast(`Ekspor massal berhasil: ${fileName}`);
+      showToast(t('toast.mailMergeDocxExported', { fileName }));
     } catch {
-      showToast('Gagal mengekspor berkas .DOCX Mail Merge massal.');
+      showToast(t('toast.mailMergeDocxFailed'));
     } finally {
       setIsExporting(false);
     }
@@ -2570,7 +2573,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const list = doc.comments || [];
     const inSection = list.find((c) => c.sectionId === activeSection.id) || list[0];
     if (!inSection) {
-      showToast('Tidak ada komentar untuk dihapus.');
+      showToast(t('toast.noCommentToDelete'));
       return;
     }
     handleDeleteComment(inSection.id);
@@ -2600,7 +2603,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     }
     updateSection(sectionId, { contentHtml: root.innerHTML });
     setSyncToken((t) => t + 1);
-    showToast(action === 'accept' ? 'Revisi diterima.' : 'Revisi ditolak.');
+    showToast(action === 'accept' ? t('toast.revisionAccepted') : t('toast.revisionRejected'));
   };
 
   const handleAutoFixAccessibilityIssue = (issue: AccessibilityIssue) => {
@@ -2643,7 +2646,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
     updateSection(sec.id, { contentHtml: root.innerHTML });
     setSyncToken((t) => t + 1);
-    showToast('Masalah aksesibilitas berhasil diperbaiki.');
+    showToast(t('toast.accessibilityFixed'));
   };
 
   const handleReplaceWordWithSynonym = (replacement: string) => {
@@ -2653,7 +2656,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     const sel = window.getSelection();
     document.execCommand('insertText', false, sel && !sel.isCollapsed ? replacement : `${replacement} `);
     commitFocusedEditorHtml(el.innerHTML);
-    showToast(`Diganti dengan sinonim "${replacement}".`);
+    showToast(t('toast.synonymReplaced', { word: replacement }));
   };
 
   const handleRunMacro = (macroId: 'tidy-thesis' | 'clean-spaces' | 'format-quotes' | 'uppercase-headings') => {
@@ -2664,30 +2667,31 @@ export function useEditorActions(params: UseEditorActionsParams) {
         defaultFontSizePt: 12,
         defaultLineSpacing: 1.5,
       });
-      showToast('Makro Skripsi 4-4-3-3 · TNR 12pt · Spasi 1.5 diterapkan.');
+      showToast(t('toast.macroThesisApplied'));
     } else if (macroId === 'clean-spaces') {
       const cleaned = (activeSection.contentHtml || '')
         .replace(/(<p[^>]*>)(?:\s|&nbsp;|\t)+/gi, '$1')
         .replace(/ {2,}/g, ' ');
       commitSurfaceHtml(activeSection.id, cleaned);
       setSyncToken((t) => t + 1);
-      showToast('Spasi & tab berlebih berhasil dibersihkan.');
+      showToast(t('toast.macroSpacesCleaned'));
     } else if (macroId === 'format-quotes') {
       handleApplyVisualStyle('quote');
-      showToast('Format kutipan blok diterapkan.');
+      showToast(t('toast.macroQuotesApplied'));
     } else if (macroId === 'uppercase-headings') {
       setDoc((prev) => ({
         ...prev,
         sections: prev.sections.map((s) => (s.kind === 'bab' ? { ...s, title: s.title.toUpperCase() } : s)),
         updatedAt: new Date().toISOString(),
       }));
-      showToast('Seluruh judul BAB diubah ke huruf kapital.');
+      showToast(t('toast.macroHeadingsUpper'));
     }
   };
 
   const handleSaveAppOptions = (next: AwanDocsOptions) => {
     setAppOptions(next);
     saveAppOptions(next);
+    setLang(next.uiLanguage);
     if (next.themePreference === 'system' && typeof window !== 'undefined') {
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       setThemeMode(prefersDark ? 'dark' : 'light');
@@ -2701,7 +2705,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       proofingLanguage: next.proofingLanguage === 'en-US' ? 'en' : 'id',
       updatedAt: new Date().toISOString(),
     }));
-    showToast('Pengaturan Opsi AwanDocs disimpan dan diterapkan.');
+    showToast(t('toast.optionsSaved'));
   };
 
   const handleSelectGalleryTemplate = (templateId: GalleryTemplateId) => {
@@ -2713,18 +2717,18 @@ export function useEditorActions(params: UseEditorActionsParams) {
     setActiveSectionId(fresh.sections[0]?.id || '');
     setSyncToken((t) => t + 1);
     saveDocumentToIndexedDB(fresh).catch(() => undefined);
-    showToast(`Dokumen baru dibuat dari template "${fresh.metadata.projectTitle}".`);
+    showToast(t('toast.templateDocCreated', { title: fresh.metadata.projectTitle }));
   };
 
   const handleImportDroppedFile = async (file: File) => {
     if (isImporting) return;
     const lowerName = file.name.toLowerCase();
     if (lowerName.endsWith('.pdf')) {
-      showToast(`Mengonversi PDF "${file.name}" secara lokal di browser...`);
+      showToast(t('toast.convertingPdf', { name: file.name }));
     } else if (lowerName.endsWith('.doc')) {
-      showToast(`Membaca dan mengonversi Word (.doc) "${file.name}" secara lokal...`);
+      showToast(t('toast.convertingDoc', { name: file.name }));
     } else if (appOptions.warnExternalDocx && lowerName.endsWith('.docx')) {
-      showToast(`Memverifikasi dan membuka berkas .docx eksternal "${file.name}" secara lokal...`);
+      showToast(t('toast.verifyingDocx', { name: file.name }));
     }
     setIsImporting(true);
     try {
@@ -2735,7 +2739,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
           resetDocHistory(parsed);
           setActiveSectionId(parsed.sections[0]?.id || '');
           setSyncToken((t) => t + 1);
-          showToast(`Proyek "${parsed.metadata.projectTitle}" berhasil dibuka.`);
+          showToast(t('toast.projectOpened', { title: parsed.metadata.projectTitle }));
           return;
         }
       }
@@ -2744,7 +2748,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       resetDocHistory(result.document);
       setActiveSectionId(result.document.sections[0]?.id || '');
       setSyncToken((t) => t + 1);
-      showToast(result.summary || `"${file.name}" berhasil diimpor (${result.document.sections.length} bagian).`);
+      showToast(pick(result.summary || t('toast.fileImportedCount', { name: file.name, count: result.document.sections.length }), t('toast.fileImportedCount', { name: file.name, count: result.document.sections.length })));
     } catch (err) {
       const msg = err instanceof Error ? err.message : `Gagal mengimpor berkas "${file.name}".`;
       showToast(msg);
@@ -2764,7 +2768,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     a.download = `${(doc.metadata.projectTitle || 'AwanDocs').replace(/[^a-zA-Z0-9_-]+/g, '_')}.html`;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('Dokumen diekspor ke format HTML (.html).');
+    showToast(t('toast.htmlExported'));
   };
 
   const handleExportPlainTextFile = () => {
@@ -2775,16 +2779,16 @@ export function useEditorActions(params: UseEditorActionsParams) {
     a.download = `${(doc.metadata.projectTitle || 'AwanDocs').replace(/[^a-zA-Z0-9_-]+/g, '_')}.txt`;
     a.click();
     URL.revokeObjectURL(a.href);
-    showToast('Dokumen diekspor ke format Teks Polos (.txt).');
+    showToast(t('toast.plainTextExported'));
   };
 
   const handleCopyShareSummary = async () => {
     const summary = `${doc.metadata.projectTitle} (${totalPages} hal, ${docStats.words} kata) - dibuka di AwanDocs: ${window.location.href}`;
     try {
       await navigator.clipboard.writeText(summary);
-      showToast('Tautan & ringkasan dokumen disalin ke papan klip.');
+      showToast(t('toast.shareSummaryCopied'));
     } catch {
-      showToast('Salin tautan siap dibagikan dari address bar browser Anda.');
+      showToast(t('toast.shareSummaryFallback'));
     }
   };
 
@@ -2792,7 +2796,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem('awandocs_design_defaults_v1');
     }
-    showToast('Cache preferensi sementara dibersihkan.');
+    showToast(t('toast.cacheCleared'));
   };
 
   const handleClearAllLocalData = async () => {
@@ -2802,7 +2806,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
     resetDocHistory(fresh);
     setActiveSectionId(fresh.sections[0]?.id || '');
     setSyncToken((t) => t + 1);
-    showToast('Seluruh data lokal AwanDocs berhasil dihapus bersih.');
+    showToast(t('toast.allLocalDataCleared'));
   };
 
   const handleRenameSection = useCallback(

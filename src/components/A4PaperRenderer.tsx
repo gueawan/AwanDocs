@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import {
   AlignCenter,
   AlignLeft,
@@ -140,6 +141,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   onEditChart,
   onEditDrawingCanvas,
 }) => {
+  const { pick } = useI18n();
   const internalRef = useRef<HTMLDivElement | null>(null);
   const targetRef = editorRef || internalRef;
   const surfaceBoxRef = useRef<HTMLDivElement | null>(null);
@@ -856,10 +858,10 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         <div
           data-image-toolbar="true"
           role="toolbar"
-          aria-label="Toolbar Ukuran dan Posisi Gambar"
+          aria-label={pick('Toolbar Ukuran dan Posisi Gambar', 'Image Size and Position Toolbar')}
           className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-[var(--m3-on-surface)]"
         >
-          <span className="font-bold text-[var(--m3-primary)] px-1.5">Ukuran Gambar:</span>
+          <span className="font-bold text-[var(--m3-primary)] px-1.5">{pick('Ukuran Gambar:', 'Image Size:')}</span>
           {[25, 50, 75, 100].map((pct) => (
             <button
               key={pct}
@@ -877,7 +879,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
 
           <input
             type="range"
-            aria-label="Geser Lebar Gambar"
+            aria-label={pick('Geser Lebar Gambar', 'Image Width Slider')}
             min={20}
             max={100}
             value={imageMenuState.widthPct}
@@ -889,7 +891,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           <div className="flex items-center gap-0.5 pl-1.5 border-l border-[var(--m3-outline-variant)]">
             <button
               type="button"
-              aria-label="Gambar Rata Kiri"
+              aria-label={pick('Gambar Rata Kiri', 'Align Image Left')}
               onClick={() => handleAlignImage('left')}
               className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
                 imageMenuState.align === 'left'
@@ -901,7 +903,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Gambar Rata Tengah"
+              aria-label={pick('Gambar Rata Tengah', 'Align Image Center')}
               onClick={() => handleAlignImage('center')}
               className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
                 imageMenuState.align === 'center'
@@ -913,7 +915,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             </button>
             <button
               type="button"
-              aria-label="Gambar Rata Kanan"
+              aria-label={pick('Gambar Rata Kanan', 'Align Image Right')}
               onClick={() => handleAlignImage('right')}
               className={`m3-tactile h-7 w-7 rounded-lg flex items-center justify-center cursor-pointer ${
                 imageMenuState.align === 'right'
@@ -928,7 +930,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           <button
             type="button"
             onClick={() => setImageMenuState((p) => ({ ...p, open: false }))}
-            aria-label="Tutup Toolbar Gambar"
+            aria-label={pick('Tutup Toolbar Gambar', 'Close Image Toolbar')}
             className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
           >
             <X className="w-3.5 h-3.5" />
@@ -941,28 +943,28 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         <div
           data-shape-toolbar="true"
           role="toolbar"
-          aria-label="Toolbar Edit Bentuk SVG"
+          aria-label={pick('Toolbar Edit Bentuk SVG', 'SVG Shape Edit Toolbar')}
           className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex flex-wrap items-center gap-2 font-sans text-[11px] text-[var(--m3-on-surface)]"
         >
-          <span className="font-bold text-[var(--m3-primary)] px-1">Edit Bentuk</span>
+          <span className="font-bold text-[var(--m3-primary)] px-1">{pick('Edit Bentuk', 'Edit Shape')}</span>
           {shapeMenuState.kind !== 'line-double' && (
             <input
               ref={shapeTextInputRef}
               type="text"
-              aria-label="Teks di dalam bentuk"
+              aria-label={pick('Teks di dalam bentuk', 'Text inside shape')}
               value={shapeMenuState.text}
               onChange={(e) => applyInteractiveShapeUpdate({ text: e.target.value })}
-              placeholder="Ketik teks di dalam bentuk..."
+              placeholder={pick('Ketik teks di dalam bentuk...', 'Type text inside shape...')}
               className="h-7 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-xs text-[var(--m3-on-surface)] w-40"
             />
           )}
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">Isi:</span>
+            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">{pick('Isi:', 'Fill:')}</span>
             {['#E8F0FE', '#E6F4EA', '#FEF9C3', '#FCE8E6', '#FFFFFF'].map((c) => (
               <button
                 key={c}
                 type="button"
-                aria-label={`Warna isi ${c}`}
+                aria-label={pick(`Warna isi ${c}`, `Fill color ${c}`)}
                 onClick={() => applyInteractiveShapeUpdate({ fill: c })}
                 className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.fill === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
                 style={{ backgroundColor: c }}
@@ -970,19 +972,19 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             ))}
             <input
               type="color"
-              aria-label="Warna isi kustom"
+              aria-label={pick('Warna isi kustom', 'Custom fill color')}
               value={shapeMenuState.fill.startsWith('#') ? shapeMenuState.fill : '#E8F0FE'}
               onChange={(e) => applyInteractiveShapeUpdate({ fill: e.target.value })}
               className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
             />
           </div>
           <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">Garis:</span>
+            <span className="text-[10px] text-[var(--m3-on-surface-variant)]">{pick('Garis:', 'Stroke:')}</span>
             {['#0B57D0', '#146C2E', '#9C2B2E', '#6750A4', '#111827'].map((c) => (
               <button
                 key={c}
                 type="button"
-                aria-label={`Warna garis ${c}`}
+                aria-label={pick(`Warna garis ${c}`, `Stroke color ${c}`)}
                 onClick={() => applyInteractiveShapeUpdate({ stroke: c })}
                 className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.stroke === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
                 style={{ backgroundColor: c }}
@@ -990,14 +992,14 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             ))}
             <input
               type="color"
-              aria-label="Warna garis kustom"
+              aria-label={pick('Warna garis kustom', 'Custom stroke color')}
               value={shapeMenuState.stroke.startsWith('#') ? shapeMenuState.stroke : '#0B57D0'}
               onChange={(e) => applyInteractiveShapeUpdate({ stroke: e.target.value })}
               className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
             />
           </div>
           <select
-            aria-label="Ketebalan garis bentuk"
+            aria-label={pick('Ketebalan garis bentuk', 'Shape border width')}
             value={shapeMenuState.strokeWidth}
             onChange={(e) => applyInteractiveShapeUpdate({ strokeWidth: Number(e.target.value) })}
             className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-1.5 text-[11px] font-semibold cursor-pointer"
@@ -1008,19 +1010,19 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             <option value={5}>5 pt</option>
           </select>
           <select
-            aria-label="Gaya garis bentuk"
+            aria-label={pick('Gaya garis bentuk', 'Shape border style')}
             value={shapeMenuState.dashStyle}
             onChange={(e) => applyInteractiveShapeUpdate({ dashStyle: e.target.value as ShapeDashStyle })}
             className="h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-1.5 text-[11px] font-semibold cursor-pointer"
           >
-            <option value="solid">Solid</option>
-            <option value="dashed">Putus-putus</option>
-            <option value="dotted">Titik-titik</option>
+            <option value="solid">{pick('Solid', 'Solid')}</option>
+            <option value="dashed">{pick('Putus-putus', 'Dashed')}</option>
+            <option value="dotted">{pick('Titik-titik', 'Dotted')}</option>
           </select>
           <button
             type="button"
             onClick={() => setShapeMenuState((p) => ({ ...p, open: false }))}
-            aria-label="Tutup Toolbar Bentuk"
+            aria-label={pick('Tutup Toolbar Bentuk', 'Close Shape Toolbar')}
             className="ml-auto h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
           >
             <X className="w-3.5 h-3.5" />
@@ -1033,11 +1035,14 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         <div
           data-smartart-toolbar="true"
           role="toolbar"
-          aria-label="Toolbar SmartArt"
+          aria-label={pick('Toolbar SmartArt', 'SmartArt Toolbar')}
           className="m3-popover-enter no-print mb-3 p-2 rounded-2xl bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] shadow-md flex items-center justify-between gap-2 font-sans text-[11px]"
         >
           <span className="font-bold text-[var(--m3-primary)] px-1">
-            Diagram SmartArt terpilih ({smartArtConfig.nodes.length} kotak)
+            {pick(
+              `Diagram SmartArt terpilih (${smartArtConfig.nodes.length} kotak)`,
+              `SmartArt diagram selected (${smartArtConfig.nodes.length} items)`
+            )}
           </span>
           <div className="flex items-center gap-1.5">
             <button
@@ -1059,12 +1064,12 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
               }}
               className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold cursor-pointer"
             >
-              Edit Ulang SmartArt
+              {pick('Edit Ulang SmartArt', 'Edit SmartArt')}
             </button>
             <button
               type="button"
               onClick={() => setSmartArtConfig(null)}
-              aria-label="Tutup Toolbar SmartArt"
+              aria-label={pick('Tutup Toolbar SmartArt', 'Close SmartArt Toolbar')}
               className="h-6 w-6 rounded-lg hover:bg-[var(--m3-surface)] flex items-center justify-center cursor-pointer text-[var(--m3-on-surface-variant)]"
             >
               <X className="w-3.5 h-3.5" />
@@ -1084,7 +1089,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           suppressContentEditableWarning
           role="textbox"
           aria-multiline="true"
-          aria-label="Area Editor Kertas"
+          aria-label={pick('Area Editor Kertas', 'Document Paper Editor Area')}
           onFocus={() => {
             if (targetRef.current) onFocusSurface?.(sectionId, targetRef.current);
           }}
@@ -1767,6 +1772,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [isEditingHeaderFooter]);
 
+  const { pick } = useI18n();
   const childSubbabs =
     section.kind === 'bab' ? doc.sections.filter((s) => s.parentId === section.id) : [];
 
@@ -1914,7 +1920,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             e.stopPropagation();
             setHeaderFooterMode('header');
           }}
-          title="Klik ganda untuk masuk Mode Sunting Header & Footer"
+          title={pick('Klik ganda untuk masuk Mode Sunting Header & Footer', 'Double-click to edit Header & Footer')}
           className={`no-print absolute top-0 inset-x-0 h-[var(--margin-top,30mm)] z-[12] ${
             isEditingHeaderFooter
               ? 'border-b border-dashed border-[#0B57D0] bg-[#0B57D0]/[0.03]'
@@ -1923,7 +1929,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
         >
           {isEditingHeaderFooter && (
             <span className="absolute -bottom-[11px] left-3 px-2 py-0.5 rounded bg-[#0B57D0] text-white text-[9.5px] font-sans font-bold tracking-wide shadow-sm">
-              {hideHeaderFooterOnFirst ? 'Header Halaman Pertama (Disembunyikan)' : 'Header'}
+              {hideHeaderFooterOnFirst ? pick('Header Halaman Pertama (Disembunyikan)', 'First Page Header (Hidden)') : 'Header'}
             </span>
           )}
         </div>
@@ -1933,7 +1939,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {isEditingHeaderFooter && (
         <div
           role="toolbar"
-          aria-label="Alat Header & Footer"
+          aria-label={pick('Alat Header & Footer', 'Header & Footer Tools')}
           data-testid="header-footer-toolbar"
           onMouseDown={(e) => e.stopPropagation()}
           className="no-print m3-popover-animate absolute top-[calc(var(--margin-top,30mm)+6px)] left-3 right-3 z-30 rounded-xl bg-[var(--m3-surface)] border border-[var(--m3-primary)]/45 shadow-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-sans text-[var(--m3-on-surface)]"
@@ -1947,15 +1953,15 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 style={{ accentColor: 'var(--m3-primary)' }}
                 className="w-3.5 h-3.5 cursor-pointer"
               />
-              <span>Halaman Pertama Berbeda</span>
+              <span>{pick('Halaman Pertama Berbeda', 'Different First Page')}</span>
             </label>
 
             <span aria-hidden="true" className="h-4 w-px bg-[var(--m3-outline-variant)] hidden sm:inline-block" />
 
             <label className="inline-flex items-center gap-1.5">
-              <span className="text-[var(--m3-on-surface-variant)] font-medium">Penomoran:</span>
+              <span className="text-[var(--m3-on-surface-variant)] font-medium">{pick('Penomoran:', 'Numbering:')}</span>
               <select
-                aria-label="Skema Penomoran Halaman"
+                aria-label={pick('Skema Penomoran Halaman', 'Page Numbering Scheme')}
                 value={pageNumberingScheme}
                 onChange={(e) =>
                   onUpdatePageSetup?.({
@@ -1964,18 +1970,18 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 }
                 className="h-7 px-2 rounded-lg bg-[var(--m3-surface-container)] border border-[var(--m3-outline-variant)] text-[11px] font-semibold text-[var(--m3-on-surface)] cursor-pointer focus:border-[var(--m3-primary)] focus:outline-none"
               >
-                <option value="academic">Akademik (i, ii &amp; 1, 2)</option>
-                <option value="arabic">Angka Arab (1, 2, 3)</option>
-                <option value="roman">Angka Romawi (i, ii, iii)</option>
+                <option value="academic">{pick('Akademik (i, ii & 1, 2)', 'Academic (i, ii & 1, 2)')}</option>
+                <option value="arabic">{pick('Angka Arab (1, 2, 3)', 'Arabic (1, 2, 3)')}</option>
+                <option value="roman">{pick('Angka Romawi (i, ii, iii)', 'Roman (i, ii, iii)')}</option>
               </select>
             </label>
 
-            <div className="inline-flex items-center gap-1" role="group" aria-label="Posisi Nomor Halaman">
+            <div className="inline-flex items-center gap-1" role="group" aria-label={pick('Posisi Nomor Halaman', 'Page Number Position')}>
               {(
                 [
-                  { id: 'top-right', label: 'Atas Kanan' },
-                  { id: 'bottom-center', label: 'Bawah Tengah' },
-                  { id: 'bottom-right', label: 'Bawah Kanan' },
+                  { id: 'top-right', label: pick('Atas Kanan', 'Top Right') },
+                  { id: 'bottom-center', label: pick('Bawah Tengah', 'Bottom Center') },
+                  { id: 'bottom-right', label: pick('Bawah Kanan', 'Bottom Right') },
                 ] as Array<{ id: PageNumberPosition; label: string }>
               ).map((pos) => (
                 <button
@@ -2000,7 +2006,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             className="m3-tactile h-7 px-2.5 rounded-lg bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
           >
             <X className="w-3.5 h-3.5" />
-            <span>Tutup Header &amp; Footer (Esc)</span>
+            <span>{pick('Tutup Header & Footer (Esc)', 'Close Header & Footer (Esc)')}</span>
           </button>
         </div>
       )}
@@ -2019,13 +2025,13 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
               <input
                 type="text"
                 autoFocus={headerFooterMode === 'header'}
-                aria-label="Edit Teks Header Halaman"
+                aria-label={pick('Edit Teks Header Halaman', 'Edit Page Header Text')}
                 value={doc.headerText}
                 onChange={(e) => onChangeHeaderText?.(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') setHeaderFooterMode(null);
                 }}
-                placeholder="Ketik teks header (misal: Judul Singkat Skripsi)..."
+                placeholder={pick('Ketik teks header (misal: Judul Singkat Skripsi)...', 'Type header text (e.g., Running Title)...')}
                 className="w-full text-right text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
               />
             ) : !isStaticView ? (
@@ -2033,12 +2039,12 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                 type="button"
                 onClick={() => setHeaderFooterMode('header')}
                 onDoubleClick={() => setHeaderFooterMode('header')}
-                aria-label="Klik ganda untuk mengedit Header halaman"
+                aria-label={pick('Klik ganda untuk mengedit Header halaman', 'Double-click to edit page Header')}
                 className="w-full text-right rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
               >
                 {doc.headerText || (
                   <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
-                    Header halaman (klik ganda untuk sunting)
+                    {pick('Header halaman (klik ganda untuk sunting)', 'Page header (double-click to edit)')}
                   </span>
                 )}
               </button>
@@ -2661,7 +2667,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
         if (ids.length === 0) return null;
         return (
           <section
-            aria-label="Catatan Kaki"
+            aria-label={pick('Catatan Kaki', 'Footnotes')}
             data-testid="paper-footnotes-area"
             className="a4-footnotes-area mt-8 pt-2 text-[9.5pt] leading-snug text-black"
           >
@@ -2688,7 +2694,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             e.stopPropagation();
             setHeaderFooterMode('footer');
           }}
-          title="Klik ganda untuk masuk Mode Sunting Header & Footer"
+          title={pick('Klik ganda untuk masuk Mode Sunting Header & Footer', 'Double-click to edit Header & Footer')}
           className={`no-print absolute bottom-0 inset-x-0 h-[var(--margin-bottom,30mm)] z-[12] ${
             isEditingHeaderFooter
               ? 'border-t border-dashed border-[#0B57D0] bg-[#0B57D0]/[0.03]'
@@ -2697,7 +2703,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
         >
           {isEditingHeaderFooter && (
             <span className="absolute -top-[11px] left-3 px-2 py-0.5 rounded bg-[#0B57D0] text-white text-[9.5px] font-sans font-bold tracking-wide shadow-sm">
-              {hideHeaderFooterOnFirst ? 'Footer Halaman Pertama (Disembunyikan)' : 'Footer'}
+              {hideHeaderFooterOnFirst ? pick('Footer Halaman Pertama (Disembunyikan)', 'First Page Footer (Hidden)') : 'Footer'}
             </span>
           )}
         </div>
@@ -2706,7 +2712,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       {/* Editable Footer + Page Number Band */}
       {!hideHeaderFooterOnFirst && (
         <footer
-          aria-label={effectivePageLabel ? `Nomor Halaman ${effectivePageLabel}` : 'Footer Halaman'}
+          aria-label={effectivePageLabel ? pick(`Nomor Halaman ${effectivePageLabel}`, `Page Number ${effectivePageLabel}`) : pick('Footer Halaman', 'Page Footer')}
           onDoubleClick={(e) => {
             e.stopPropagation();
             if (!isStaticView) setHeaderFooterMode('footer');
@@ -2717,13 +2723,13 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             <input
               type="text"
               autoFocus={headerFooterMode === 'footer'}
-              aria-label="Edit Teks Footer Halaman"
+              aria-label={pick('Edit Teks Footer Halaman', 'Edit Page Footer Text')}
               value={doc.footerText}
               onChange={(e) => onChangeFooterText?.(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') setHeaderFooterMode(null);
               }}
-              placeholder="Ketik catatan kaki / footer dokumen..."
+              placeholder={pick('Ketik catatan kaki / footer dokumen...', 'Type document footer text...')}
               className="w-full text-center text-[9.5pt] bg-white text-black placeholder:text-slate-500 px-2 py-0.5 rounded border border-[var(--m3-primary)] focus:outline-none focus-visible:outline-none focus:ring-2 focus:ring-[var(--m3-primary)]/35 font-serif"
             />
           ) : !isStaticView ? (
@@ -2731,12 +2737,12 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
               type="button"
               onClick={() => setHeaderFooterMode('footer')}
               onDoubleClick={() => setHeaderFooterMode('footer')}
-              aria-label="Klik ganda untuk mengedit Footer halaman"
+              aria-label={pick('Klik ganda untuk mengedit Footer halaman', 'Double-click to edit page Footer')}
               className="w-full text-center text-[9.5pt] text-[#5F6368] rounded px-2 py-0.5 border border-dashed border-slate-300/80 hover:border-[var(--m3-primary)] hover:bg-slate-100/90 transition-colors cursor-pointer italic min-h-[20px]"
             >
               {doc.footerText || (
                 <span className="no-print text-[10px] not-italic font-sans text-[#595E66]">
-                  Footer halaman (klik ganda untuk sunting)
+                  {pick('Footer halaman (klik ganda untuk sunting)', 'Page footer (double-click to edit)')}
                 </span>
               )}
             </button>

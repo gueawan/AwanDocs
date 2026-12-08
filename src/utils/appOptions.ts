@@ -135,12 +135,16 @@ export function loadAppOptions(): AwanDocsOptions {
   if (typeof window === 'undefined') return DEFAULT_APP_OPTIONS;
   const savedTheme = window.localStorage.getItem('awandocs_theme_mode_v1');
   const fallbackTheme: ThemePreference = savedTheme === 'dark' ? 'dark' : 'light';
+  const savedUiLang = window.localStorage.getItem('awandocs_ui_language_v1');
+  const directUiLang: 'id' | 'en' | null =
+    savedUiLang === 'en' || savedUiLang === 'id' ? savedUiLang : null;
   try {
     const raw = window.localStorage.getItem(APP_OPTIONS_STORAGE_KEY);
     if (!raw) {
       return {
         ...DEFAULT_APP_OPTIONS,
         themePreference: fallbackTheme,
+        ...(directUiLang ? { uiLanguage: directUiLang } : {}),
       };
     }
     const parsed = JSON.parse(raw) as Partial<AwanDocsOptions>;
@@ -148,6 +152,7 @@ export function loadAppOptions(): AwanDocsOptions {
       ...DEFAULT_APP_OPTIONS,
       themePreference: fallbackTheme,
       ...parsed,
+      ...(directUiLang ? { uiLanguage: directUiLang } : {}),
       visibleRibbonTabs: {
         ...DEFAULT_APP_OPTIONS.visibleRibbonTabs,
         ...(parsed.visibleRibbonTabs || {}),
@@ -158,7 +163,11 @@ export function loadAppOptions(): AwanDocsOptions {
       },
     };
   } catch {
-    return { ...DEFAULT_APP_OPTIONS, themePreference: fallbackTheme };
+    return {
+      ...DEFAULT_APP_OPTIONS,
+      themePreference: fallbackTheme,
+      ...(directUiLang ? { uiLanguage: directUiLang } : {}),
+    };
   }
 }
 
@@ -166,6 +175,7 @@ export function saveAppOptions(options: AwanDocsOptions): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(APP_OPTIONS_STORAGE_KEY, JSON.stringify(options));
+    window.localStorage.setItem('awandocs_ui_language_v1', options.uiLanguage);
   } catch {
     // Ignore storage quota errors
   }

@@ -11,6 +11,7 @@ import {
   Underline,
 } from 'lucide-react';
 import type { ActiveFormatState } from './WordRibbon';
+import { useI18n } from '../i18n';
 
 interface MiniSelectionToolbarProps {
   enabled: boolean;
@@ -39,17 +40,17 @@ const MINI_FONTS = [
 const MINI_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28];
 
 const QUICK_TEXT_COLORS = [
-  { hex: '#000000', label: 'Hitam' },
-  { hex: '#0B57D0', label: 'Biru' },
-  { hex: '#C00000', label: 'Merah' },
-  { hex: '#146C2E', label: 'Hijau' },
+  { hex: '#000000', labelId: 'Hitam', labelEn: 'Black' },
+  { hex: '#0B57D0', labelId: 'Biru', labelEn: 'Blue' },
+  { hex: '#C00000', labelId: 'Merah', labelEn: 'Red' },
+  { hex: '#146C2E', labelId: 'Hijau', labelEn: 'Green' },
 ];
 
 const QUICK_HIGHLIGHTS = [
-  { hex: '#FFFF00', label: 'Kuning' },
-  { hex: '#92D050', label: 'Hijau Muda' },
-  { hex: '#00FFFF', label: 'Cyan' },
-  { hex: 'transparent', label: 'Hapus Sorotan' },
+  { hex: '#FFFF00', labelId: 'Kuning', labelEn: 'Yellow' },
+  { hex: '#92D050', labelId: 'Hijau Muda', labelEn: 'Light Green' },
+  { hex: '#00FFFF', labelId: 'Cyan', labelEn: 'Cyan' },
+  { hex: 'transparent', labelId: 'Hapus Sorotan', labelEn: 'No Color' },
 ];
 
 export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.memo(({
@@ -64,6 +65,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
   onClearFormatting,
   onAddComment,
 }) => {
+  const { t, pick } = useI18n();
   const [state, setState] = useState<{
     visible: boolean;
     top: number;
@@ -212,7 +214,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
     <div
       ref={toolbarRef}
       role="toolbar"
-      aria-label="Mini Toolbar Format Teks"
+      aria-label={t('miniBar.toolbarAria')}
       data-testid="mini-selection-toolbar"
       style={{
         position: 'fixed',
@@ -223,7 +225,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
     >
       {/* Font Family */}
       <select
-        aria-label="Font Mini Toolbar"
+        aria-label={t('miniBar.fontAria')}
         value={MINI_FONTS.includes(currentFontFamily) ? currentFontFamily : MINI_FONTS[0]}
         onChange={(e) => {
           restoreSelection();
@@ -240,7 +242,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
 
       {/* Font Size */}
       <select
-        aria-label="Ukuran Font Mini Toolbar"
+        aria-label={t('miniBar.fontSizeAria')}
         value={MINI_SIZES.includes(currentFontSizePt) ? currentFontSizePt : 12}
         onChange={(e) => {
           restoreSelection();
@@ -260,8 +262,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       {/* Bold / Italic / Underline */}
       <button
         type="button"
-        title="Tebal (Ctrl+B)"
-        aria-label="Tebal"
+        title={t('ctxMenu.boldTitle')}
+        aria-label={t('ctxMenu.bold')}
         aria-pressed={activeFormats.bold}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onExecCommand('bold')}
@@ -275,8 +277,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       </button>
       <button
         type="button"
-        title="Miring (Ctrl+I)"
-        aria-label="Miring"
+        title={t('ctxMenu.italicTitle')}
+        aria-label={t('ctxMenu.italic')}
         aria-pressed={activeFormats.italic}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onExecCommand('italic')}
@@ -290,8 +292,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       </button>
       <button
         type="button"
-        title="Garis Bawah (Ctrl+U)"
-        aria-label="Garis Bawah"
+        title={t('ctxMenu.underlineTitle')}
+        aria-label={t('ctxMenu.underline')}
         aria-pressed={activeFormats.underline}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onExecCommand('underline')}
@@ -310,8 +312,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       <div className="relative">
         <button
           type="button"
-          title="Stabilo (Highlight)"
-          aria-label="Warna Sorotan Teks"
+          title={t('miniBar.highlightTitle')}
+          aria-label={t('miniBar.highlightAria')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setColorPicker((p) => (p === 'highlight' ? 'none' : 'highlight'))}
           className={`m3-tactile h-7 w-7 rounded-md flex items-center justify-center cursor-pointer ${
@@ -324,25 +326,28 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
         </button>
         {colorPicker === 'highlight' && (
           <div className="absolute left-0 top-full mt-1 p-1.5 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg flex items-center gap-1 z-10">
-            {QUICK_HIGHLIGHTS.map((sw) => (
-              <button
-                key={sw.hex}
-                type="button"
-                title={sw.label}
-                aria-label={sw.label}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onExecCommand('hiliteColor', sw.hex);
-                  setColorPicker('none');
-                }}
-                style={{
-                  backgroundColor: sw.hex === 'transparent' ? '#FFFFFF' : sw.hex,
-                }}
-                className="w-5 h-5 rounded border border-[var(--m3-outline-variant)] cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-700"
-              >
-                {sw.hex === 'transparent' ? '×' : ''}
-              </button>
-            ))}
+            {QUICK_HIGHLIGHTS.map((sw) => {
+              const swLabel = pick(sw.labelId, sw.labelEn);
+              return (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  title={swLabel}
+                  aria-label={swLabel}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onExecCommand('hiliteColor', sw.hex);
+                    setColorPicker('none');
+                  }}
+                  style={{
+                    backgroundColor: sw.hex === 'transparent' ? '#FFFFFF' : sw.hex,
+                  }}
+                  className="w-5 h-5 rounded border border-[var(--m3-outline-variant)] cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-700"
+                >
+                  {sw.hex === 'transparent' ? '×' : ''}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -351,8 +356,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       <div className="relative">
         <button
           type="button"
-          title="Warna Teks"
-          aria-label="Warna Teks"
+          title={t('ctxMenu.textColorAria')}
+          aria-label={t('ctxMenu.textColorAria')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setColorPicker((p) => (p === 'text' ? 'none' : 'text'))}
           className={`m3-tactile h-7 w-7 rounded-md flex flex-col items-center justify-center cursor-pointer ${
@@ -366,21 +371,24 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
         </button>
         {colorPicker === 'text' && (
           <div className="absolute left-0 top-full mt-1 p-1.5 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg flex items-center gap-1 z-10">
-            {QUICK_TEXT_COLORS.map((sw) => (
-              <button
-                key={sw.hex}
-                type="button"
-                title={sw.label}
-                aria-label={`Warna ${sw.label}`}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onExecCommand('foreColor', sw.hex);
-                  setColorPicker('none');
-                }}
-                style={{ backgroundColor: sw.hex }}
-                className="w-5 h-5 rounded-full border border-[var(--m3-outline-variant)] cursor-pointer"
-              />
-            ))}
+            {QUICK_TEXT_COLORS.map((sw) => {
+              const swLabel = pick(sw.labelId, sw.labelEn);
+              return (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  title={swLabel}
+                  aria-label={t('miniBar.colorAria', { color: swLabel })}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    onExecCommand('foreColor', sw.hex);
+                    setColorPicker('none');
+                  }}
+                  style={{ backgroundColor: sw.hex }}
+                  className="w-5 h-5 rounded-full border border-[var(--m3-outline-variant)] cursor-pointer"
+                />
+              );
+            })}
           </div>
         )}
       </div>
@@ -390,8 +398,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       {/* Bullet / Numbering */}
       <button
         type="button"
-        title="Daftar Poin (Bullet)"
-        aria-label="Daftar Poin"
+        title={t('ctxMenu.bulletsTitle')}
+        aria-label={t('ctxMenu.bulletsAria')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onExecCommand('insertUnorderedList')}
         className="m3-tactile h-7 w-7 rounded-md flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
@@ -400,8 +408,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       </button>
       <button
         type="button"
-        title="Penomoran (Numbering)"
-        aria-label="Daftar Nomor"
+        title={t('ctxMenu.numberingTitle')}
+        aria-label={t('ctxMenu.numberingAria')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => onExecCommand('insertOrderedList')}
         className="m3-tactile h-7 w-7 rounded-md flex items-center justify-center hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
@@ -412,8 +420,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       {/* Clear Formatting */}
       <button
         type="button"
-        title="Hapus Format (Clear Formatting)"
-        aria-label="Hapus Format"
+        title={t('miniBar.clearFormattingTitle')}
+        aria-label={t('miniBar.clearFormattingAria')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           onClearFormatting();
@@ -429,8 +437,8 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       {/* Add Comment */}
       <button
         type="button"
-        title="Tambah Komentar untuk Teks Terpilih"
-        aria-label="Tambah Komentar"
+        title={t('miniBar.addCommentTitle')}
+        aria-label={t('miniBar.addCommentAria')}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => {
           onAddComment(state.selectedText);
@@ -439,7 +447,7 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
         className="m3-tactile h-7 px-2 rounded-md flex items-center gap-1 text-[11px] font-semibold text-[var(--m3-primary)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] cursor-pointer"
       >
         <MessageSquarePlus className="w-3.5 h-3.5 shrink-0" />
-        <span className="hidden sm:inline">Komentar</span>
+        <span className="hidden sm:inline">{t('miniBar.comment')}</span>
       </button>
     </div>,
     document.body

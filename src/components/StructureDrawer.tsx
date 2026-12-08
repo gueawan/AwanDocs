@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { DocSection, PageNumberInfo, SectionProgressSummary } from '../types/document';
+import { useI18n } from '../i18n';
 
 interface StructureDrawerProps {
   open: boolean;
@@ -63,6 +64,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
   onReorderSection,
   onDeleteSection,
 }) => {
+  const { t } = useI18n();
   const [collapsedBabs, setCollapsedBabs] = useState<Record<string, boolean>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState<string>('');
@@ -103,7 +105,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
       />
 
       <aside
-        aria-label="Struktur Dokumen"
+        aria-label={t('drawer.title')}
         className="no-print m3-slide-in-left fixed lg:static inset-y-0 left-0 z-40 lg:z-10 w-[288px] max-w-[85vw] shrink-0 bg-[var(--m3-surface)] border-r border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
       >
         {/* Drawer Header + Completion Progress Bar */}
@@ -111,10 +113,10 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-[13px] font-bold text-[var(--m3-on-surface)] tracking-tight">
-                Struktur Dokumen
+                {t('drawer.title')}
               </h2>
               <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5 tabular-nums">
-                {progress.filled} dari {progress.total} bagian terisi
+                {t('drawer.progressText', { filled: progress.filled, total: progress.total })}
               </p>
             </div>
             <div className="flex items-center gap-1.5">
@@ -124,7 +126,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                aria-label="Tutup Panel Struktur"
+                aria-label={t('drawer.closeAria')}
                 className="m3-tactile lg:hidden h-11 w-11 sm:h-8 sm:w-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -134,7 +136,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
 
           <div
             role="progressbar"
-            aria-label="Progres Kelengkapan Dokumen"
+            aria-label={t('drawer.progressAria')}
             aria-valuenow={progress.percent}
             aria-valuemin={0}
             aria-valuemax={100}
@@ -148,7 +150,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
         </div>
 
         {/* Tree-view List */}
-        <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5" aria-label="Daftar Bab Dokumen">
+        <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5" aria-label={t('drawer.navAria')}>
           {topLevelSections.map((section) => {
             const children = section.kind === 'bab' ? getChildren(section.id) : [];
             const hasChildren = children.length > 0;
@@ -173,7 +175,11 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                     <button
                       type="button"
                       onClick={() => toggleBab(section.id)}
-                      aria-label={`${isCollapsed ? 'Buka' : 'Tutup'} sub-bab ${section.title}`}
+                      aria-label={
+                        isCollapsed
+                          ? t('drawer.expandSubAria', { title: section.title })
+                          : t('drawer.collapseSubAria', { title: section.title })
+                      }
                       aria-expanded={!isCollapsed}
                       className="h-11 w-11 sm:h-6 sm:w-6 shrink-0 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
                     >
@@ -193,7 +199,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                     <input
                       type="text"
                       autoFocus
-                      aria-label={`Ubah nama ${section.title}`}
+                      aria-label={t('drawer.renameAria', { title: section.title })}
                       value={editingDraft}
                       onChange={(e) => setEditingDraft(e.target.value)}
                       onBlur={commitInlineRename}
@@ -228,7 +234,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                           ? 'font-semibold text-[var(--m3-on-surface)]'
                           : 'font-medium text-[var(--m3-on-surface)]'
                       }`}
-                      title={`${section.title} (Klik ganda untuk mengganti nama)`}
+                      title={t('drawer.doubleClickRename', { title: section.title })}
                     >
                       {section.title}
                     </button>
@@ -240,7 +246,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                         <button
                           type="button"
                           onClick={() => onReorderSection(section.id, 'up')}
-                          aria-label={`Pindah ${section.title} ke atas`}
+                          aria-label={t('drawer.moveUpAria', { title: section.title })}
                           className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface)] hover:text-[var(--m3-primary)] cursor-pointer"
                         >
                           <ArrowUp className="w-3 h-3" />
@@ -248,7 +254,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                         <button
                           type="button"
                           onClick={() => onReorderSection(section.id, 'down')}
-                          aria-label={`Pindah ${section.title} ke bawah`}
+                          aria-label={t('drawer.moveDownAria', { title: section.title })}
                           className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface)] hover:text-[var(--m3-primary)] cursor-pointer"
                         >
                           <ArrowDown className="w-3 h-3" />
@@ -259,7 +265,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                       <button
                         type="button"
                         onClick={() => onDeleteSection(section.id)}
-                        aria-label={`Hapus ${section.title}`}
+                        aria-label={t('drawer.deleteAria', { title: section.title })}
                         className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -310,7 +316,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                 <input
                                   type="text"
                                   autoFocus
-                                  aria-label={`Ubah nama ${child.title}`}
+                                  aria-label={t('drawer.renameAria', { title: child.title })}
                                   value={editingDraft}
                                   onChange={(e) => setEditingDraft(e.target.value)}
                                   onBlur={commitInlineRename}
@@ -344,7 +350,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                       ? 'font-medium text-[var(--m3-on-surface)]'
                                       : 'font-normal text-[var(--m3-on-surface-variant)]'
                                   }`}
-                                  title={`${child.title} (Klik ganda untuk mengganti nama)`}
+                                  title={t('drawer.doubleClickRename', { title: child.title })}
                                 >
                                   {child.title}
                                 </button>
@@ -355,7 +361,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                   type="button"
                                   tabIndex={isCollapsed ? -1 : 0}
                                   onClick={() => onReorderSection(child.id, 'up')}
-                                  aria-label={`Pindah ${child.title} ke atas`}
+                                  aria-label={t('drawer.moveUpAria', { title: child.title })}
                                   className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface)] hover:text-[var(--m3-primary)] cursor-pointer"
                                 >
                                   <ArrowUp className="w-3 h-3" />
@@ -364,7 +370,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                   type="button"
                                   tabIndex={isCollapsed ? -1 : 0}
                                   onClick={() => onReorderSection(child.id, 'down')}
-                                  aria-label={`Pindah ${child.title} ke bawah`}
+                                  aria-label={t('drawer.moveDownAria', { title: child.title })}
                                   className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface)] hover:text-[var(--m3-primary)] cursor-pointer"
                                 >
                                   <ArrowDown className="w-3 h-3" />
@@ -373,7 +379,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
                                   type="button"
                                   tabIndex={isCollapsed ? -1 : 0}
                                   onClick={() => onDeleteSection(child.id)}
-                                  aria-label={`Hapus ${child.title}`}
+                                  aria-label={t('drawer.deleteAria', { title: child.title })}
                                   className="h-11 w-11 sm:h-5 sm:w-5 rounded-md flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-red-50 dark:hover:bg-red-900/40 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -409,7 +415,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
             className="m3-tactile w-full h-9 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            Tambah Bab / Sub-bab
+            {t('drawer.addChapter')}
           </button>
         </div>
       </aside>

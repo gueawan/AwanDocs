@@ -1,4 +1,5 @@
 import React, { useRef } from 'react';
+import { useI18n } from '../i18n';
 import type { PageSetupConfig } from '../types/document';
 import { getPaperDimensionsMm } from '../utils/documentLogic';
 import { formatLengthFromCm, MeasurementUnit } from '../utils/appOptions';
@@ -25,6 +26,7 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   onGuideChange,
   onOpenPageSetup,
 }) => {
+  const { pick } = useI18n();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
 
@@ -93,7 +95,7 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'horizontal',
           positionMm: nextTop * 10,
-          title: 'Margin Atas',
+          title: pick('Margin Atas', 'Top Margin'),
           label: formatLengthFromCm(nextTop, measurementUnit),
         });
       } else {
@@ -106,7 +108,7 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'horizontal',
           positionMm: (totalCm - nextBottom) * 10,
-          title: 'Margin Bawah',
+          title: pick('Margin Bawah', 'Bottom Margin'),
           label: formatLengthFromCm(nextBottom, measurementUnit),
         });
       }
@@ -140,14 +142,20 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
   return (
     <div
       role="region"
-      aria-label={`Penggaris Vertikal (${pageSetup.paperSize} ${orientation}, margin atas ${topCm} cm, bawah ${bottomCm} cm)`}
+      aria-label={pick(
+        `Penggaris Vertikal (${pageSetup.paperSize} ${orientation}, margin atas ${topCm} cm, bawah ${bottomCm} cm)`,
+        `Vertical Ruler (${pageSetup.paperSize} ${orientation}, top margin ${topCm} cm, bottom ${bottomCm} cm)`
+      )}
       className="no-print mr-1 sm:mr-2 shrink-0 select-none"
       style={{ height: `${dim.heightMm}mm` }}
     >
       <div
         ref={trackRef}
         onDoubleClick={onOpenPageSetup}
-        title="Seret batas abu-abu/putih untuk ubah Margin Atas & Bawah (tahan Alt untuk presisi bebas)"
+        title={pick(
+          'Seret batas abu-abu/putih untuk ubah Margin Atas & Bawah (tahan Alt untuk presisi bebas)',
+          'Drag gray/white boundary to adjust Top & Bottom Margins (hold Alt for free precision)'
+        )}
         className="relative h-full w-5 sm:w-6 box-border rounded-sm overflow-visible bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] block"
       >
         {/* Top margin shaded zone */}
@@ -190,9 +198,12 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
         {/* Draggable Top Margin Boundary (ns-resize) */}
         <div
           role="slider"
-          aria-label="Margin Atas"
+          aria-label={pick('Margin Atas', 'Top Margin')}
           aria-valuenow={topCm}
-          title={`Margin Atas (${formatLengthFromCm(topCm, measurementUnit)}) - seret untuk ubah`}
+          title={pick(
+            `Margin Atas (${formatLengthFromCm(topCm, measurementUnit)}) - seret untuk ubah`,
+            `Top Margin (${formatLengthFromCm(topCm, measurementUnit)}) - drag to adjust`
+          )}
           onPointerDown={(e) => startMarginDrag('top', e)}
           style={{ top: `${topPct}%` }}
           className="absolute inset-x-0 -translate-y-1/2 h-3 cursor-ns-resize z-20 flex items-center justify-end hover:bg-[var(--m3-primary)]/20"
@@ -206,9 +217,12 @@ export const VerticalRuler: React.FC<VerticalRulerProps> = React.memo(({
         {/* Draggable Bottom Margin Boundary (ns-resize) */}
         <div
           role="slider"
-          aria-label="Margin Bawah"
+          aria-label={pick('Margin Bawah', 'Bottom Margin')}
           aria-valuenow={bottomCm}
-          title={`Margin Bawah (${formatLengthFromCm(bottomCm, measurementUnit)}) - seret untuk ubah`}
+          title={pick(
+            `Margin Bawah (${formatLengthFromCm(bottomCm, measurementUnit)}) - seret untuk ubah`,
+            `Bottom Margin (${formatLengthFromCm(bottomCm, measurementUnit)}) - drag to adjust`
+          )}
           onPointerDown={(e) => startMarginDrag('bottom', e)}
           style={{ bottom: `${bottomPct}%` }}
           className="absolute inset-x-0 translate-y-1/2 h-3 cursor-ns-resize z-20 flex items-center justify-end hover:bg-[var(--m3-primary)]/20"

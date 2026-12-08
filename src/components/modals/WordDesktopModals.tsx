@@ -33,6 +33,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import {
   AwanDocument,
   BibliographyItem,
@@ -78,6 +79,8 @@ const DesktopDialog: React.FC<DesktopDialogProps> = ({
   footer,
   children,
 }) => {
+  const { t } = useI18n();
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -121,7 +124,7 @@ const DesktopDialog: React.FC<DesktopDialogProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Tutup ${title}`}
+            aria-label={t('builders.closeModal', { title })}
             className="m3-tactile h-9 w-9 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -158,6 +161,7 @@ export const FontDetailModal: React.FC<{
   onClose: () => void;
   onApply: (cfg: FontDetailConfig) => void;
 }> = ({ open, initialFont, initialSizePt, onClose, onApply }) => {
+  const { t } = useI18n();
   const [fontFamily, setFontFamily] = useState(initialFont);
   const [fontSizePt, setFontSizePt] = useState(initialSizePt);
   const [color, setColor] = useState('#000000');
@@ -177,8 +181,8 @@ export const FontDetailModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Pengaturan Font Detail"
-      subtitle="Atur jenis huruf, ukuran, gaya garis bawah, dan efek tipografi untuk teks terpilih."
+      title={t('fontModal.title')}
+      subtitle={t('fontModal.subtitle')}
       icon={<Type className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -193,13 +197,13 @@ export const FontDetailModal: React.FC<{
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Terapkan Font
+            {t('fontModal.apply')}
           </button>
         </>
       }
@@ -208,7 +212,7 @@ export const FontDetailModal: React.FC<{
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="sm:col-span-2 flex flex-col gap-1">
             <label htmlFor="fd-family" className="font-semibold text-[var(--m3-on-surface-variant)]">
-              Jenis Huruf
+              {t('fontModal.fontFamily')}
             </label>
             <select
               id="fd-family"
@@ -225,7 +229,7 @@ export const FontDetailModal: React.FC<{
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="fd-size" className="font-semibold text-[var(--m3-on-surface-variant)]">
-              Ukuran (pt)
+              {t('fontModal.sizePt')}
             </label>
             <select
               id="fd-size"
@@ -245,7 +249,7 @@ export const FontDetailModal: React.FC<{
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="flex flex-col gap-1">
             <label htmlFor="fd-color" className="font-semibold text-[var(--m3-on-surface-variant)]">
-              Warna Teks
+              {t('fontModal.textColor')}
             </label>
             <input
               id="fd-color"
@@ -257,7 +261,7 @@ export const FontDetailModal: React.FC<{
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="fd-ul" className="font-semibold text-[var(--m3-on-surface-variant)]">
-              Garis Bawah
+              {t('fontModal.underline')}
             </label>
             <select
               id="fd-ul"
@@ -265,15 +269,15 @@ export const FontDetailModal: React.FC<{
               onChange={(e) => setUnderlineStyle(e.target.value as FontDetailConfig['underlineStyle'])}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs"
             >
-              <option value="none">Tanpa Garis</option>
-              <option value="solid">Tunggal</option>
-              <option value="double">Ganda (Double)</option>
-              <option value="dashed">Putus-putus</option>
+              <option value="none">{t('fontModal.underlineNone')}</option>
+              <option value="solid">{t('fontModal.underlineSolid')}</option>
+              <option value="double">{t('fontModal.underlineDouble')}</option>
+              <option value="dashed">{t('fontModal.underlineDashed')}</option>
             </select>
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="fd-eff" className="font-semibold text-[var(--m3-on-surface-variant)]">
-              Efek Teks
+              {t('fontModal.textEffect')}
             </label>
             <select
               id="fd-eff"
@@ -281,23 +285,23 @@ export const FontDetailModal: React.FC<{
               onChange={(e) => setTextEffect(e.target.value as FontDetailConfig['textEffect'])}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 text-xs"
             >
-              <option value="none">Normal</option>
-              <option value="outline">Outline</option>
-              <option value="shadow">Shadow</option>
-              <option value="glow">Glow Aksen</option>
+              <option value="none">{t('fontModal.effectNone')}</option>
+              <option value="outline">{t('fontModal.effectOutline')}</option>
+              <option value="shadow">{t('fontModal.effectShadow')}</option>
+              <option value="glow">{t('fontModal.effectGlow')}</option>
             </select>
           </div>
         </div>
 
         <div className="flex flex-wrap gap-3">
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={bold} onChange={(e) => setBold(e.target.checked)} /> Tebal (Bold)
+            <input type="checkbox" checked={bold} onChange={(e) => setBold(e.target.checked)} /> {t('fontModal.bold')}
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={italic} onChange={(e) => setItalic(e.target.checked)} /> Miring (Italic)
+            <input type="checkbox" checked={italic} onChange={(e) => setItalic(e.target.checked)} /> {t('fontModal.italic')}
           </label>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={allCaps} onChange={(e) => setAllCaps(e.target.checked)} /> HURUF KAPITAL
+            <input type="checkbox" checked={allCaps} onChange={(e) => setAllCaps(e.target.checked)} /> {t('fontModal.allCaps')}
           </label>
         </div>
 
@@ -320,7 +324,7 @@ export const FontDetailModal: React.FC<{
               WebkitTextStroke: textEffect === 'outline' ? '0.8px #0B57D0' : undefined,
             }}
           >
-            Pratinjau Tipografi AwanDocs
+            {t('fontModal.previewSample')}
           </span>
         </div>
       </div>
@@ -343,6 +347,7 @@ export const ParagraphDetailModal: React.FC<{
     lineSpacing: number;
   }) => void;
 }> = ({ open, pageSetup, onClose, onApply }) => {
+  const { t } = useI18n();
   const [align, setAlign] = useState<'left' | 'center' | 'right' | 'justify'>('justify');
   const [indentLeftCm, setIndentLeftCm] = useState(pageSetup.paragraphIndentLeftCm ?? 0);
   const [indentRightCm, setIndentRightCm] = useState(pageSetup.paragraphIndentRightCm ?? 0);
@@ -364,8 +369,8 @@ export const ParagraphDetailModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Pengaturan Paragraf Detail"
-      subtitle="Atur perataan, indentasi baris pertama/kiri/kanan, dan spasi antar paragraf."
+      title={t('paraModal.title')}
+      subtitle={t('paraModal.subtitle')}
       icon={<AlignJustify className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -380,27 +385,27 @@ export const ParagraphDetailModal: React.FC<{
             onClick={onClose}
             className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Terapkan Paragraf
+            {t('paraModal.apply')}
           </button>
         </>
       }
     >
       <div className="space-y-4 text-xs">
         <div className="flex flex-col gap-1">
-          <span className="font-semibold text-[var(--m3-on-surface-variant)]">Perataan (Alignment)</span>
+          <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.alignment')}</span>
           <div className="grid grid-cols-4 gap-1.5">
             {(
               [
-                ['left', 'Kiri'],
-                ['center', 'Tengah'],
-                ['right', 'Kanan'],
-                ['justify', 'Rata Kanan-Kiri'],
+                ['left', t('paraModal.alignLeft')],
+                ['center', t('paraModal.alignCenter')],
+                ['right', t('paraModal.alignRight')],
+                ['justify', t('paraModal.alignJustify')],
               ] as const
             ).map(([id, lbl]) => (
               <button
@@ -421,7 +426,7 @@ export const ParagraphDetailModal: React.FC<{
 
         <div className="grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Indent Kiri (cm)</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.indentLeft')}</span>
             <input
               type="number"
               step="0.1"
@@ -433,7 +438,7 @@ export const ParagraphDetailModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Indent Kanan (cm)</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.indentRight')}</span>
             <input
               type="number"
               step="0.1"
@@ -445,7 +450,7 @@ export const ParagraphDetailModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Baris Pertama (cm)</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.firstLine')}</span>
             <input
               type="number"
               step="0.1"
@@ -460,7 +465,7 @@ export const ParagraphDetailModal: React.FC<{
 
         <div className="grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Spasi Sebelum (pt)</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.spaceBefore')}</span>
             <input
               type="number"
               step="2"
@@ -472,7 +477,7 @@ export const ParagraphDetailModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Spasi Sesudah (pt)</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.spaceAfter')}</span>
             <input
               type="number"
               step="2"
@@ -484,16 +489,16 @@ export const ParagraphDetailModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold text-[var(--m3-on-surface-variant)]">Spasi Baris</span>
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">{t('paraModal.lineSpacing')}</span>
             <select
               value={lineSpacing}
               onChange={(e) => setLineSpacing(Number(e.target.value))}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2 font-mono"
             >
-              <option value={1.0}>1.0 (Tunggal)</option>
-              <option value={1.15}>1.15 (Rapat)</option>
-              <option value={1.5}>1.5 (Skripsi)</option>
-              <option value={2.0}>2.0 (Ganda)</option>
+              <option value={1.0}>{t('paraModal.lsSingle')}</option>
+              <option value={1.15}>{t('paraModal.lsCompact')}</option>
+              <option value={1.5}>{t('paraModal.lsThesis')}</option>
+              <option value={2.0}>{t('paraModal.lsDouble')}</option>
             </select>
           </label>
         </div>
@@ -509,6 +514,7 @@ export const EditPictureModal: React.FC<{
   onClose: () => void;
   onCommit: () => void;
 }> = ({ open, targetEl, onClose, onCommit }) => {
+  const { t } = useI18n();
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
   const [rotation, setRotation] = useState(0);
@@ -529,8 +535,8 @@ export const EditPictureModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Edit Picture (Koreksi Gambar)"
-      subtitle="Sesuaikan kecerahan, kontras, rotasi, dan pencerminan gambar terpilih."
+      title={t('editPic.title')}
+      subtitle={t('editPic.subtitle')}
       icon={<SlidersHorizontal className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -554,20 +560,20 @@ export const EditPictureModal: React.FC<{
             }}
             className="m3-tactile mr-auto h-9 px-4 rounded-full border border-[var(--m3-outline-variant)] text-xs font-semibold cursor-pointer"
           >
-            Reset Asli
+            {t('editPic.resetOriginal')}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Terapkan
+            {t('common.apply')}
           </button>
         </>
       }
@@ -575,7 +581,7 @@ export const EditPictureModal: React.FC<{
       <div className="space-y-4 text-xs">
         <label className="block space-y-1">
           <div className="flex justify-between font-semibold">
-            <span>Kecerahan (Brightness)</span>
+            <span>{t('editPic.brightness')}</span>
             <span className="font-mono">{brightness}%</span>
           </div>
           <input
@@ -589,7 +595,7 @@ export const EditPictureModal: React.FC<{
         </label>
         <label className="block space-y-1">
           <div className="flex justify-between font-semibold">
-            <span>Kontras (Contrast)</span>
+            <span>{t('editPic.contrast')}</span>
             <span className="font-mono">{contrast}%</span>
           </div>
           <input
@@ -603,7 +609,7 @@ export const EditPictureModal: React.FC<{
         </label>
         <label className="block space-y-1">
           <div className="flex justify-between font-semibold">
-            <span>Rotasi Sudut</span>
+            <span>{t('editPic.rotation')}</span>
             <span className="font-mono">{rotation}°</span>
           </div>
           <input
@@ -623,7 +629,7 @@ export const EditPictureModal: React.FC<{
               flipH ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)]' : 'border-[var(--m3-outline-variant)]'
             }`}
           >
-            <FlipHorizontal2 className="w-4 h-4" /> Balik Horizontal
+            <FlipHorizontal2 className="w-4 h-4" /> {t('editPic.flipH')}
           </button>
           <button
             type="button"
@@ -632,7 +638,7 @@ export const EditPictureModal: React.FC<{
               flipV ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)]' : 'border-[var(--m3-outline-variant)]'
             }`}
           >
-            <FlipVertical2 className="w-4 h-4" /> Balik Vertikal
+            <FlipVertical2 className="w-4 h-4" /> {t('editPic.flipV')}
           </button>
         </div>
       </div>
@@ -647,6 +653,7 @@ export const SizePositionModal: React.FC<{
   onClose: () => void;
   onCommit: () => void;
 }> = ({ open, targetEl, onClose, onCommit }) => {
+  const { t, pick } = useI18n();
   const [widthCm, setWidthCm] = useState(10);
   const [heightCm, setHeightCm] = useState(6);
   const [lockAspect, setLockAspect] = useState(true);
@@ -655,6 +662,25 @@ export const SizePositionModal: React.FC<{
   const [yCm, setYCm] = useState(0);
   const [wrapMode, setWrapMode] = useState<MediaWrapMode>('inline');
   const [aspectRatio, setAspectRatio] = useState(1.6);
+
+  const wrapModeLabel = (id: MediaWrapMode, fallback: string) => {
+    switch (id) {
+      case 'inline':
+        return 'In Line with Text';
+      case 'square':
+        return pick('Square (Persegi)', 'Square');
+      case 'tight':
+        return pick('Tight (Rapat)', 'Tight');
+      case 'top-bottom':
+        return 'Top and Bottom';
+      case 'behind':
+        return 'Behind Text';
+      case 'in-front':
+        return 'In Front of Text';
+      default:
+        return fallback;
+    }
+  };
 
   useEffect(() => {
     if (open && targetEl) {
@@ -674,8 +700,8 @@ export const SizePositionModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Size and Position (Ukuran & Posisi Presisi)"
-      subtitle="Atur dimensi cm, rotasi, koordinat X/Y, dan mode Wrap Text objek."
+      title={t('sizePos.title')}
+      subtitle={t('sizePos.subtitle')}
       icon={<Maximize2 className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -700,13 +726,13 @@ export const SizePositionModal: React.FC<{
             onClick={onClose}
             className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Terapkan Ukuran
+            {t('sizePos.apply')}
           </button>
         </>
       }
@@ -714,7 +740,7 @@ export const SizePositionModal: React.FC<{
       <div className="space-y-4 text-xs">
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Lebar (cm)</span>
+            <span className="font-semibold">{t('sizePos.width')}</span>
             <input
               type="number"
               step="0.1"
@@ -730,7 +756,7 @@ export const SizePositionModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Tinggi (cm)</span>
+            <span className="font-semibold">{t('sizePos.height')}</span>
             <input
               type="number"
               step="0.1"
@@ -749,12 +775,12 @@ export const SizePositionModal: React.FC<{
 
         <label className="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" checked={lockAspect} onChange={(e) => setLockAspect(e.target.checked)} />
-          Kunci rasio aspek (Lock aspect ratio)
+          {t('sizePos.lockAspect')}
         </label>
 
         <div className="grid grid-cols-3 gap-3">
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Rotasi (°)</span>
+            <span className="font-semibold">{t('sizePos.rotation')}</span>
             <input
               type="number"
               min="0"
@@ -765,7 +791,7 @@ export const SizePositionModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Posisi X (cm)</span>
+            <span className="font-semibold">{t('sizePos.posX')}</span>
             <input
               type="number"
               step="0.2"
@@ -777,7 +803,7 @@ export const SizePositionModal: React.FC<{
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="font-semibold">Posisi Y (cm)</span>
+            <span className="font-semibold">{t('sizePos.posY')}</span>
             <input
               type="number"
               step="0.2"
@@ -791,7 +817,7 @@ export const SizePositionModal: React.FC<{
         </div>
 
         <label className="flex flex-col gap-1">
-          <span className="font-semibold">Mode Tata Letak (Wrap Text)</span>
+          <span className="font-semibold">{t('sizePos.wrapMode')}</span>
           <select
             value={wrapMode}
             onChange={(e) => setWrapMode(e.target.value as MediaWrapMode)}
@@ -799,7 +825,7 @@ export const SizePositionModal: React.FC<{
           >
             {WRAP_MODE_OPTIONS.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.label}
+                {wrapModeLabel(o.id, o.label)}
               </option>
             ))}
           </select>
@@ -816,6 +842,7 @@ export const AltTextModal: React.FC<{
   onClose: () => void;
   onCommit: () => void;
 }> = ({ open, targetEl, onClose, onCommit }) => {
+  const { t } = useI18n();
   const [altText, setAltText] = useState('');
 
   useEffect(() => {
@@ -827,8 +854,8 @@ export const AltTextModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Alt Text (Deskripsi Aksesibilitas)"
-      subtitle="Jelaskan isi gambar/diagram untuk pembaca layar dan metadata ekspor DOCX."
+      title={t('altText.title')}
+      subtitle={t('altText.subtitle')}
       icon={<ImageIcon className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -842,10 +869,10 @@ export const AltTextModal: React.FC<{
       footer={
         <>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Simpan Alt Text
+            {t('altText.save')}
           </button>
         </>
       }
@@ -854,7 +881,7 @@ export const AltTextModal: React.FC<{
         rows={4}
         value={altText}
         onChange={(e) => setAltText(e.target.value)}
-        placeholder="Contoh: Diagram alir metodologi kajian pustaka Islam terdiri dari 4 tahapan utama..."
+        placeholder={t('altText.placeholder')}
         className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3 text-xs"
       />
     </DesktopDialog>
@@ -868,12 +895,34 @@ export const FormatPicturePanel: React.FC<{
   onClose: () => void;
   onCommit: () => void;
 }> = ({ open, targetEl, onClose, onCommit }) => {
+  const { t, pick } = useI18n();
   const [picStyle, setPicStyle] = useState<PictureStyleId>('none');
   const [borderStyle, setBorderStyle] = useState<'none' | 'solid' | 'double' | 'dashed'>('none');
   const [borderWidthPx, setBorderWidthPx] = useState(2);
   const [borderColor, setBorderColor] = useState('#0F172A');
   const [shadow, setShadow] = useState(false);
   const [opacity, setOpacity] = useState(100);
+
+  const picStyleLabel = (id: PictureStyleId, fallback: string) => {
+    switch (id) {
+      case 'none':
+        return pick('Asli', 'Original');
+      case 'sharp':
+        return pick('Bingkai Tajam', 'Sharp Frame');
+      case 'rounded':
+        return pick('Sudut Membulat', 'Rounded Corners');
+      case 'circle':
+        return pick('Lingkaran / Oval', 'Circle / Oval');
+      case 'soft-shadow':
+        return pick('Bayangan Lembut', 'Soft Shadow');
+      case 'polaroid':
+        return pick('Bingkai Polaroid', 'Polaroid Frame');
+      case 'double-border':
+        return pick('Garis Ganda', 'Double Border');
+      default:
+        return fallback;
+    }
+  };
 
   useEffect(() => {
     if (open && targetEl) {
@@ -887,24 +936,24 @@ export const FormatPicturePanel: React.FC<{
 
   return (
     <aside
-      aria-label="Panel Format Picture"
+      aria-label={t('formatPic.panelAria')}
       className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">
-          <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" /> Format Picture
+          <Sparkles className="w-4 h-4 text-[var(--m3-primary)]" /> {t('formatPic.title')}
         </span>
-        <button type="button" onClick={onClose} aria-label="Tutup Format Picture" className="h-7 w-7 rounded-full hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer">
+        <button type="button" onClick={onClose} aria-label={t('formatPic.closeAria')} className="h-7 w-7 rounded-full hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer">
           <X className="w-4 h-4" />
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {!targetEl ? (
-          <p className="text-[var(--m3-on-surface-variant)]">Klik gambar, bentuk, atau diagram di kertas terlebih dahulu.</p>
+          <p className="text-[var(--m3-on-surface-variant)]">{t('formatPic.emptyHint')}</p>
         ) : (
           <>
             <div className="space-y-1.5">
-              <div className="font-semibold text-[var(--m3-on-surface-variant)]">Picture Styles</div>
+              <div className="font-semibold text-[var(--m3-on-surface-variant)]">{t('formatPic.stylesHeading')}</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {PICTURE_STYLE_OPTIONS.map((opt) => (
                   <button
@@ -921,14 +970,14 @@ export const FormatPicturePanel: React.FC<{
                         : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)]'
                     }`}
                   >
-                    {opt.label}
+                    {picStyleLabel(opt.id, opt.label)}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2 border-t border-[var(--m3-outline-variant)] pt-3">
-              <div className="font-semibold text-[var(--m3-on-surface-variant)]">Garis Tepi (Border)</div>
+              <div className="font-semibold text-[var(--m3-on-surface-variant)]">{t('formatPic.borderHeading')}</div>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={borderStyle}
@@ -940,10 +989,10 @@ export const FormatPicturePanel: React.FC<{
                   }}
                   className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-2"
                 >
-                  <option value="none">Tanpa Garis</option>
-                  <option value="solid">Solid</option>
-                  <option value="double">Ganda</option>
-                  <option value="dashed">Putus-putus</option>
+                  <option value="none">{t('formatPic.borderNone')}</option>
+                  <option value="solid">{t('formatPic.borderSolid')}</option>
+                  <option value="double">{t('formatPic.borderDouble')}</option>
+                  <option value="dashed">{t('formatPic.borderDashed')}</option>
                 </select>
                 <input
                   type="color"
@@ -957,7 +1006,7 @@ export const FormatPicturePanel: React.FC<{
                 />
               </div>
               <label className="flex items-center justify-between gap-2">
-                <span>Ketebalan ({borderWidthPx}px)</span>
+                <span>{t('formatPic.thickness', { px: borderWidthPx })}</span>
                 <input
                   type="range"
                   min={1}
@@ -976,7 +1025,7 @@ export const FormatPicturePanel: React.FC<{
 
             <div className="space-y-2 border-t border-[var(--m3-outline-variant)] pt-3">
               <label className="flex items-center justify-between cursor-pointer">
-                <span className="font-semibold">Bayangan Halus (Shadow)</span>
+                <span className="font-semibold">{t('formatPic.shadow')}</span>
                 <input
                   type="checkbox"
                   checked={shadow}
@@ -989,7 +1038,7 @@ export const FormatPicturePanel: React.FC<{
               </label>
               <label className="block space-y-1">
                 <div className="flex justify-between font-semibold">
-                  <span>Transparansi (Opacity)</span>
+                  <span>{t('formatPic.opacity')}</span>
                   <span className="font-mono">{opacity}%</span>
                 </div>
                 <input
@@ -1022,6 +1071,7 @@ export const SelectionPanePanel: React.FC<{
   onSelectMedia: (el: HTMLElement) => void;
   onCommit: () => void;
 }> = ({ open, editorEl, onClose, onSelectMedia, onCommit }) => {
+  const { t } = useI18n();
   const [tick, setTick] = useState(0);
 
   const items = useMemo(() => {
@@ -1039,31 +1089,31 @@ export const SelectionPanePanel: React.FC<{
         el.getAttribute('data-alt') ||
         el.querySelector('figcaption')?.textContent?.trim() ||
         el.querySelector('img')?.getAttribute('alt') ||
-        (el.classList.contains('academic-textbox') ? 'Kotak Teks' : `Objek Visual ${idx + 1}`);
+        (el.classList.contains('academic-textbox') ? t('selPane.textBox') : t('selPane.visualObject', { index: idx + 1 }));
       const hidden = el.style.visibility === 'hidden' || el.style.opacity === '0.05';
       const z = Number(el.getAttribute('data-z') || 5);
       return { el, label: label.slice(0, 32), hidden, z };
     });
-  }, [open, editorEl, tick]);
+  }, [open, editorEl, tick, t]);
 
   if (!open) return null;
 
   return (
     <aside
-      aria-label="Selection Pane"
+      aria-label={t('selPane.aria')}
       className="no-print m3-slide-in-right fixed right-3 top-28 bottom-12 w-72 z-40 rounded-3xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden font-sans text-xs text-[var(--m3-on-surface)]"
     >
       <div className="shrink-0 px-4 py-3 bg-[var(--m3-surface-container)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between">
         <span className="font-bold flex items-center gap-1.5">
-          <Layers className="w-4 h-4 text-[var(--m3-primary)]" /> Selection Pane ({items.length})
+          <Layers className="w-4 h-4 text-[var(--m3-primary)]" /> {t('selPane.title', { count: items.length })}
         </span>
-        <button type="button" onClick={onClose} aria-label="Tutup Selection Pane" className="h-7 w-7 rounded-full hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer">
+        <button type="button" onClick={onClose} aria-label={t('selPane.closeAria')} className="h-7 w-7 rounded-full hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer">
           <X className="w-4 h-4" />
         </button>
       </div>
       <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
         {items.length === 0 ? (
-          <p className="text-[var(--m3-on-surface-variant)] p-2">Belum ada gambar, shape, SmartArt, atau kotak teks pada bagian ini.</p>
+          <p className="text-[var(--m3-on-surface-variant)] p-2">{t('selPane.empty')}</p>
         ) : (
           items.map((item, idx) => (
             <div
@@ -1079,11 +1129,11 @@ export const SelectionPanePanel: React.FC<{
               </button>
               <button
                 type="button"
-                title="Naikkan Layer"
+                title={t('selPane.bringForward')}
                 onClick={() => {
                   applyMediaGeometry(item.el, { zIndex: item.z + 5 });
                   onCommit();
-                  setTick((t) => t + 1);
+                  setTick((tk) => tk + 1);
                 }}
                 className="h-6 w-6 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
               >
@@ -1091,11 +1141,11 @@ export const SelectionPanePanel: React.FC<{
               </button>
               <button
                 type="button"
-                title="Turunkan Layer"
+                title={t('selPane.sendBackward')}
                 onClick={() => {
                   applyMediaGeometry(item.el, { zIndex: Math.max(1, item.z - 5) });
                   onCommit();
-                  setTick((t) => t + 1);
+                  setTick((tk) => tk + 1);
                 }}
                 className="h-6 w-6 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
               >
@@ -1103,11 +1153,11 @@ export const SelectionPanePanel: React.FC<{
               </button>
               <button
                 type="button"
-                title={item.hidden ? 'Tampilkan Objek' : 'Sembunyikan Objek'}
+                title={item.hidden ? t('selPane.showObject') : t('selPane.hideObject')}
                 onClick={() => {
                   item.el.style.visibility = item.hidden ? '' : 'hidden';
                   onCommit();
-                  setTick((t) => t + 1);
+                  setTick((tk) => tk + 1);
                 }}
                 className="h-6 w-6 rounded-lg hover:bg-[var(--m3-surface-container-high)] flex items-center justify-center cursor-pointer"
               >
@@ -1189,6 +1239,7 @@ export const TranslateModal: React.FC<{
   onClose: () => void;
   onInsertTranslated: (translated: string) => void;
 }> = ({ open, initialText, onClose, onInsertTranslated }) => {
+  const { t } = useI18n();
   const [source, setSource] = useState(initialText);
   const [dir, setDir] = useState<'id-en' | 'en-id'>('id-en');
 
@@ -1201,14 +1252,14 @@ export const TranslateModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Terjemahan Akademik (ID ↔ EN)"
-      subtitle="Terjemahkan istilah dan kalimat akademik secara cepat lalu sisipkan ke dokumen."
+      title={t('translate.title')}
+      subtitle={t('translate.subtitle')}
       icon={<Languages className="w-5 h-5" />}
       onClose={onClose}
       footer={
         <>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Tutup
+            {t('common.close')}
           </button>
           <button
             type="button"
@@ -1218,7 +1269,7 @@ export const TranslateModal: React.FC<{
             }}
             className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Sisipkan Hasil Terjemahan
+            {t('translate.insertResult')}
           </button>
         </>
       }
@@ -1232,7 +1283,7 @@ export const TranslateModal: React.FC<{
               dir === 'id-en' ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)]' : 'border-[var(--m3-outline-variant)]'
             }`}
           >
-            Indonesia → Inggris
+            {t('translate.idToEn')}
           </button>
           <button
             type="button"
@@ -1241,7 +1292,7 @@ export const TranslateModal: React.FC<{
               dir === 'en-id' ? 'border-[var(--m3-primary)] bg-[var(--m3-secondary-container)]' : 'border-[var(--m3-outline-variant)]'
             }`}
           >
-            Inggris → Indonesia
+            {t('translate.enToId')}
           </button>
         </div>
         <textarea
@@ -1249,10 +1300,10 @@ export const TranslateModal: React.FC<{
           value={source}
           onChange={(e) => setSource(e.target.value)}
           className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3"
-          placeholder="Masukkan teks yang ingin diterjemahkan..."
+          placeholder={t('translate.placeholder')}
         />
         <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] p-3">
-          <div className="text-[10px] font-bold uppercase text-[var(--m3-primary)] mb-1">Hasil Terjemahan</div>
+          <div className="text-[10px] font-bold uppercase text-[var(--m3-primary)] mb-1">{t('translate.resultLabel')}</div>
           <p className="leading-relaxed">{result || '-'}</p>
         </div>
       </div>
@@ -1267,6 +1318,7 @@ export const ThesaurusModal: React.FC<{
   onClose: () => void;
   onInsertWord: (word: string) => void;
 }> = ({ open, initialWord, onClose, onInsertWord }) => {
+  const { t } = useI18n();
   const [query, setQuery] = useState(initialWord || 'analisis');
 
   useEffect(() => {
@@ -1278,13 +1330,13 @@ export const ThesaurusModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Tesaurus & Padanan Kata Akademik"
-      subtitle="Cari sinonim bahasa Indonesia & Inggris lalu klik untuk mengganti atau menyisipkan kata."
+      title={t('thesaurus.title')}
+      subtitle={t('thesaurus.subtitle')}
       icon={<BookA className="w-5 h-5" />}
       onClose={onClose}
       footer={
         <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-          Selesai
+          {t('thesaurus.done')}
         </button>
       }
     >
@@ -1295,7 +1347,7 @@ export const ThesaurusModal: React.FC<{
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ketik kata (misal: penting, metode, hasil, analysis)..."
+            placeholder={t('thesaurus.placeholder')}
             className="w-full h-9 pl-9 pr-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)]"
           />
         </div>
@@ -1315,7 +1367,7 @@ export const ThesaurusModal: React.FC<{
           ))}
         </div>
         <div className="pt-2 border-t border-[var(--m3-outline-variant)]">
-          <div className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">Kata Populer:</div>
+          <div className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">{t('thesaurus.popularWords')}</div>
           <div className="flex flex-wrap gap-1">
             {Object.keys(SYNONYM_DICTIONARY)
               .slice(0, 14)
@@ -1376,6 +1428,7 @@ export const AcademicToolsModal: React.FC<{
   onApplyStandard4433: () => void;
   onInsertHtml: (html: string) => void;
 }> = ({ open, doc, onClose, onApplyStandard4433, onInsertHtml }) => {
+  const { t } = useI18n();
   const [topic, setTopic] = useState(doc.metadata.documentTitle || 'Pengembangan Sistem Informasi Akademik');
   const [numVal, setNumVal] = useState(2026);
 
@@ -1389,14 +1442,14 @@ export const AcademicToolsModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Alat Akademik Otomatis"
-      subtitle="Generator kerangka tulisan, validator format skripsi 4-4-3-3, dan konverter angka terbilang/Romawi."
+      title={t('acadTools.title')}
+      subtitle={t('acadTools.subtitle')}
       icon={<GraduationCap className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
       footer={
         <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-          Tutup
+          {t('common.close')}
         </button>
       }
     >
@@ -1405,32 +1458,32 @@ export const AcademicToolsModal: React.FC<{
         <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-bold flex items-center gap-1.5">
-              <FileCheck2 className="w-4 h-4 text-[var(--m3-primary)]" /> Validator Format Skripsi 4-4-3-3
+              <FileCheck2 className="w-4 h-4 text-[var(--m3-primary)]" /> {t('acadTools.validatorTitle')}
             </span>
             <button
               type="button"
               onClick={onApplyStandard4433}
               className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer"
             >
-              Terapkan Standar 4-4-3-3
+              {t('acadTools.apply4433')}
             </button>
           </div>
           <div className="grid grid-cols-3 gap-2 text-[11px]">
             <div className={`p-2 rounded-xl border ${isMargin4433 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
-              Margin: {m.top}-{m.left}-{m.bottom}-{m.right} cm
+              {t('acadTools.marginLabel', { val: `${m.top}-${m.left}-${m.bottom}-${m.right}` })}
             </div>
             <div className={`p-2 rounded-xl border ${isTnr12 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
-              Font: {doc.pageSetup.defaultFontFamily} {doc.pageSetup.defaultFontSizePt}pt
+              {t('acadTools.fontLabel', { font: doc.pageSetup.defaultFontFamily, size: doc.pageSetup.defaultFontSizePt })}
             </div>
             <div className={`p-2 rounded-xl border ${isSpacing15 ? 'border-emerald-500 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200' : 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200'}`}>
-              Spasi: {doc.pageSetup.defaultLineSpacing}
+              {t('acadTools.spacingLabel', { val: doc.pageSetup.defaultLineSpacing })}
             </div>
           </div>
         </div>
 
         {/* Outline Generator */}
         <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-2">
-          <div className="font-bold">Generator Kerangka Otomatis</div>
+          <div className="font-bold">{t('acadTools.outlineTitle')}</div>
           <input
             type="text"
             value={topic}
@@ -1445,13 +1498,13 @@ export const AcademicToolsModal: React.FC<{
             }}
             className="m3-tactile h-8 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
           >
-            Sisipkan Kerangka ke Kertas
+            {t('acadTools.insertOutline')}
           </button>
         </div>
 
         {/* Number to Terbilang / Roman */}
         <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-2">
-          <div className="font-bold">Konverter Angka ke Terbilang &amp; Romawi</div>
+          <div className="font-bold">{t('acadTools.converterTitle')}</div>
           <div className="flex items-center gap-2">
             <input
               type="number"
@@ -1460,8 +1513,8 @@ export const AcademicToolsModal: React.FC<{
               className="w-32 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-3 font-mono"
             />
             <div className="flex-1 text-[11px] space-y-0.5">
-              <div><strong>Romawi:</strong> {toRomanNumeral(numVal)}</div>
-              <div><strong>Terbilang:</strong> {toTerbilangId(numVal)}</div>
+              <div><strong>{t('acadTools.romanLabel')}</strong> {toRomanNumeral(numVal)}</div>
+              <div><strong>{t('acadTools.wordsLabel')}</strong> {toTerbilangId(numVal)}</div>
             </div>
             <button
               type="button"
@@ -1471,7 +1524,7 @@ export const AcademicToolsModal: React.FC<{
               }}
               className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
             >
-              Sisipkan
+              {t('common.insert')}
             </button>
           </div>
         </div>
@@ -1481,25 +1534,29 @@ export const AcademicToolsModal: React.FC<{
 };
 
 /* 11. 3D / Vektor Aset (Isometric Academic SVG Illustrations) */
-const ISOMETRIC_ASSETS: Array<{ id: string; label: string; svg: string }> = [
+const ISOMETRIC_ASSETS: Array<{ id: string; label: string; enLabel: string; svg: string }> = [
   {
     id: 'iso-server',
     label: 'Arsitektur Cloud & Server',
+    enLabel: 'Cloud & Server Architecture',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190"><rect width="320" height="190" fill="#FFFFFF"/><polygon points="160,24 252,70 160,116 68,70" fill="#DBEAFE" stroke="#0B57D0" stroke-width="2"/><polygon points="68,70 160,116 160,162 68,116" fill="#93C5FD" stroke="#0B57D0" stroke-width="2"/><polygon points="252,70 160,116 160,162 252,116" fill="#3B82F6" stroke="#0B57D0" stroke-width="2"/><circle cx="110" cy="108" r="5" fill="#FFFFFF"/><circle cx="128" cy="117" r="5" fill="#FFFFFF"/><text x="160" y="182" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#1E293B">Infrastruktur Cloud Isometrik</text></svg>`,
   },
   {
     id: 'iso-books',
     label: 'Tumpukan Literatur 3D',
+    enLabel: '3D Literature Stack',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190"><rect width="320" height="190" fill="#FFFFFF"/><polygon points="72,116 160,152 248,116 160,80" fill="#E6F4EA" stroke="#146C2E" stroke-width="2"/><polygon points="72,92 160,128 248,92 160,56" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/><polygon points="72,68 160,104 248,68 160,32" fill="#DBEAFE" stroke="#0B57D0" stroke-width="2"/><text x="160" y="178" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#1E293B">Khazanah Literatur Akademik</text></svg>`,
   },
   {
     id: 'iso-analytics',
     label: 'Kubus Data Analitik',
+    enLabel: 'Analytics Data Cube',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190"><rect width="320" height="190" fill="#FFFFFF"/><rect x="64" y="106" width="34" height="52" rx="4" fill="#93C5FD" stroke="#0B57D0" stroke-width="1.8"/><rect x="114" y="80" width="34" height="78" rx="4" fill="#3B82F6" stroke="#0B57D0" stroke-width="1.8"/><rect x="164" y="54" width="34" height="104" rx="4" fill="#146C2E" stroke="#14532D" stroke-width="1.8"/><rect x="214" y="34" width="34" height="124" rx="4" fill="#6750A4" stroke="#4C1D95" stroke-width="1.8"/><text x="160" y="178" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#1E293B">Pertumbuhan Kinerja Riset</text></svg>`,
   },
   {
     id: 'iso-network',
     label: 'Jaringan Node 3D',
+    enLabel: '3D Node Network',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="190" viewBox="0 0 320 190"><rect width="320" height="190" fill="#FFFFFF"/><line x1="160" y1="86" x2="84" y2="48" stroke="#0B57D0" stroke-width="2"/><line x1="160" y1="86" x2="236" y2="48" stroke="#0B57D0" stroke-width="2"/><line x1="160" y1="86" x2="90" y2="138" stroke="#0B57D0" stroke-width="2"/><line x1="160" y1="86" x2="230" y2="138" stroke="#0B57D0" stroke-width="2"/><circle cx="160" cy="86" r="22" fill="#0B57D0"/><circle cx="84" cy="48" r="14" fill="#DBEAFE" stroke="#0B57D0" stroke-width="2"/><circle cx="236" cy="48" r="14" fill="#E6F4EA" stroke="#146C2E" stroke-width="2"/><circle cx="90" cy="138" r="14" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/><circle cx="230" cy="138" r="14" fill="#F3E8FF" stroke="#6750A4" stroke-width="2"/><text x="160" y="178" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" font-weight="bold" fill="#1E293B">Konektivitas Sistem Terdistribusi</text></svg>`,
   },
 ];
@@ -1508,43 +1565,47 @@ export const IsometricAssetsModal: React.FC<{
   open: boolean;
   onClose: () => void;
   onInsert: (html: string) => void;
-}> = ({ open, onClose, onInsert }) => (
-  <DesktopDialog
-    open={open}
-    title="3D / Vektor Aset Ilustrasi"
-    subtitle="Ilustrasi isometrik & diagram vektor tajam siap sisip untuk laporan dan presentasi."
-    icon={<Boxes className="w-5 h-5" />}
-    maxWidthClass="max-w-xl"
-    onClose={onClose}
-    footer={
-      <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold cursor-pointer">
-        Tutup
-      </button>
-    }
-  >
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      {ISOMETRIC_ASSETS.map((asset) => {
-        const uri = `data:image/svg+xml;utf8,${encodeURIComponent(asset.svg)}`;
-        return (
-          <button
-            key={asset.id}
-            type="button"
-            onClick={() => {
-              onInsert(
-                `<figure class="academic-figure"><img src="${uri}" alt="${asset.label}" style="width:74%;max-width:360px;height:auto;" /><figcaption>${asset.label}</figcaption></figure><p><br/></p>`
-              );
-              onClose();
-            }}
-            className="m3-tactile p-3 rounded-2xl border border-[var(--m3-outline-variant)] bg-white hover:border-[var(--m3-primary)] text-center cursor-pointer"
-          >
-            <img src={uri} alt={asset.label} className="h-28 mx-auto object-contain" />
-            <div className="mt-2 text-xs font-semibold text-slate-900">{asset.label}</div>
-          </button>
-        );
-      })}
-    </div>
-  </DesktopDialog>
-);
+}> = ({ open, onClose, onInsert }) => {
+  const { t, pick } = useI18n();
+  return (
+    <DesktopDialog
+      open={open}
+      title={t('isoAssets.title')}
+      subtitle={t('isoAssets.subtitle')}
+      icon={<Boxes className="w-5 h-5" />}
+      maxWidthClass="max-w-xl"
+      onClose={onClose}
+      footer={
+        <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold cursor-pointer">
+          {t('common.close')}
+        </button>
+      }
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {ISOMETRIC_ASSETS.map((asset) => {
+          const uri = `data:image/svg+xml;utf8,${encodeURIComponent(asset.svg)}`;
+          const displayLabel = pick(asset.label, asset.enLabel);
+          return (
+            <button
+              key={asset.id}
+              type="button"
+              onClick={() => {
+                onInsert(
+                  `<figure class="academic-figure"><img src="${uri}" alt="${displayLabel}" style="width:74%;max-width:360px;height:auto;" /><figcaption>${displayLabel}</figcaption></figure><p><br/></p>`
+                );
+                onClose();
+              }}
+              className="m3-tactile p-3 rounded-2xl border border-[var(--m3-outline-variant)] bg-white hover:border-[var(--m3-primary)] text-center cursor-pointer"
+            >
+              <img src={uri} alt={displayLabel} className="h-28 mx-auto object-contain" />
+              <div className="mt-2 text-xs font-semibold text-slate-900">{displayLabel}</div>
+            </button>
+          );
+        })}
+      </div>
+    </DesktopDialog>
+  );
+};
 
 /* 12. Manage Sources Modal (References Tab) */
 export const ManageSourcesModal: React.FC<{
@@ -1553,6 +1614,7 @@ export const ManageSourcesModal: React.FC<{
   onClose: () => void;
   onSave: (items: BibliographyItem[]) => void;
 }> = ({ open, bibliography, onClose, onSave }) => {
+  const { t, pick } = useI18n();
   const [draft, setDraft] = useState<BibliographyItem[]>(bibliography);
 
   useEffect(() => {
@@ -1562,8 +1624,8 @@ export const ManageSourcesModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Kelola Sumber Pustaka (Manage Sources)"
-      subtitle="Tambah, sunting, atau hapus daftar rujukan yang terhubung ke Daftar Pustaka otomatis."
+      title={t('sources.title')}
+      subtitle={t('sources.subtitle')}
       icon={<BookOpen className="w-5 h-5" />}
       maxWidthClass="max-w-2xl"
       onClose={onClose}
@@ -1579,18 +1641,24 @@ export const ManageSourcesModal: React.FC<{
             onClick={() =>
               setDraft((prev) => [
                 ...prev,
-                { id: `bib-${Date.now()}`, author: 'Nama Penulis', year: '2026', title: 'Judul Buku / Jurnal', publisher: 'Penerbit' },
+                {
+                  id: `bib-${Date.now()}`,
+                  author: pick('Nama Penulis', 'Author Name'),
+                  year: '2026',
+                  title: pick('Judul Buku / Jurnal', 'Book / Journal Title'),
+                  publisher: pick('Penerbit', 'Publisher'),
+                },
               ])
             }
             className="m3-tactile mr-auto h-9 px-4 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" /> Tambah Sumber
+            <Plus className="w-3.5 h-3.5" /> {t('sources.addSource')}
           </button>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Simpan ({draft.length})
+            {t('sources.saveCount', { count: draft.length })}
           </button>
         </>
       }
@@ -1601,31 +1669,31 @@ export const ManageSourcesModal: React.FC<{
             <input
               value={item.author}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, author: e.target.value } : x)))}
-              placeholder="Penulis"
+              placeholder={t('sources.authorPlaceholder')}
               className="sm:col-span-3 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <input
               value={item.year}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, year: e.target.value } : x)))}
-              placeholder="Tahun"
+              placeholder={t('sources.yearPlaceholder')}
               className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2 font-mono"
             />
             <input
               value={item.title}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, title: e.target.value } : x)))}
-              placeholder="Judul"
+              placeholder={t('sources.titlePlaceholder')}
               className="sm:col-span-4 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <input
               value={item.publisher}
               onChange={(e) => setDraft((p) => p.map((x) => (x.id === item.id ? { ...x, publisher: e.target.value } : x)))}
-              placeholder="Penerbit"
+              placeholder={t('sources.publisherPlaceholder')}
               className="sm:col-span-2 h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2"
             />
             <button
               type="button"
               onClick={() => setDraft((p) => p.filter((x) => x.id !== item.id))}
-              aria-label="Hapus sumber"
+              aria-label={t('sources.deleteAria')}
               className="sm:col-span-1 h-8 w-8 mx-auto rounded-lg hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -1659,6 +1727,7 @@ export const IndexGlossaryModal: React.FC<{
   onSaveGlossary,
   onInsertGlossaryTable,
 }) => {
+  const { t } = useI18n();
   const [term, setTerm] = useState(selectedText || '');
   const [gTerm, setGTerm] = useState('');
   const [gDef, setGDef] = useState('');
@@ -1670,25 +1739,25 @@ export const IndexGlossaryModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Indeks & Glosarium Akademik"
-      subtitle="Tandai istilah penting (Mark Entry), bangun Indeks alfabetis, dan kelola Glosarium."
+      title={t('indexGloss.title')}
+      subtitle={t('indexGloss.subtitle')}
       icon={<BookA className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
       footer={
         <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-          Selesai
+          {t('indexGloss.done')}
         </button>
       }
     >
       <div className="space-y-4 text-xs">
         <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-2">
-          <div className="font-bold">Mark Entry &amp; Indeks Alfabetis ({indexEntries.length})</div>
+          <div className="font-bold">{t('indexGloss.markTitle', { count: indexEntries.length })}</div>
           <div className="flex gap-2">
             <input
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              placeholder="Istilah untuk ditandai ke Indeks..."
+              placeholder={t('indexGloss.termPlaceholder')}
               className="flex-1 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-3"
             />
             <button
@@ -1701,14 +1770,14 @@ export const IndexGlossaryModal: React.FC<{
               }}
               className="m3-tactile h-9 px-3 rounded-xl bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
             >
-              Mark Entry
+              {t('indexGloss.markBtn')}
             </button>
           </div>
           {indexEntries.length > 0 && (
             <div className="flex flex-wrap gap-1">
-              {indexEntries.map((t, i) => (
+              {indexEntries.map((entry, i) => (
                 <span key={i} className="px-2 py-0.5 rounded-full bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)]">
-                  {t}
+                  {entry}
                 </span>
               ))}
             </div>
@@ -1721,23 +1790,23 @@ export const IndexGlossaryModal: React.FC<{
             }}
             className="m3-tactile h-8 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold cursor-pointer"
           >
-            Sisipkan / Perbarui Daftar Indeks
+            {t('indexGloss.insertIndex')}
           </button>
         </div>
 
         <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-2">
-          <div className="font-bold">Glosarium ({glossaryEntries.length})</div>
+          <div className="font-bold">{t('indexGloss.glossaryTitle', { count: glossaryEntries.length })}</div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               value={gTerm}
               onChange={(e) => setGTerm(e.target.value)}
-              placeholder="Istilah"
+              placeholder={t('indexGloss.glossaryTerm')}
               className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5"
             />
             <input
               value={gDef}
               onChange={(e) => setGDef(e.target.value)}
-              placeholder="Definisi ringkas"
+              placeholder={t('indexGloss.glossaryDef')}
               className="sm:col-span-2 h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5"
             />
           </div>
@@ -1753,7 +1822,7 @@ export const IndexGlossaryModal: React.FC<{
               }}
               className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-secondary-container)] font-semibold cursor-pointer"
             >
-              + Tambah Glosarium
+              {t('indexGloss.addGlossary')}
             </button>
             <button
               type="button"
@@ -1763,7 +1832,7 @@ export const IndexGlossaryModal: React.FC<{
               }}
               className="m3-tactile h-8 px-4 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold cursor-pointer"
             >
-              Sisipkan Tabel Glosarium
+              {t('indexGloss.insertGlossary')}
             </button>
           </div>
         </div>
@@ -1779,6 +1848,7 @@ export const EnvelopesLabelsModal: React.FC<{
   onClose: () => void;
   onInsertHtml: (html: string) => void;
 }> = ({ open, mode, onClose, onInsertHtml }) => {
+  const { t } = useI18n();
   const [sender, setSender] = useState('Universitas Muhammadiyah Magelang\nJl. Mayjen Bambang Soegeng, Magelang');
   const [recipient, setRecipient] = useState('Kepada Yth.\n{{Nama}}\nProdi {{Prodi}} ({{NIM}})');
   const [ruleCond, setRuleCond] = useState('Lulus');
@@ -1788,8 +1858,8 @@ export const EnvelopesLabelsModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title={mode === 'envelope' ? 'Template Amplop Resmi' : mode === 'label' ? 'Label Alamat Massal' : 'Aturan Mail Merge (If...Then...Else)'}
-      subtitle="Sisipkan format siap cetak langsung ke kertas aktif."
+      title={mode === 'envelope' ? t('envModal.envelopeTitle') : mode === 'label' ? t('envModal.labelTitle') : t('envModal.rulesTitle')}
+      subtitle={t('envModal.subtitle')}
       icon={<Mail className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -1812,10 +1882,10 @@ export const EnvelopesLabelsModal: React.FC<{
       footer={
         <>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Sisipkan ke Kertas
+            {t('envModal.insert')}
           </button>
         </>
       }
@@ -1823,26 +1893,26 @@ export const EnvelopesLabelsModal: React.FC<{
       {mode === 'rules' ? (
         <div className="space-y-3 text-xs">
           <label className="block space-y-1">
-            <span className="font-semibold">Jika nilai field Keterangan sama dengan:</span>
+            <span className="font-semibold">{t('envModal.ruleIf')}</span>
             <input value={ruleCond} onChange={(e) => setRuleCond(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Maka tampilkan teks (Then):</span>
+            <span className="font-semibold">{t('envModal.ruleThen')}</span>
             <input value={ruleThen} onChange={(e) => setRuleThen(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Selain itu tampilkan teks (Else):</span>
+            <span className="font-semibold">{t('envModal.ruleElse')}</span>
             <input value={ruleElse} onChange={(e) => setRuleElse(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
       ) : (
         <div className="space-y-3 text-xs">
           <label className="block space-y-1">
-            <span className="font-semibold">Alamat Pengirim</span>
+            <span className="font-semibold">{t('envModal.sender')}</span>
             <textarea rows={2} value={sender} onChange={(e) => setSender(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-2.5" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Alamat Penerima</span>
+            <span className="font-semibold">{t('envModal.recipient')}</span>
             <textarea rows={3} value={recipient} onChange={(e) => setRecipient(e.target.value)} className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-2.5" />
           </label>
         </div>
@@ -1861,6 +1931,7 @@ export const ImmersiveReaderOverlay: React.FC<{
   onStopReadAloud: () => void;
   onClose: () => void;
 }> = ({ open, title, plainText, speechStatus, onToggleReadAloud, onStopReadAloud, onClose }) => {
+  const { t } = useI18n();
   const [widthMode, setWidthMode] = useState<'narrow' | 'medium' | 'wide'>('medium');
   const [bgTheme, setBgTheme] = useState<'white' | 'cream' | 'sepia' | 'dark'>('cream');
   const [spaced, setSpaced] = useState(true);
@@ -1890,7 +1961,7 @@ export const ImmersiveReaderOverlay: React.FC<{
     <div className={`no-print fixed inset-0 z-50 flex flex-col ${themeClass} font-sans`}>
       <div className="shrink-0 px-4 py-3 border-b border-black/10 flex flex-wrap items-center justify-between gap-2">
         <div className="font-bold text-sm flex items-center gap-2">
-          <BookOpen className="w-4 h-4" /> Immersive Reader: {title}
+          <BookOpen className="w-4 h-4" /> {t('immersive.title', { title })}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {(['narrow', 'medium', 'wide'] as const).map((w) => (
@@ -1900,17 +1971,17 @@ export const ImmersiveReaderOverlay: React.FC<{
               onClick={() => setWidthMode(w)}
               className={`px-2.5 py-1 rounded-lg border cursor-pointer ${widthMode === w ? 'bg-blue-600 text-white border-blue-600' : 'border-current/25'}`}
             >
-              {w === 'narrow' ? 'Sempit' : w === 'medium' ? 'Sedang' : 'Lebar'}
+              {w === 'narrow' ? t('immersive.narrow') : w === 'medium' ? t('immersive.medium') : t('immersive.wide')}
             </button>
           ))}
-          {(['white', 'cream', 'sepia', 'dark'] as const).map((t) => (
+          {(['white', 'cream', 'sepia', 'dark'] as const).map((bg) => (
             <button
-              key={t}
+              key={bg}
               type="button"
-              onClick={() => setBgTheme(t)}
-              className={`px-2.5 py-1 rounded-lg border capitalize cursor-pointer ${bgTheme === t ? 'ring-2 ring-blue-600 font-bold' : 'border-current/25'}`}
+              onClick={() => setBgTheme(bg)}
+              className={`px-2.5 py-1 rounded-lg border capitalize cursor-pointer ${bgTheme === bg ? 'ring-2 ring-blue-600 font-bold' : 'border-current/25'}`}
             >
-              {t}
+              {bg}
             </button>
           ))}
           <button
@@ -1918,22 +1989,22 @@ export const ImmersiveReaderOverlay: React.FC<{
             onClick={() => setSpaced((v) => !v)}
             className="px-2.5 py-1 rounded-lg border border-current/25 cursor-pointer"
           >
-            Spasi: {spaced ? 'Lega' : 'Normal'}
+            {t('immersive.spacing', { mode: spaced ? t('immersive.spacingWide') : t('immersive.spacingNormal') })}
           </button>
           <button
             type="button"
             onClick={onToggleReadAloud}
             className="px-3 py-1 rounded-full bg-blue-600 text-white font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <Volume2 className="w-3.5 h-3.5" /> {speechStatus === 'speaking' ? 'Jeda Suara' : 'Bacakan'}
+            <Volume2 className="w-3.5 h-3.5" /> {speechStatus === 'speaking' ? t('immersive.pauseVoice') : t('immersive.readAloud')}
           </button>
           {speechStatus !== 'idle' && (
-            <button type="button" onClick={onStopReadAloud} className="p-1.5 rounded-full bg-red-600 text-white cursor-pointer" aria-label="Hentikan suara">
+            <button type="button" onClick={onStopReadAloud} className="p-1.5 rounded-full bg-red-600 text-white cursor-pointer" aria-label={t('immersive.stopVoiceAria')}>
               <VolumeX className="w-3.5 h-3.5" />
             </button>
           )}
           <button type="button" onClick={onClose} className="px-3 py-1 rounded-full bg-black/15 font-semibold cursor-pointer">
-            Tutup
+            {t('common.close')}
           </button>
         </div>
       </div>
@@ -1943,7 +2014,7 @@ export const ImmersiveReaderOverlay: React.FC<{
             spaced ? 'text-xl leading-loose tracking-wide' : 'text-lg leading-relaxed'
           } whitespace-pre-wrap`}
         >
-          {plainText || 'Belum ada isi teks pada bagian ini.'}
+          {plainText || t('immersive.empty')}
         </div>
       </div>
     </div>
@@ -1955,48 +2026,67 @@ export const MacrosModal: React.FC<{
   open: boolean;
   onClose: () => void;
   onRunMacro: (macroId: 'tidy-thesis' | 'clean-spaces' | 'format-quotes' | 'uppercase-headings') => void;
-}> = ({ open, onClose, onRunMacro }) => (
-  <DesktopDialog
-    open={open}
-    title="Makro Pemformatan Otomatis"
-    subtitle="Jalankan rangkaian perintah cepat untuk merapikan naskah dalam satu klik."
-    icon={<Play className="w-5 h-5" />}
-    onClose={onClose}
-    footer={
-      <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold cursor-pointer">
-        Tutup
-      </button>
-    }
-  >
-    <div className="space-y-2 text-xs">
-      {(
-        [
-          ['tidy-thesis', 'Rapikan Paragraf Skripsi (4-4-3-3, TNR 12pt, Spasi 1.5, Justify)', 'Menyetel seluruh tata letak dokumen ke standar skripsi Indonesia.'],
-          ['clean-spaces', 'Bersihkan Spasi & Tab Ganda', 'Menghapus karakter tab dan spasi berlebih di awal paragraf pada bagian aktif.'],
-          ['format-quotes', 'Format Kutipan Blok Akademik', 'Mengubah kutipan panjang pada paragraf terpilih menjadi blok kutipan rapi.'],
-          ['uppercase-headings', 'Kapitalisasi Semua Judul BAB', 'Memastikan seluruh judul BAB utama menggunakan huruf kapital seragam.'],
-        ] as const
-      ).map(([id, label, desc]) => (
-        <div key={id} className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
-          <div>
-            <div className="font-bold">{label}</div>
-            <div className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5">{desc}</div>
+}> = ({ open, onClose, onRunMacro }) => {
+  const { t, pick } = useI18n();
+  return (
+    <DesktopDialog
+      open={open}
+      title={t('macros.title')}
+      subtitle={t('macros.subtitle')}
+      icon={<Play className="w-5 h-5" />}
+      onClose={onClose}
+      footer={
+        <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold cursor-pointer">
+          {t('common.close')}
+        </button>
+      }
+    >
+      <div className="space-y-2 text-xs">
+        {(
+          [
+            [
+              'tidy-thesis',
+              pick('Rapikan Paragraf Skripsi (4-4-3-3, TNR 12pt, Spasi 1.5, Justify)', 'Tidy Thesis Paragraphs (4-4-3-3, TNR 12pt, 1.5 Spacing, Justify)'),
+              pick('Menyetel seluruh tata letak dokumen ke standar skripsi Indonesia.', 'Applies standard Indonesian academic thesis formatting across the document.'),
+            ],
+            [
+              'clean-spaces',
+              pick('Bersihkan Spasi & Tab Ganda', 'Clean Duplicate Spaces & Tabs'),
+              pick('Menghapus karakter tab dan spasi berlebih di awal paragraf pada bagian aktif.', 'Removes redundant leading tabs and extra spaces in the active section.'),
+            ],
+            [
+              'format-quotes',
+              pick('Format Kutipan Blok Akademik', 'Format Academic Block Quotes'),
+              pick('Mengubah kutipan panjang pada paragraf terpilih menjadi blok kutipan rapi.', 'Formats long quotes in the selected paragraph into a clean block quote.'),
+            ],
+            [
+              'uppercase-headings',
+              pick('Kapitalisasi Semua Judul BAB', 'Uppercase All Chapter Headings'),
+              pick('Memastikan seluruh judul BAB utama menggunakan huruf kapital seragam.', 'Ensures all main chapter headings use uniform uppercase letters.'),
+            ],
+          ] as const
+        ).map(([id, label, desc]) => (
+          <div key={id} className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
+            <div>
+              <div className="font-bold">{label}</div>
+              <div className="text-[11px] text-[var(--m3-on-surface-variant)] mt-0.5">{desc}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onRunMacro(id);
+                onClose();
+              }}
+              className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold shrink-0 flex items-center gap-1 cursor-pointer"
+            >
+              <Play className="w-3 h-3" /> {t('macros.run')}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              onRunMacro(id);
-              onClose();
-            }}
-            className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] font-semibold shrink-0 flex items-center gap-1 cursor-pointer"
-          >
-            <Play className="w-3 h-3" /> Jalankan
-          </button>
-        </div>
-      ))}
-    </div>
-  </DesktopDialog>
-);
+        ))}
+      </div>
+    </DesktopDialog>
+  );
+};
 
 /* 17. Document Properties Modal (View -> Properties) */
 export const DocumentPropertiesModal: React.FC<{
@@ -2005,6 +2095,7 @@ export const DocumentPropertiesModal: React.FC<{
   onClose: () => void;
   onSave: (patch: Partial<DocMetadata>) => void;
 }> = ({ open, metadata, onClose, onSave }) => {
+  const { t } = useI18n();
   const [title, setTitle] = useState(metadata.documentTitle);
   const [docType, setDocType] = useState(metadata.documentType);
   const [author, setAuthor] = useState(metadata.authorName);
@@ -2026,8 +2117,8 @@ export const DocumentPropertiesModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Properti Dokumen (Document Properties)"
-      subtitle="Informasi metadata dokumen yang ikut ditulis ke properti file .DOCX."
+      title={t('docProps.title')}
+      subtitle={t('docProps.subtitle')}
       icon={<FileText className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -2038,41 +2129,41 @@ export const DocumentPropertiesModal: React.FC<{
       footer={
         <>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Simpan Properti
+            {t('docProps.save')}
           </button>
         </>
       }
     >
       <div className="space-y-3 text-xs">
         <label className="block space-y-1">
-          <span className="font-semibold">Judul Dokumen</span>
+          <span className="font-semibold">{t('docProps.docTitle')}</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
-            <span className="font-semibold">Penulis</span>
+            <span className="font-semibold">{t('docProps.author')}</span>
             <input value={author} onChange={(e) => setAuthor(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">NIM / ID</span>
+            <span className="font-semibold">{t('docProps.nimId')}</span>
             <input value={nim} onChange={(e) => setNim(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
-            <span className="font-semibold">Jenis / Subjek</span>
+            <span className="font-semibold">{t('docProps.typeSubject')}</span>
             <input value={docType} onChange={(e) => setDocType(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
           <label className="block space-y-1">
-            <span className="font-semibold">Instansi / Universitas</span>
+            <span className="font-semibold">{t('docProps.institution')}</span>
             <input value={university} onChange={(e) => setUniversity(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
           </label>
         </div>
         <label className="block space-y-1">
-          <span className="font-semibold">Kata Kunci (Keywords)</span>
+          <span className="font-semibold">{t('docProps.keywords')}</span>
           <input value={keywords} onChange={(e) => setKeywords(e.target.value)} className="w-full h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] px-3" />
         </label>
       </div>
@@ -2087,6 +2178,7 @@ export const ZoomCustomModal: React.FC<{
   onClose: () => void;
   onApplyZoom: (pct: number) => void;
 }> = ({ open, currentZoom, onClose, onApplyZoom }) => {
+  const { t } = useI18n();
   const [pct, setPct] = useState(currentZoom);
   useEffect(() => {
     if (open) setPct(currentZoom);
@@ -2095,8 +2187,8 @@ export const ZoomCustomModal: React.FC<{
   return (
     <DesktopDialog
       open={open}
-      title="Pengaturan Zoom Kertas"
-      subtitle="Pilih persentase tampilan halaman dari 40% hingga 200%."
+      title={t('zoomModal.title')}
+      subtitle={t('zoomModal.subtitle')}
       icon={<ZoomIn className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={(e) => {
@@ -2107,10 +2199,10 @@ export const ZoomCustomModal: React.FC<{
       footer={
         <>
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-            Batal
+            {t('common.cancel')}
           </button>
           <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Terapkan ({pct}%)
+            {t('zoomModal.apply', { pct })}
           </button>
         </>
       }
@@ -2143,13 +2235,14 @@ export const FeedbackAboutModal: React.FC<{
   onClose: () => void;
   onSubmitted: (msg: string) => void;
 }> = ({ open, mode, onClose, onSubmitted }) => {
+  const { t } = useI18n();
   const [note, setNote] = useState('');
 
   return (
     <DesktopDialog
       open={open}
-      title={mode === 'feedback' ? 'Umpan Balik & Laporkan Bug' : 'Tentang AwanDocs Studio'}
-      subtitle={mode === 'feedback' ? 'Sampaikan masukan atau kendala agar AwanDocs semakin sempurna.' : 'Pengolah dokumen akademik & perkantoran modern berbasis web OpenXML 1:1.'}
+      title={mode === 'feedback' ? t('feedback.title') : t('about.title')}
+      subtitle={mode === 'feedback' ? t('feedback.subtitle') : t('about.subtitle')}
       icon={mode === 'feedback' ? <HelpCircle className="w-5 h-5" /> : <Info className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={
@@ -2157,7 +2250,7 @@ export const FeedbackAboutModal: React.FC<{
           ? (e) => {
               e.preventDefault();
               if (!note.trim()) return;
-              onSubmitted('Terima kasih! Umpan balik Anda telah dicatat secara lokal.');
+              onSubmitted(t('feedback.submittedToast'));
               setNote('');
               onClose();
             }
@@ -2167,15 +2260,15 @@ export const FeedbackAboutModal: React.FC<{
         mode === 'feedback' ? (
           <>
             <button type="button" onClick={onClose} className="m3-tactile h-9 px-4 rounded-full text-xs font-semibold cursor-pointer">
-              Batal
+              {t('common.cancel')}
             </button>
             <button type="submit" className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-              Kirim Umpan Balik
+              {t('feedback.submit')}
             </button>
           </>
         ) : (
           <button type="button" onClick={onClose} className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer">
-            Tutup
+            {t('common.close')}
           </button>
         )
       }
@@ -2185,20 +2278,20 @@ export const FeedbackAboutModal: React.FC<{
           rows={4}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          placeholder="Ceritakan fitur yang diinginkan atau bug yang ditemukan..."
+          placeholder={t('feedback.placeholder')}
           className="w-full rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)] p-3 text-xs"
         />
       ) : (
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-1">
             <div className="font-bold text-sm">AwanDocs Desktop-Class Word Processor</div>
-            <div className="text-[var(--m3-on-surface-variant)]">Versi 2.5 · Material Design 3 · OpenXML 1:1 Engine</div>
+            <div className="text-[var(--m3-on-surface-variant)]">{t('about.version')}</div>
             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold pt-1">
-              <CheckCircle2 className="w-4 h-4" /> Mendukung Impor &amp; Ekspor .DOCX, PDF Cetak, Markdown, dan Offline Storage
+              <CheckCircle2 className="w-4 h-4" /> {t('about.features')}
             </div>
           </div>
           <p className="text-[var(--m3-on-surface-variant)] leading-relaxed">
-            Untuk memasang sebagai aplikasi desktop (PWA), klik ikon Install di bilah alamat browser Chrome/Edge atau gunakan menu Bagikan → Tambah ke Layar Utama di perangkat mobile.
+            {t('about.pwaHint')}
           </p>
         </div>
       )}

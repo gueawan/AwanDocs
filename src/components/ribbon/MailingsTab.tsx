@@ -19,6 +19,7 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import {
   BigBtn,
   MiniBtn,
@@ -35,6 +36,7 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
   openPopover,
   togglePopover,
 }) => {
+  const { t } = useI18n();
   const {
     mailMergeCount,
     mailMergeIndex,
@@ -58,42 +60,42 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
     return (
       <>
         <SimpleBtn
-          title="Mulai Mail Merge"
+          title={t('ribbon.mail.startMergeTitle')}
           active={openPopover === 'startMailMerge'}
           onClick={(e) => togglePopover('startMailMerge', e.currentTarget)}
         >
           <Mail className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Mulai</span>
+          <span>{t('ribbon.mail.startShort')}</span>
           <ChevronDown className="w-3 h-3 opacity-70" />
         </SimpleBtn>
-        <SimpleBtn title="Edit Daftar Penerima" onClick={onOpenMailMergeModal}>
+        <SimpleBtn title={t('ribbon.mail.editRecipientsTitle')} onClick={onOpenMailMergeModal}>
           <Users className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Penerima ({mailMergeCount})</span>
+          <span>{t('ribbon.mail.recipientsCount', { count: mailMergeCount })}</span>
         </SimpleBtn>
         <SimpleBtn
-          title="Sisipkan Field Mail Merge"
+          title={t('ribbon.mail.insertFieldTitle')}
           active={openPopover === 'mergeField'}
           onClick={(e) => togglePopover('mergeField', e.currentTarget)}
         >
           <PlusIcon />
-          <span>Bidang</span>
+          <span>{t('ribbon.mail.fieldShort')}</span>
         </SimpleBtn>
         <SimpleDivider />
-        <SimpleBtn title="Pratinjau Hasil" active={mailMergePreview} onClick={onToggleMailMergePreview}>
+        <SimpleBtn title={t('ribbon.mail.previewTitle')} active={mailMergePreview} onClick={onToggleMailMergePreview}>
           <Eye className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Pratinjau</span>
+          <span>{t('ribbon.mail.preview')}</span>
         </SimpleBtn>
-        <SimpleBtn title="Cari Penerima" onClick={() => onOpenFindRecipient?.()}>
+        <SimpleBtn title={t('ribbon.mail.findRecipientTitle')} onClick={() => onOpenFindRecipient?.()}>
           <Search className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Cari</span>
+          <span>{t('ribbon.mail.findShort')}</span>
         </SimpleBtn>
         <SimpleBtn
-          title="Selesai & Gabungkan (Generate, Cetak PDF, Ekspor .DOCX Massal)"
+          title={t('ribbon.mail.finishMergeTitle')}
           active={openPopover === 'finishMerge'}
           onClick={(e) => togglePopover('finishMerge', e.currentTarget)}
         >
           <Send className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
-          <span>Selesai</span>
+          <span>{t('ribbon.mail.finishShort')}</span>
           <ChevronDown className="w-3 h-3 opacity-70" />
         </SimpleBtn>
       </>
@@ -102,57 +104,57 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
 
   return (
     <>
-      <RibbonGroup label="Buat">
+      <RibbonGroup label={t('ribbon.group.create')}>
         <BigBtn
-          title="Buat Amplop Surat Resmi"
-          label="Amplop"
+          title={t('ribbon.mail.envelopesTitle')}
+          label={t('ribbon.mail.envelopes')}
           icon={<Mail className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onOpenEnvelopeLabel?.('envelope')}
         />
         <BigBtn
-          title="Buat Lembar Label Alamat"
-          label="Label"
+          title={t('ribbon.mail.labelsTitle')}
+          label={t('ribbon.mail.labels')}
           icon={<Tag className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onOpenEnvelopeLabel?.('label')}
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Mulai Mail Merge">
+      <RibbonGroup label={t('ribbon.group.startMailMerge')}>
         <BigBtn
-          title="Pilih Jenis Dokumen Mail Merge (Surat, Amplop, Label, Direktori)"
-          label="Mulai Merge"
+          title={t('ribbon.mail.startMergeTitle')}
+          label={t('ribbon.mail.startMerge')}
           hasChevron
           active={openPopover === 'startMailMerge'}
           icon={<FileSpreadsheet className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={(e) => togglePopover('startMailMerge', e.currentTarget)}
         />
         <BigBtn
-          title="Pilih Sumber Data Penerima (Ketik Daftar Baru atau Impor .CSV/.JSON)"
-          label="Penerima"
+          title={t('ribbon.mail.recipientsTitle')}
+          label={t('ribbon.mail.recipients')}
           hasChevron
           active={openPopover === 'selectRecipients'}
           icon={<Users className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={(e) => togglePopover('selectRecipients', e.currentTarget)}
         />
         <BigBtn
-          title="Edit & Kelola Daftar Penerima Aktif"
-          label={`Edit (${mailMergeCount})`}
+          title={t('ribbon.mail.editRecipientsTitle')}
+          label={t('ribbon.mail.editRecipients', { count: mailMergeCount })}
           icon={<UserCheck className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={onOpenMailMergeModal}
         />
       </RibbonGroup>
 
-      <RibbonGroup label="Tulis & Sisipkan Bidang">
+      <RibbonGroup label={t('ribbon.group.writeInsertFields')}>
         <BigBtn
-          title="Sorot Semua Bidang Mail Merge ({{...}}) di Kertas"
-          label="Sorot Bidang"
+          title={t('ribbon.mail.highlightFieldsTitle')}
+          label={t('ribbon.mail.highlightFields')}
           active={Boolean(highlightMergeFields)}
           icon={<Highlighter className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={() => onHighlightMergeFields?.()}
         />
         <BigBtn
-          title="Sisipkan Bidang Data Penerima (Insert Merge Field)"
-          label="Sisip Bidang"
+          title={t('ribbon.mail.insertFieldTitle')}
+          label={t('ribbon.mail.insertField')}
           hasChevron
           active={openPopover === 'mergeField'}
           icon={<Tag className="w-5 h-5 text-[var(--m3-primary)]" />}
@@ -160,44 +162,44 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
         />
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Sisipkan Blok Alamat Tujuan Otomatis"
-            label="Blok Alamat"
+            title={t('ribbon.mail.addressBlockTitle')}
+            label={t('ribbon.mail.addressBlock')}
             icon={<Mail className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onInsertAddressBlock?.()}
           />
           <StackBtn
-            title="Sisipkan Baris Salam Pembuka Otomatis"
-            label="Baris Salam"
+            title={t('ribbon.mail.greetingLineTitle')}
+            label={t('ribbon.mail.greetingLine')}
             icon={<Users className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onInsertGreetingLine?.()}
           />
           <StackBtn
-            title="Sisipkan Aturan Kondisi (If...Then...Else)"
-            label="Aturan (Rules)"
+            title={t('ribbon.mail.rulesTitle')}
+            label={t('ribbon.mail.rules')}
             icon={<Settings className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenEnvelopeLabel?.('rules')}
           />
         </div>
         <div className="flex flex-col gap-[1px] justify-center">
           <StackBtn
-            title="Cocokkan Nama Bidang Surat dengan Kolom Data"
-            label="Cocokkan"
+            title={t('ribbon.mail.matchFieldsTitle')}
+            label={t('ribbon.mail.matchFields')}
             icon={<Link2 className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenMatchFields?.()}
           />
           <StackBtn
-            title="Salin Format Sel Label Pertama ke Seluruh Label"
-            label="Perbarui Label"
+            title={t('ribbon.mail.updateLabelsTitle')}
+            label={t('ribbon.mail.updateLabels')}
             icon={<RefreshCw className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onUpdateAllLabels?.()}
           />
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Pratinjau Hasil">
+      <RibbonGroup label={t('ribbon.group.previewResults')}>
         <BigBtn
-          title="Aktifkan / Matikan Pratinjau Hasil Mail Merge di Kertas"
-          label="Pratinjau"
+          title={t('ribbon.mail.previewTitle')}
+          label={t('ribbon.mail.preview')}
           active={mailMergePreview}
           icon={<Eye className="w-5 h-5 text-[var(--m3-primary)]" />}
           onClick={onToggleMailMergePreview}
@@ -205,14 +207,14 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
         <div className="flex flex-col gap-[2px] justify-center">
           <div className="flex items-center gap-0.5 h-[22px]">
             <MiniBtn
-              title="Penerima Pertama"
+              title={t('ribbon.mail.firstRecipient')}
               onClick={() => onNavigateMailMerge('first')}
               className="h-5 min-w-5 px-0.5"
             >
               <ChevronsLeft className="w-3 h-3" />
             </MiniBtn>
             <MiniBtn
-              title="Penerima Sebelumnya"
+              title={t('ribbon.mail.prevRecipient')}
               onClick={() => onNavigateMailMerge('prev')}
               className="h-5 min-w-5 px-0.5"
             >
@@ -222,7 +224,7 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
               type="number"
               min={1}
               max={Math.max(1, mailMergeCount)}
-              aria-label="Nomor urut penerima Mail Merge"
+              aria-label={t('ribbon.mail.recipientIndexAria')}
               value={mailMergeCount > 0 ? mailMergeIndex + 1 : 0}
               onChange={(e) => {
                 const n = parseInt(e.target.value, 10);
@@ -236,14 +238,14 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
               /{mailMergeCount}
             </span>
             <MiniBtn
-              title="Penerima Berikutnya"
+              title={t('ribbon.mail.nextRecipient')}
               onClick={() => onNavigateMailMerge('next')}
               className="h-5 min-w-5 px-0.5"
             >
               <ChevronRight className="w-3 h-3" />
             </MiniBtn>
             <MiniBtn
-              title="Penerima Terakhir"
+              title={t('ribbon.mail.lastRecipient')}
               onClick={() => onNavigateMailMerge('last')}
               className="h-5 min-w-5 px-0.5"
             >
@@ -251,24 +253,24 @@ export const MailingsTab: React.FC<RibbonTabRuntimeProps> = ({
             </MiniBtn>
           </div>
           <StackBtn
-            title="Cari Penerima Berdasarkan Nama, NIM, atau Prodi"
-            label="Cari Penerima"
+            title={t('ribbon.mail.findRecipientTitle')}
+            label={t('ribbon.mail.findRecipient')}
             icon={<Search className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenFindRecipient?.()}
           />
           <StackBtn
-            title="Periksa Kesalahan Nama Bidang Mail Merge"
-            label="Cek Kesalahan"
+            title={t('ribbon.mail.checkErrorsTitle')}
+            label={t('ribbon.mail.checkErrors')}
             icon={<CheckSquare className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
             onClick={() => onCheckMailMergeErrors?.()}
           />
         </div>
       </RibbonGroup>
 
-      <RibbonGroup label="Selesai">
+      <RibbonGroup label={t('ribbon.group.finish')}>
         <BigBtn
-          title="Selesai & Gabungkan (Generate Semua Halaman, Cetak/PDF Massal, Ekspor .DOCX Massal)"
-          label="Selesai & Gabung"
+          title={t('ribbon.mail.finishMergeTitle')}
+          label={t('ribbon.mail.finishMerge')}
           primary
           hasChevron
           active={openPopover === 'finishMerge'}

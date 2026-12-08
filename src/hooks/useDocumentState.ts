@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createDocumentFromTemplate } from '../data/templates';
+import { useI18n } from '../i18n';
 import {
   AwanDocument,
   DocMetadata,
@@ -55,14 +56,19 @@ export function useDocumentState() {
     return createDocumentFromTemplate('skripsi');
   }, 80);
 
+  const { t } = useI18n();
   const [activeSectionId, setActiveSectionId] = useState<string>(
     () => doc.sections[0]?.id || 'cover'
   );
   const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [lastSavedLabel, setLastSavedLabel] = useState<string>('Tersimpan otomatis');
+  const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
   const [storedDocuments, setStoredDocuments] = useState<StoredDocumentSummary[]>([]);
   const hydratedFromIdbRef = useRef<boolean>(false);
   const initialDocRef = useRef<AwanDocument>(doc);
+
+  const lastSavedLabel = lastSavedTime
+    ? t('save.savedAt', { time: lastSavedTime })
+    : t('save.autoSaved');
 
   const refreshStoredDocuments = useCallback(async () => {
     try {
@@ -107,7 +113,7 @@ export function useDocumentState() {
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
-          setLastSavedLabel(`Tersimpan · ${hh}:${mm}`);
+          setLastSavedTime(`${hh}:${mm}`);
           setIsSaving(false);
         });
     }, 500);

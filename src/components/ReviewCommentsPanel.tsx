@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, MessageSquarePlus, RotateCcw, Trash2, X } from 'lucide-react';
 import { DocSection, ReviewComment } from '../types/document';
+import { useI18n } from '../i18n';
 
 interface ReviewCommentsPanelProps {
   open: boolean;
@@ -29,9 +30,10 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
   onDeleteComment,
   onJumpToSection,
 }) => {
+  const { t, locale } = useI18n();
   const [filterScope, setFilterScope] = useState<'section' | 'all'>('all');
   const [draftText, setDraftText] = useState('');
-  const [authorName, setAuthorName] = useState(defaultAuthor || 'Peninjau');
+  const [authorName, setAuthorName] = useState(defaultAuthor || '');
 
   if (!open) return null;
 
@@ -49,7 +51,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
     if (!clean) return;
     onAddComment({
       sectionId: activeSectionId,
-      author: authorName.trim() || defaultAuthor || 'Peninjau',
+      author: authorName.trim() || defaultAuthor || t('comments.defaultAuthor'),
       text: clean,
       quote: selectedQuote.trim() || undefined,
     });
@@ -64,23 +66,23 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
         aria-hidden="true"
       />
       <aside
-        aria-label="Panel Komentar Revisi"
+        aria-label={t('comments.panelAria')}
         className="no-print m3-slide-in-right fixed lg:static inset-y-0 right-0 z-40 lg:z-20 w-80 max-w-[92vw] shrink-0 bg-[var(--m3-surface)] border-l border-[var(--m3-outline-variant)] flex flex-col overflow-hidden shadow-xl lg:shadow-none"
       >
       {/* Panel Header */}
       <div className="px-4 py-3 bg-[var(--m3-surface-container-low)] border-b border-[var(--m3-outline-variant)] flex items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="text-[13px] font-bold text-[var(--m3-on-surface)] tracking-tight">
-            Komentar Revisi
+            {t('comments.title')}
           </h2>
           <p className="text-[11px] text-[var(--m3-on-surface-variant)] tabular-nums">
-            {unresolvedCount} terbuka · {comments.length} total
+            {t('comments.summary', { open: unresolvedCount, total: comments.length })}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Tutup Panel Komentar Revisi"
+          aria-label={t('comments.closeAria')}
           className="m3-tactile h-11 w-11 sm:h-8 sm:w-8 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
         >
           <X className="w-4 h-4" />
@@ -99,7 +101,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
               : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)]'
           }`}
         >
-          Semua ({comments.length})
+          {t('comments.filterAll', { count: comments.length })}
         </button>
         <button
           type="button"
@@ -111,7 +113,9 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
               : 'bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)]'
           }`}
         >
-          Bagian Ini ({comments.filter((c) => c.sectionId === activeSectionId).length})
+          {t('comments.filterSection', {
+            count: comments.filter((c) => c.sectionId === activeSectionId).length,
+          })}
         </button>
       </div>
 
@@ -125,14 +129,14 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
             htmlFor="review-comment-author"
             className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)]"
           >
-            Nama Peninjau
+            {t('comments.authorLabel')}
           </label>
           <input
             id="review-comment-author"
             type="text"
             value={authorName}
             onChange={(e) => setAuthorName(e.target.value)}
-            placeholder="Dosen Pembimbing / Peninjau"
+            placeholder={t('comments.authorPlaceholder')}
             className="h-9 sm:h-8 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
         </div>
@@ -148,14 +152,16 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
             htmlFor="review-comment-input"
             className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)]"
           >
-            Catatan Revisi ({sectionTitleMap.get(activeSectionId) || 'Bagian Aktif'})
+            {t('comments.noteLabel', {
+              section: sectionTitleMap.get(activeSectionId) || t('comments.activeSection'),
+            })}
           </label>
           <textarea
             id="review-comment-input"
             rows={2}
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
-            placeholder="Tulis catatan revisi atau saran perbaikan..."
+            placeholder={t('comments.notePlaceholder')}
             className="w-full rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] px-2.5 py-2 text-xs text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35 resize-none"
           />
         </div>
@@ -166,7 +172,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
           className="m3-tactile w-full h-11 sm:h-8 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] disabled:opacity-45 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <MessageSquarePlus className="w-3.5 h-3.5" />
-          Tambahkan Komentar
+          {t('comments.addBtn')}
         </button>
       </form>
 
@@ -175,16 +181,16 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
         {visibleComments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-4 text-center">
             <p className="text-xs font-semibold text-[var(--m3-on-surface)]">
-              Belum ada komentar revisi
+              {t('comments.emptyTitle')}
             </p>
             <p className="text-[11px] text-[var(--m3-on-surface-variant)] mt-1">
-              Blok teks di kertas atau langsung tulis catatan di formulir atas untuk menambahkan komentar.
+              {t('comments.emptyDesc')}
             </p>
           </div>
         ) : (
           visibleComments.map((comment) => {
-            const secTitle = sectionTitleMap.get(comment.sectionId) || 'Bagian Dokumen';
-            const timeLabel = new Date(comment.createdAt).toLocaleTimeString('id-ID', {
+            const secTitle = sectionTitleMap.get(comment.sectionId) || t('comments.docSection');
+            const timeLabel = new Date(comment.createdAt).toLocaleTimeString(locale, {
               hour: '2-digit',
               minute: '2-digit',
             });
@@ -213,7 +219,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
                   </div>
                   {comment.resolved && (
                     <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] shrink-0">
-                      Selesai
+                      {t('comments.resolvedBadge')}
                     </span>
                   )}
                 </div>
@@ -237,19 +243,19 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
                     {comment.resolved ? (
                       <>
                         <RotateCcw className="w-3 h-3" />
-                        Buka Lagi
+                        {t('comments.reopen')}
                       </>
                     ) : (
                       <>
                         <CheckCircle2 className="w-3 h-3 text-[var(--m3-primary)]" />
-                        Selesaikan
+                        {t('comments.resolve')}
                       </>
                     )}
                   </button>
                   <button
                     type="button"
                     onClick={() => onDeleteComment(comment.id)}
-                    aria-label="Hapus Komentar"
+                    aria-label={t('comments.deleteAria')}
                     className="m3-tactile h-11 w-11 sm:h-7 sm:w-7 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60 text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 flex items-center justify-center cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

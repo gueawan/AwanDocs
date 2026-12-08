@@ -6,6 +6,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type SmartArtCategoryId =
   | 'all'
@@ -817,6 +818,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [category, setCategory] = useState<SmartArtCategoryId>('all');
   const [selectedLayoutId, setSelectedLayoutId] = useState<SmartArtLayoutId>('proc-basic');
   const [palette, setPalette] = useState<string>('ocean');
@@ -888,12 +890,25 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
     onClose();
   };
 
+  const smartArtCatEn: Record<SmartArtCategoryId, string> = {
+    all: 'All',
+    list: 'List',
+    process: 'Process',
+    cycle: 'Cycle',
+    hierarchy: 'Hierarchy',
+    relationship: 'Relationship',
+    matrix: 'Matrix',
+    pyramid: 'Pyramid',
+    timeline: 'Timeline',
+    textcard: 'Text Cards',
+  };
+
   return (
     <div
       className="no-print fixed inset-0 z-50 p-3 sm:p-4 flex items-center justify-center bg-black/45"
       role="dialog"
       aria-modal="true"
-      aria-label="Pilih Grafik SmartArt"
+      aria-label={t('smartart.aria')}
     >
       <form
         onSubmit={handleSubmit}
@@ -907,17 +922,17 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold">
-                {initialConfig ? 'Edit Grafik SmartArt' : 'Pilih Grafik SmartArt (Choose a SmartArt Graphic)'}
+                {initialConfig ? t('smartart.titleEdit') : t('smartart.titleNew')}
               </h3>
               <p className="text-xs text-[var(--m3-on-surface-variant)] truncate">
-                27 variasi diagram vektor tajam dalam 9 kategori, siap sunting teks &amp; ekspor ke Word.
+                {t('smartart.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog SmartArt"
+            aria-label={t('smartart.closeAria')}
             className="m3-tactile h-9 w-9 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
@@ -928,7 +943,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
         <div className="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
           {/* Panel 1 (Left): Categories */}
           <nav
-            aria-label="Kategori SmartArt"
+            aria-label={t('smartart.categoriesAria')}
             className="md:w-[172px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-2 flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto no-scrollbar"
           >
             {SMARTART_CATEGORIES.map((cat) => {
@@ -950,7 +965,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                       : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] hover:text-[var(--m3-on-surface)]'
                   }`}
                 >
-                  {cat.label}
+                  {pick(cat.label, smartArtCatEn[cat.id] || cat.label)}
                 </button>
               );
             })}
@@ -959,7 +974,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
           {/* Panel 2 (Middle): Visual Thumbnail Grid */}
           <div className="md:w-[340px] lg:w-[368px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--m3-outline-variant)] p-3 overflow-y-auto max-h-[210px] md:max-h-none">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-0.5 mb-2">
-              Pilih Desain ({filteredLayouts.length} Layout)
+              {t('smartart.chooseDesign', { count: filteredLayouts.length })}
             </div>
             <div className="grid grid-cols-3 gap-2">
               {filteredLayouts.map((layout) => {
@@ -999,7 +1014,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
             <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-white p-2.5 text-center">
               <img
                 src={previewUrl}
-                alt={`Pratinjau ${selectedLayout.name}`}
+                alt={t('smartart.previewAlt', { name: selectedLayout.name })}
                 className="w-full max-h-[168px] mx-auto object-contain"
               />
             </div>
@@ -1014,7 +1029,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
             {/* SmartArt Color Palette Picker */}
             <div>
               <div className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">
-                Palet Warna SmartArt
+                {t('smartart.paletteHeading')}
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {SMARTART_PALETTES.map((p) => {
@@ -1051,16 +1066,16 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                   className="m3-tactile text-xs font-bold text-[var(--m3-primary)] flex items-center gap-1.5 cursor-pointer"
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>{editNodesOpen ? 'Sembunyikan Editor Teks Node' : `Edit Teks Node (${nodes.length} poin)`}</span>
+                  <span>{editNodesOpen ? t('smartart.hideNodeEditor') : t('smartart.editNodes', { count: nodes.length })}</span>
                 </button>
                 {editNodesOpen && (
                   <button
                     type="button"
                     disabled={nodes.length >= 8}
-                    onClick={() => setNodes((prev) => [...prev, `Poin ${prev.length + 1}`])}
+                    onClick={() => setNodes((prev) => [...prev, t('smartart.nodePlaceholder', { index: prev.length + 1 })])}
                     className="m3-tactile h-7 px-2.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-semibold flex items-center gap-1 disabled:opacity-40 cursor-pointer"
                   >
-                    <Plus className="w-3 h-3" /> Tambah
+                    <Plus className="w-3 h-3" /> {t('common.add')}
                   </button>
                 )}
               </div>
@@ -1074,7 +1089,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                       </span>
                       <input
                         type="text"
-                        aria-label={`Teks node ${idx + 1}`}
+                        aria-label={t('smartart.nodeAria', { index: idx + 1 })}
                         value={nodeText}
                         onChange={(e) =>
                           setNodes((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))
@@ -1085,7 +1100,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                         type="button"
                         disabled={nodes.length <= 2}
                         onClick={() => setNodes((prev) => prev.filter((_, i) => i !== idx))}
-                        aria-label={`Hapus node ${idx + 1}`}
+                        aria-label={t('smartart.deleteNodeAria', { index: idx + 1 })}
                         className="h-8 w-8 rounded-lg flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:text-red-600 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1094,14 +1109,14 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
                   ))}
                   <div className="pt-1.5">
                     <label htmlFor="smartart-cap-new" className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)] block mb-1">
-                      Keterangan Gambar Opsional ({suggestedPrefix})
+                      {t('smartart.captionLabel', { prefix: suggestedPrefix })}
                     </label>
                     <input
                       id="smartart-cap-new"
                       type="text"
                       value={caption}
                       onChange={(e) => setCaption(e.target.value)}
-                      placeholder="Kosongkan jika tanpa caption..."
+                      placeholder={t('smartart.captionPlaceholder')}
                       className="w-full h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-[var(--m3-on-surface)] px-2.5 text-xs"
                     />
                   </div>
@@ -1114,7 +1129,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
         {/* Fixed Footer */}
         <div className="shrink-0 px-5 py-3 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-between gap-2">
           <span className="text-[11px] text-[var(--m3-on-surface-variant)] hidden sm:inline">
-            Klik ganda SmartArt di kertas kapan saja untuk mengedit node atau mengubah layout.
+            {t('smartart.footerHint')}
           </span>
           <div className="flex items-center gap-2 ml-auto">
             <button
@@ -1122,14 +1137,14 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
               onClick={onClose}
               className="m3-tactile h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
             >
-              Batal
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="m3-tactile h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Network className="w-4 h-4" />
-              {initialConfig ? 'Perbarui SmartArt' : 'OK, Sisipkan SmartArt'}
+              {initialConfig ? t('smartart.updateBtn') : t('smartart.insertBtn')}
             </button>
           </div>
         </div>

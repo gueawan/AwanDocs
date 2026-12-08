@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useI18n } from '../i18n';
 import type { PageSetupConfig, RulerTabStop, TabStopAlignment } from '../types/document';
 import { getPaperDimensionsMm } from '../utils/documentLogic';
 import { formatLengthFromCm, MeasurementUnit } from '../utils/appOptions';
@@ -80,6 +81,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
   onGuideChange,
   onOpenPageSetup,
 }) => {
+  const { pick } = useI18n();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const dragRef = useRef<DragKind | null>(null);
@@ -177,7 +179,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: nextLeft * 10,
-          title: 'Margin Kiri',
+          title: pick('Margin Kiri', 'Left Margin'),
           label: formatLengthFromCm(nextLeft, measurementUnit),
         });
       } else if (active.type === 'margin-right') {
@@ -187,7 +189,7 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (totalCm - nextRight) * 10,
-          title: 'Margin Kanan',
+          title: pick('Margin Kanan', 'Right Margin'),
           label: formatLengthFromCm(nextRight, measurementUnit),
         });
       } else if (active.type === 'first-line') {
@@ -265,14 +267,14 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         }
         const tabTitle =
           active.alignment === 'center'
-            ? 'Tab Tengah'
+            ? pick('Tab Tengah', 'Center Tab')
             : active.alignment === 'right'
-              ? 'Tab Kanan'
-              : 'Tab Kiri';
+              ? pick('Tab Kanan', 'Right Tab')
+              : pick('Tab Kiri', 'Left Tab');
         onGuideChange?.({
           axis: 'vertical',
           positionMm: (leftMarginCm + relToMargin) * 10,
-          title: pulledOut ? 'Lepas untuk Hapus Tab' : tabTitle,
+          title: pulledOut ? pick('Lepas untuk Hapus Tab', 'Release to Remove Tab') : tabTitle,
           label: formatLengthFromCm(relToMargin, measurementUnit),
         });
       }
@@ -332,7 +334,10 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
   return (
     <div
       role="region"
-      aria-label={`Penggaris Horizontal (${pageSetup.paperSize} ${orientation}, margin kiri ${leftMarginCm} cm, kanan ${rightMarginCm} cm)`}
+      aria-label={pick(
+        `Penggaris Horizontal (${pageSetup.paperSize} ${orientation}, margin kiri ${leftMarginCm} cm, kanan ${rightMarginCm} cm)`,
+        `Horizontal Ruler (${pageSetup.paperSize} ${orientation}, left margin ${leftMarginCm} cm, right ${rightMarginCm} cm)`
+      )}
       className="no-print select-none shrink-0"
       style={{ width: `${dim.widthMm}mm` }}
     >
@@ -346,7 +351,10 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
             onOpenPageSetup();
           }
         }}
-        title="Klik area putih untuk tambah Tab Stop · Seret segitiga/margin (tahan Alt untuk presisi bebas)"
+        title={pick(
+          'Klik area putih untuk tambah Tab Stop · Seret segitiga/margin (tahan Alt untuk presisi bebas)',
+          'Click white area to add Tab Stop · Drag triangles/margins (hold Alt for free precision)'
+        )}
         className="relative w-full h-7 box-border rounded-sm bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] cursor-pointer overflow-visible"
       >
         {/* Left margin shaded zone */}
@@ -390,9 +398,12 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="Margin Kiri"
+          aria-label={pick('Margin Kiri', 'Left Margin')}
           aria-valuenow={leftMarginCm}
-          title={`Margin Kiri (${formatLengthFromCm(leftMarginCm, measurementUnit)}) - seret untuk ubah`}
+          title={pick(
+            `Margin Kiri (${formatLengthFromCm(leftMarginCm, measurementUnit)}) - seret untuk ubah`,
+            `Left Margin (${formatLengthFromCm(leftMarginCm, measurementUnit)}) - drag to adjust`
+          )}
           onPointerDown={(e) => startDrag({ type: 'margin-left' }, e)}
           style={{ left: `${leftPct}%` }}
           className="absolute inset-y-0 -translate-x-[75%] w-3 cursor-ew-resize z-20 hover:bg-[var(--m3-primary)]/20"
@@ -402,9 +413,12 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
         <div
           data-ruler-handle="true"
           role="slider"
-          aria-label="Margin Kanan"
+          aria-label={pick('Margin Kanan', 'Right Margin')}
           aria-valuenow={rightMarginCm}
-          title={`Margin Kanan (${formatLengthFromCm(rightMarginCm, measurementUnit)}) - seret untuk ubah`}
+          title={pick(
+            `Margin Kanan (${formatLengthFromCm(rightMarginCm, measurementUnit)}) - seret untuk ubah`,
+            `Right Margin (${formatLengthFromCm(rightMarginCm, measurementUnit)}) - drag to adjust`
+          )}
           onPointerDown={(e) => startDrag({ type: 'margin-right' }, e)}
           style={{ right: `${rightPct}%` }}
           className="absolute inset-y-0 translate-x-[75%] w-3 cursor-ew-resize z-20 hover:bg-[var(--m3-primary)]/20"
@@ -419,7 +433,10 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
             <div
               key={ts.id}
               data-ruler-handle="true"
-              title={`Tab ${ts.alignment === 'center' ? 'Tengah' : ts.alignment === 'right' ? 'Kanan' : 'Kiri'} (${formatLengthFromCm(ts.positionCm, measurementUnit)}) - seret geser, tarik ke bawah untuk hapus`}
+              title={pick(
+                `Tab ${ts.alignment === 'center' ? 'Tengah' : ts.alignment === 'right' ? 'Kanan' : 'Kiri'} (${formatLengthFromCm(ts.positionCm, measurementUnit)}) - seret geser, tarik ke bawah untuk hapus`,
+                `${ts.alignment === 'center' ? 'Center' : ts.alignment === 'right' ? 'Right' : 'Left'} Tab (${formatLengthFromCm(ts.positionCm, measurementUnit)}) - drag to move, pull down to remove`
+              )}
               onPointerDown={(e) =>
                 startDrag({ type: 'tab-stop', tabId: ts.id, alignment: ts.alignment }, e)
               }
@@ -473,7 +490,10 @@ export const HorizontalRuler: React.FC<HorizontalRulerProps> = React.memo(({
           role="slider"
           aria-label="Left Indent"
           aria-valuenow={paraLeftCm}
-          title={`Left Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - geser baris pertama & hanging bersamaan`}
+          title={pick(
+            `Left Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - geser baris pertama & hanging bersamaan`,
+            `Left Indent (${formatLengthFromCm(paraLeftCm, measurementUnit)}) - move first-line & hanging indent together`
+          )}
           onPointerDown={(e) => startDrag({ type: 'left-indent', preservedDeltaCm: paraFirstDeltaCm }, e)}
           style={{ left: `${hangingPct}%` }}
           className="absolute -bottom-[2px] -translate-x-1/2 w-3.5 h-2 flex items-center justify-center cursor-ew-resize z-30 group"

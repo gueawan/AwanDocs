@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Eye, FileText, Ruler } from 'lucide-react';
 import type { RibbonTab } from '../types/document';
+import { useI18n, type TranslationKey } from '../i18n';
 import {
   PopoverKind,
   RIBBON_FONT_SIZES,
@@ -37,20 +38,21 @@ export type {
   WordRibbonProps,
 } from './ribbon/RibbonControls';
 
-const RIBBON_TABS: Array<{ id: RibbonTab; label: string; isFile?: boolean }> = [
-  { id: 'file', label: 'File', isFile: true },
-  { id: 'home', label: 'Beranda' },
-  { id: 'insert', label: 'Sisipkan' },
-  { id: 'design', label: 'Desain' },
-  { id: 'layout', label: 'Tata Letak' },
-  { id: 'references', label: 'Referensi' },
-  { id: 'mailings', label: 'Surat' },
-  { id: 'review', label: 'Tinjauan' },
-  { id: 'view', label: 'Tampilan' },
-  { id: 'help', label: 'Bantuan' },
+const RIBBON_TABS: Array<{ id: RibbonTab; labelKey: TranslationKey; isFile?: boolean }> = [
+  { id: 'file', labelKey: 'ribbon.tab.file', isFile: true },
+  { id: 'home', labelKey: 'ribbon.tab.home' },
+  { id: 'insert', labelKey: 'ribbon.tab.insert' },
+  { id: 'design', labelKey: 'ribbon.tab.design' },
+  { id: 'layout', labelKey: 'ribbon.tab.layout' },
+  { id: 'references', labelKey: 'ribbon.tab.references' },
+  { id: 'mailings', labelKey: 'ribbon.tab.mailings' },
+  { id: 'review', labelKey: 'ribbon.tab.review' },
+  { id: 'view', labelKey: 'ribbon.tab.view' },
+  { id: 'help', labelKey: 'ribbon.tab.help' },
 ];
 
 export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
+  const { t } = useI18n();
   const {
     activeTab,
     onSelectTab,
@@ -181,7 +183,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
       <div className="px-3 sm:px-4 h-9 flex items-center justify-between gap-2 border-b border-[var(--m3-outline-variant)]/70 min-w-0">
         <div
           role="tablist"
-          aria-label="Tab Ribbon Editor"
+          aria-label={t('ribbonChrome.tablistAria')}
           className="flex items-center gap-0.5 min-w-0 flex-1 overflow-x-auto no-scrollbar h-full px-0.5"
         >
           {RIBBON_TABS.filter((tab) => {
@@ -212,7 +214,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
                       : 'text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container-low)]'
                 }`}
               >
-                {tab.label}
+                {t(tab.labelKey)}
                 {isActive && !tab.isFile && (
                   <span
                     aria-hidden="true"
@@ -230,7 +232,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
               type="button"
               onClick={() => onChangeViewMode('single')}
               aria-pressed={viewMode === 'single'}
-              title="Tampilkan halaman bagian aktif saja"
+              title={t('ribbonChrome.viewSingleTitle')}
               className={`m3-tactile h-6 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
                 viewMode === 'single'
                   ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
@@ -238,13 +240,13 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
               }`}
             >
               <FileText className="w-3 h-3" />
-              <span>Fokus</span>
+              <span>{t('ribbonChrome.viewSingle')}</span>
             </button>
             <button
               type="button"
               onClick={() => onChangeViewMode('all')}
               aria-pressed={viewMode === 'all'}
-              title="Tampilkan seluruh halaman dokumen"
+              title={t('ribbonChrome.viewAllTitle')}
               className={`m3-tactile h-6 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
                 viewMode === 'all'
                   ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
@@ -252,14 +254,14 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
               }`}
             >
               <Eye className="w-3 h-3" />
-              <span>Semua</span>
+              <span>{t('ribbonChrome.viewAll')}</span>
             </button>
             <span aria-hidden="true" className="w-px h-3.5 bg-[var(--m3-outline-variant)] mx-0.5" />
             <button
               type="button"
               onClick={onToggleRulers}
               aria-pressed={showRulers}
-              title="Tampilkan / Sembunyikan Penggaris (Ruler)"
+              title={t('ribbonChrome.rulersTitle')}
               className={`m3-tactile h-6 px-2.5 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer ${
                 showRulers
                   ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
@@ -267,7 +269,7 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
               }`}
             >
               <Ruler className="w-3 h-3" />
-              <span>Penggaris</span>
+              <span>{t('ribbonChrome.rulers')}</span>
             </button>
           </div>
         </div>
@@ -278,7 +280,12 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
         <div
           key={`${activeTab}-${isClassic ? 'classic' : 'simple'}`}
           role="toolbar"
-          aria-label={`Toolbar ${RIBBON_TABS.find((t) => t.id === activeTab)?.label || ''}`}
+          aria-label={t('ribbonChrome.toolbarAria', {
+            tab: (() => {
+              const found = RIBBON_TABS.find((tab) => tab.id === activeTab);
+              return found ? t(found.labelKey) : '';
+            })(),
+          })}
           className={`m3-ribbon-enter flex-1 min-w-0 px-3 sm:px-4 flex flex-nowrap overflow-x-auto no-scrollbar ${
             isClassic ? 'h-auto min-h-[108px] pt-2 pb-2 items-stretch gap-0' : 'h-12 py-1 items-center gap-1'
           }`}
@@ -302,13 +309,13 @@ export const WordRibbon: React.FC<WordRibbonProps> = React.memo((props) => {
               onClick={toggleRibbonMode}
               title={
                 desktopRibbonMode === 'classic'
-                  ? 'Ringkas Ribbon ke Mode 1 Baris'
-                  : 'Buka Ribbon Klasik (2-3 Baris Bertumpuk)'
+                  ? t('ribbonChrome.collapseTitle')
+                  : t('ribbonChrome.expandTitle')
               }
               aria-label={
                 desktopRibbonMode === 'classic'
-                  ? 'Ubah ke Ribbon Ringkas 1 Baris'
-                  : 'Ubah ke Ribbon Klasik 2-3 Baris'
+                  ? t('ribbonChrome.collapseAria')
+                  : t('ribbonChrome.expandAria')
               }
               className="m3-tactile h-6 w-6 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] hover:bg-[var(--m3-secondary-container)] hover:text-[var(--m3-on-secondary-container)] text-[var(--m3-on-surface-variant)] flex items-center justify-center shadow-xs cursor-pointer"
             >

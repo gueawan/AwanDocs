@@ -10,6 +10,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 import { CaptionEntry, DocMetadata, DocSection } from '../../types/document';
 export {
   buildDrawingCanvasHtml,
@@ -138,6 +139,7 @@ const BuilderModalFrame: React.FC<BuilderModalFrameProps> = ({
     return () => document.removeEventListener('keydown', onEsc);
   }, [open, onClose]);
 
+  const { t } = useI18n();
   if (!open) return null;
 
   const content = (
@@ -172,7 +174,7 @@ const BuilderModalFrame: React.FC<BuilderModalFrameProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label={`Tutup ${title}`}
+            aria-label={t('builders.closeModal', { title })}
             className="m3-tactile h-10 w-10 sm:h-8 sm:w-8 shrink-0 rounded-full flex items-center justify-center text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -232,10 +234,43 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { t, pick } = useI18n();
   const [category, setCategory] = useState<'Semua' | VectorIconDef['category']>('Semua');
   const [selectedId, setSelectedId] = useState<string>('book');
   const [color, setColor] = useState<string>(accentHex || '#0B57D0');
   const [sizePx, setSizePx] = useState<number>(40);
+
+  const iconCatLabel = (cat: 'Semua' | VectorIconDef['category']) =>
+    cat === 'Semua'
+      ? pick('Semua', 'All')
+      : cat === 'Akademik'
+        ? pick('Akademik', 'Academic')
+        : cat === 'Teknologi'
+          ? pick('Teknologi', 'Technology')
+          : cat === 'Sains'
+            ? pick('Sains', 'Science')
+            : pick('Panah', 'Arrows');
+
+  const iconLabelMap: Record<string, string> = {
+    book: 'Book',
+    grad: 'Graduation Cap',
+    award: 'Award',
+    'check-doc': 'Verified',
+    cpu: 'CPU Processor',
+    db: 'Database',
+    cloud: 'Cloud',
+    shield: 'Security',
+    code: 'Source Code',
+    flask: 'Chemistry Lab',
+    atom: 'Atom / Physics',
+    dna: 'Biology / DNA',
+    globe: 'Earth / Global',
+    'arrow-r': 'Right Arrow',
+    'arrow-d': 'Down Arrow',
+    'arrow-cycle': 'Cycle Arrow',
+    'arrow-up-r': 'Upward Trend',
+  };
+  const getIconLabel = (ic: VectorIconDef) => pick(ic.label, iconLabelMap[ic.id] || ic.label);
 
   useEffect(() => {
     if (open && accentHex) setColor(accentHex);
@@ -259,8 +294,8 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
   return (
     <BuilderModalFrame
       open={open}
-      title="Galeri Ikon Vektor (SVG)"
-      subtitle="Pilih ikon akademik, teknologi, sains, atau panah dengan ukuran dan warna kustom."
+      title={t('vecIcon.title')}
+      subtitle={t('vecIcon.subtitle')}
       icon={<Sparkles className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
@@ -271,14 +306,14 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="button"
             onClick={handleInsert}
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold cursor-pointer"
           >
-            Sisipkan Ikon "{activeIcon.label}"
+            {t('vecIcon.insertBtn', { label: getIconLabel(activeIcon) })}
           </button>
         </>
       }
@@ -296,7 +331,7 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
                   : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-[var(--m3-on-surface)]'
               }`}
             >
-              {cat}
+              {iconCatLabel(cat)}
             </button>
           ))}
         </div>
@@ -327,7 +362,7 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
                   aria-hidden="true"
                   dangerouslySetInnerHTML={{ __html: ic.paths }}
                 />
-                <span className="text-[11px] font-semibold truncate w-full text-center">{ic.label}</span>
+                <span className="text-[11px] font-semibold truncate w-full text-center">{getIconLabel(ic)}</span>
               </button>
             );
           })}
@@ -336,7 +371,7 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--m3-outline-variant)]">
           <div className="flex items-center gap-2">
             <label htmlFor="icon-color-picker" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Warna:
+              {t('vecIcon.colorLabel')}
             </label>
             <input
               id="icon-color-picker"
@@ -349,7 +384,7 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
               <button
                 key={swatch}
                 type="button"
-                aria-label={`Warna ${swatch}`}
+                aria-label={t('vecIcon.colorAria', { hex: swatch })}
                 onClick={() => setColor(swatch)}
                 className="h-6 w-6 rounded-full border border-black/20 cursor-pointer"
                 style={{ backgroundColor: swatch }}
@@ -358,7 +393,7 @@ export const VectorIconModal: React.FC<VectorIconModalProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Ukuran:</span>
+            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">{t('vecIcon.sizeLabel')}</span>
             {[24, 32, 40, 56].map((sz) => (
               <button
                 key={sz}
@@ -411,6 +446,7 @@ function buildVideoThumbFallbackSvg(title: string): string {
 }
 
 export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClose, onInsert }) => {
+  const { t } = useI18n();
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
@@ -422,7 +458,7 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
     e.preventDefault();
     const cleanUrl = url.trim();
     if (!/^https?:\/\/\S+/i.test(cleanUrl)) {
-      setError('Masukkan URL video yang valid (diawali https://).');
+      setError(t('videoModal.urlError'));
       return;
     }
     const cleanTitle = title.trim() || 'Materi Video Pembelajaran';
@@ -452,8 +488,8 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
   return (
     <BuilderModalFrame
       open={open}
-      title="Sisipkan Kartu Video Online"
-      subtitle="Menyisipkan kartu pratinjau video YouTube atau tautan materi yang tetap rapi saat diekspor ke DOCX dan PDF."
+      title={t('videoModal.title')}
+      subtitle={t('videoModal.subtitle')}
       icon={<Video className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={handleSubmit}
@@ -464,14 +500,14 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
             onClick={onClose}
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <Video className="w-4 h-4" />
-            Sisipkan Kartu Video
+            {t('videoModal.insertBtn')}
           </button>
         </>
       }
@@ -479,7 +515,7 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
       <div className="space-y-3.5">
         <div className="flex flex-col gap-1">
           <label htmlFor="vid-url" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            URL Video (YouTube / Tautan Materi)
+            {t('videoModal.urlLabel')}
           </label>
           <input
             id="vid-url"
@@ -496,27 +532,27 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="vid-title" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Judul Video
+            {t('videoModal.titleLabel')}
           </label>
           <input
             id="vid-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Contoh: Kuliah Pengantar Struktur Data"
+            placeholder={t('videoModal.titlePlaceholder')}
             className="h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)]"
           />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="vid-desc" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Keterangan Singkat / Durasi (Opsional)
+            {t('videoModal.descLabel')}
           </label>
           <input
             id="vid-desc"
             type="text"
             value={desc}
             onChange={(e) => setDesc(e.target.value)}
-            placeholder="Contoh: Durasi 18:40 • Sumber: Kanal Akademik"
+            placeholder={t('videoModal.descPlaceholder')}
             className="h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)]"
           />
         </div>
@@ -524,13 +560,13 @@ export const OnlineVideoModal: React.FC<OnlineVideoModalProps> = ({ open, onClos
           <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-2.5 flex items-center gap-3">
             <img
               src={`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`}
-              alt="Thumbnail YouTube"
+              alt="YouTube Thumbnail"
               width={112}
               height={63}
               className="w-28 h-16 rounded-lg object-cover shrink-0"
             />
             <div className="text-xs text-[var(--m3-on-surface-variant)]">
-              <div className="font-semibold text-[var(--m3-on-surface)]">Thumbnail YouTube terdeteksi</div>
+              <div className="font-semibold text-[var(--m3-on-surface)]">{t('videoModal.ytDetected')}</div>
               <div className="font-mono text-[11px] mt-0.5">ID: {ytId}</div>
             </div>
           </div>
@@ -554,14 +590,15 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
   onClose,
   onInsert,
 }) => {
+  const { locale, t, pick } = useI18n();
   const todayFormatted = useMemo(
     () =>
-      new Date().toLocaleDateString('id-ID', {
+      new Date().toLocaleDateString(locale, {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
       }),
-    []
+    [locale]
   );
   const [signerName, setSignerName] = useState('');
   const [role, setRole] = useState('Dosen Pembimbing I');
@@ -580,7 +617,7 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!signerName.trim()) {
-      setError('Nama penandatangan wajib diisi.');
+      setError(t('sigLine.nameError'));
       return;
     }
     const marginStyle =
@@ -604,11 +641,19 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
     onClose();
   };
 
+  const rolePresets = [
+    pick('Dosen Pembimbing I', 'Advisor I'),
+    pick('Dosen Penguji', 'Examiner'),
+    pick('Ketua Panitia', 'Committee Chair'),
+    pick('Dekan Fakultas', 'Faculty Dean'),
+    pick('Penulis', 'Author'),
+  ];
+
   return (
     <BuilderModalFrame
       open={open}
-      title="Garis Tanda Tangan Resmi"
-      subtitle="Sisipkan blok tanda tangan formal dengan ruang paraf, nama penandatangan, jabatan, dan NIP/NIM."
+      title={t('sigLine.title')}
+      subtitle={t('sigLine.subtitle')}
       icon={<UserCheck className="w-5 h-5" />}
       onClose={onClose}
       onSubmit={handleSubmit}
@@ -619,21 +664,21 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
             onClick={onClose}
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="submit"
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <UserCheck className="w-4 h-4" />
-            Sisipkan Blok TTD
+            {t('sigLine.insertBtn')}
           </button>
         </>
       }
     >
       <div className="space-y-3.5">
         <div className="flex flex-wrap gap-1.5">
-          {['Dosen Pembimbing I', 'Dosen Penguji', 'Ketua Panitia', 'Dekan Fakultas', 'Penulis'].map((preset) => (
+          {rolePresets.map((preset) => (
             <button
               key={preset}
               type="button"
@@ -652,7 +697,7 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
             <label htmlFor="sig-name" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Nama Penandatangan
+              {t('sigLine.nameLabel')}
             </label>
             <input
               id="sig-name"
@@ -662,14 +707,14 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
                 setSignerName(e.target.value);
                 setError('');
               }}
-              placeholder="Contoh: Dr. Hendra Wijaya, M.Kom."
+              placeholder={t('sigLine.namePlaceholder')}
               className="h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)]"
             />
             {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="sig-role" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Jabatan / Peran
+              {t('sigLine.roleLabel')}
             </label>
             <input
               id="sig-role"
@@ -681,20 +726,20 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="sig-id" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              NIP / NIM (Opsional)
+              {t('sigLine.idLabel')}
             </label>
             <input
               id="sig-id"
               type="text"
               value={idNumber}
               onChange={(e) => setIdNumber(e.target.value)}
-              placeholder="Contoh: NIP. 19820415 201012 1 002"
+              placeholder={t('sigLine.idPlaceholder')}
               className="h-10 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-sm text-[var(--m3-on-surface)]"
             />
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="sig-date" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-              Kota &amp; Tanggal
+              {t('sigLine.cityDateLabel')}
             </label>
             <input
               id="sig-date"
@@ -707,12 +752,12 @@ export const SignatureLineModal: React.FC<SignatureLineModalProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Posisi Blok:</span>
+          <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">{t('sigLine.alignLabel')}</span>
           {(
             [
-              ['left', 'Kiri'],
-              ['center', 'Tengah'],
-              ['right', 'Kanan'],
+              ['left', t('paraModal.alignLeft')],
+              ['center', t('paraModal.alignCenter')],
+              ['right', t('paraModal.alignRight')],
             ] as const
           ).map(([val, label]) => (
             <button
@@ -742,6 +787,7 @@ interface ESignatureModalProps {
 }
 
 export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose, onInsert }) => {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const [inkColor, setInkColor] = useState<'#111827' | '#1D4ED8'>('#111827');
@@ -838,8 +884,8 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
   return (
     <BuilderModalFrame
       open={open}
-      title="TTD Digital (eSignature)"
-      subtitle="Goreskan tanda tangan menggunakan mouse, stylus, atau jari lalu sisipkan sebagai PNG transparan."
+      title={t('eSig.title')}
+      subtitle={t('eSig.subtitle')}
       icon={<PenTool className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
@@ -851,14 +897,14 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
             className="m3-tactile mr-auto h-10 sm:h-9 px-4 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] text-xs font-semibold text-[var(--m3-on-surface)] flex items-center gap-1.5 cursor-pointer"
           >
             <Eraser className="w-3.5 h-3.5" />
-            Hapus
+            {t('eSig.clear')}
           </button>
           <button
             type="button"
             onClick={onClose}
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
           >
-            Batal
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -867,7 +913,7 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
             className="m3-tactile h-10 sm:h-9 px-5 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
           >
             <PenTool className="w-4 h-4" />
-            Sisipkan ke Dokumen
+            {t('eSig.insertBtn')}
           </button>
         </>
       }
@@ -875,7 +921,7 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Tinta:</span>
+            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">{t('eSig.inkLabel')}</span>
             <button
               type="button"
               onClick={() => setInkColor('#111827')}
@@ -885,7 +931,7 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
                   : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)]'
               }`}
             >
-              <span className="h-3 w-3 rounded-full bg-[#111827]" /> Hitam
+              <span className="h-3 w-3 rounded-full bg-[#111827]" /> {t('eSig.inkBlack')}
             </button>
             <button
               type="button"
@@ -896,18 +942,18 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
                   : 'border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)]'
               }`}
             >
-              <span className="h-3 w-3 rounded-full bg-[#1D4ED8]" /> Biru
+              <span className="h-3 w-3 rounded-full bg-[#1D4ED8]" /> {t('eSig.inkBlue')}
             </button>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">Pena:</span>
+            <span className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">{t('eSig.penLabel')}</span>
             {[
-              [1.8, 'Halus'],
-              [2.6, 'Sedang'],
-              [4.0, 'Tebal'],
+              [1.8, t('eSig.penFine')],
+              [2.6, t('eSig.penMedium')],
+              [4.0, t('eSig.penBold')],
             ].map(([w, lbl]) => (
               <button
-                key={String(lbl)}
+                key={String(w)}
                 type="button"
                 onClick={() => setLineWidth(Number(w))}
                 className={`m3-tactile h-8 px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
@@ -931,25 +977,25 @@ export const ESignatureModal: React.FC<ESignatureModalProps> = ({ open, onClose,
             onPointerCancel={handlePointerUp}
             style={{ touchAction: 'none' }}
             className="w-full h-[190px] block cursor-crosshair"
-            aria-label="Kanvas Tanda Tangan Digital"
+            aria-label={t('eSig.canvasAria')}
           />
           {!hasStroke && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
-              Tulis tanda tangan Anda di area ini
+              {t('eSig.canvasHint')}
             </div>
           )}
         </div>
 
         <div className="flex flex-col gap-1">
           <label htmlFor="esig-name" className="text-xs font-semibold text-[var(--m3-on-surface-variant)]">
-            Nama di Bawah Tanda Tangan (Opsional)
+            {t('eSig.captionLabel')}
           </label>
           <input
             id="esig-name"
             type="text"
             value={signerCaption}
             onChange={(e) => setSignerCaption(e.target.value)}
-            placeholder="Kosongkan jika hanya menyisipkan gambar tanda tangan"
+            placeholder={t('eSig.captionPlaceholder')}
             className="h-9 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3 text-xs text-[var(--m3-on-surface)]"
           />
         </div>
@@ -976,6 +1022,7 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
   onClose,
   onInsertReference,
 }) => {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<'all' | 'bab' | 'subbab' | 'gambar' | 'tabel'>('all');
   const [query, setQuery] = useState('');
   const [shortOnly, setShortOnly] = useState(true);
@@ -1048,8 +1095,8 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
   return (
     <BuilderModalFrame
       open={open}
-      title="Rujuk Silang (Cross-Reference)"
-      subtitle="Sisipkan tautan referensi ke Bab, Sub-bab, Gambar, atau Tabel yang ada di dokumen ini."
+      title={t('crossRef.title')}
+      subtitle={t('crossRef.subtitle')}
       icon={<Link2 className="w-5 h-5" />}
       maxWidthClass="max-w-xl"
       onClose={onClose}
@@ -1059,7 +1106,7 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
           onClick={onClose}
           className="m3-tactile h-10 sm:h-9 px-5 rounded-full text-xs font-semibold text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)] cursor-pointer"
         >
-          Tutup
+          {t('common.close')}
         </button>
       }
     >
@@ -1067,11 +1114,11 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ['all', 'Semua'],
-              ['bab', 'Bab'],
-              ['subbab', 'Sub-bab'],
-              ['gambar', 'Gambar'],
-              ['tabel', 'Tabel'],
+              ['all', t('crossRef.all')],
+              ['bab', t('crossRef.chapter')],
+              ['subbab', t('crossRef.subchapter')],
+              ['gambar', t('crossRef.figure')],
+              ['tabel', t('crossRef.table')],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -1094,10 +1141,10 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--m3-on-surface-variant)]" />
             <input
               type="text"
-              aria-label="Cari target rujuk silang"
+              aria-label={t('crossRef.searchAria')}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Cari Bab, Gambar, atau Tabel..."
+              placeholder={t('crossRef.searchPlaceholder')}
               className="w-full h-9 pl-8 pr-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs text-[var(--m3-on-surface)]"
             />
           </div>
@@ -1108,13 +1155,13 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
               onChange={(e) => setShortOnly(e.target.checked)}
               className="rounded border-[var(--m3-outline-variant)]"
             />
-            Label ringkas saja
+            {t('crossRef.shortOnly')}
           </label>
         </div>
 
         {items.length === 0 ? (
           <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-5 text-center text-xs text-[var(--m3-on-surface-variant)]">
-            Belum ada target rujuk silang yang cocok. Tambahkan Bab, Caption Gambar, atau Tabel terlebih dahulu.
+            {t('crossRef.empty')}
           </div>
         ) : (
           <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
@@ -1132,7 +1179,7 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
                     <div className="text-[11px] text-[var(--m3-on-surface-variant)] flex items-center gap-1.5 mt-0.5">
                       <span className="uppercase font-mono text-[10px]">{item.type}</span>
                       <span>&middot;</span>
-                      <span>Akan disisipkan: &ldquo;{display}&rdquo;</span>
+                      <span>{t('crossRef.willInsert', { display })}</span>
                     </div>
                   </div>
                   <button
@@ -1143,7 +1190,7 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
                     }}
                     className="m3-tactile h-8 px-3 rounded-full bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold shrink-0 flex items-center gap-1 cursor-pointer"
                   >
-                    Sisipkan <ArrowRight className="w-3 h-3" />
+                    {t('common.insert')} <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
               );

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Crop, RotateCw, Sparkles, X } from 'lucide-react';
+import { useI18n } from '../i18n';
 
 export type MediaWrapMode = 'inline' | 'square' | 'tight' | 'top-bottom' | 'behind' | 'in-front';
 export type PictureStyleId = 'none' | 'sharp' | 'rounded' | 'circle' | 'soft-shadow' | 'polaroid' | 'double-border';
@@ -30,43 +31,57 @@ export interface MediaGeometryPatch {
 export const WRAP_MODE_OPTIONS: Array<{
   id: MediaWrapMode;
   label: string;
+  labelEn: string;
   desc: string;
+  descEn: string;
   iconSvg: string;
 }> = [
   {
     id: 'inline',
     label: 'In Line with Text',
+    labelEn: 'In Line with Text',
     desc: 'Sebaris mengikuti aliran teks',
+    descEn: 'Flows inline with surrounding text',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M3 9h5M16 9h5M3 13h5M16 13h5M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="9" y="8" width="6" height="6" rx="1" fill="#0B57D0"/></svg>',
   },
   {
     id: 'square',
     label: 'Square (Persegi)',
+    labelEn: 'Square',
     desc: 'Mengambang kiri/kanan, teks mengalir di samping',
+    descEn: 'Floats left/right, text wraps beside',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M13 9h8M13 13h8M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="3" y="8" width="8" height="7" rx="1" fill="#0B57D0"/></svg>',
   },
   {
     id: 'tight',
     label: 'Tight (Rapat)',
+    labelEn: 'Tight',
     desc: 'Teks mengalir rapat mengikuti tepi objek',
+    descEn: 'Text wraps tightly around object edges',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M12 9h9M13 12h8M12 15h9M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="7" cy="12" r="4" fill="#0B57D0"/></svg>',
   },
   {
     id: 'top-bottom',
     label: 'Top and Bottom',
+    labelEn: 'Top and Bottom',
     desc: 'Teks hanya di atas dan bawah objek',
+    descEn: 'Text appears only above and below object',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M3 19h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="6" y="8" width="12" height="8" rx="1.5" fill="#0B57D0"/></svg>',
   },
   {
     id: 'behind',
     label: 'Behind Text',
+    labelEn: 'Behind Text',
     desc: 'Di belakang teks (stempel, TTD, latar)',
+    descEn: 'Placed behind text (stamp, signature, backdrop)',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><rect x="6" y="6" width="12" height="12" rx="2" fill="#93C5FD"/><path d="M3 8h18M3 12h18M3 16h18" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>',
   },
   {
     id: 'in-front',
     label: 'In Front of Text',
+    labelEn: 'In Front of Text',
     desc: 'Bebas digeser ke posisi (X, Y) di atas teks',
+    descEn: 'Freely positioned (X, Y) above text',
     iconSvg: '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 6h18M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="5" y="7" width="14" height="10" rx="2" fill="#0B57D0" stroke="#FFFFFF" stroke-width="1.2"/></svg>',
   },
 ];
@@ -74,15 +89,16 @@ export const WRAP_MODE_OPTIONS: Array<{
 export const PICTURE_STYLE_OPTIONS: Array<{
   id: PictureStyleId;
   label: string;
+  labelEn: string;
   previewClass: string;
 }> = [
-  { id: 'none', label: 'Asli', previewClass: 'border border-slate-300' },
-  { id: 'sharp', label: 'Bingkai Tajam', previewClass: 'border-2 border-slate-900 rounded-none' },
-  { id: 'rounded', label: 'Sudut Membulat', previewClass: 'rounded-xl border border-slate-300' },
-  { id: 'circle', label: 'Lingkaran / Oval', previewClass: 'rounded-full border border-slate-300' },
-  { id: 'soft-shadow', label: 'Bayangan Lembut', previewClass: 'rounded-lg shadow-md border border-slate-200' },
-  { id: 'polaroid', label: 'Bingkai Polaroid', previewClass: 'border-4 border-b-8 border-white shadow-md bg-white' },
-  { id: 'double-border', label: 'Garis Ganda', previewClass: 'border-4 border-double border-slate-800' },
+  { id: 'none', label: 'Asli', labelEn: 'Original', previewClass: 'border border-slate-300' },
+  { id: 'sharp', label: 'Bingkai Tajam', labelEn: 'Sharp Frame', previewClass: 'border-2 border-slate-900 rounded-none' },
+  { id: 'rounded', label: 'Sudut Membulat', labelEn: 'Rounded Corners', previewClass: 'rounded-xl border border-slate-300' },
+  { id: 'circle', label: 'Lingkaran / Oval', labelEn: 'Circle / Oval', previewClass: 'rounded-full border border-slate-300' },
+  { id: 'soft-shadow', label: 'Bayangan Lembut', labelEn: 'Soft Shadow', previewClass: 'rounded-lg shadow-md border border-slate-200' },
+  { id: 'polaroid', label: 'Bingkai Polaroid', labelEn: 'Polaroid Frame', previewClass: 'border-4 border-b-8 border-white shadow-md bg-white' },
+  { id: 'double-border', label: 'Garis Ganda', labelEn: 'Double Border', previewClass: 'border-4 border-double border-slate-800' },
 ];
 
 const PX_PER_CM = 37.795275591;
@@ -325,6 +341,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
   onCommitChange,
   onDeselect,
 }) => {
+  const { pick } = useI18n();
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number; rotation: number } | null>(null);
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
@@ -501,7 +518,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
         const relX = ev.clientX - cRect.left;
         const side: 'left' | 'right' = relX > cRect.width / 2 ? 'right' : 'left';
         applyMediaGeometry(targetEl, { floatSide: side });
-        setLiveHud(side === 'right' ? 'Mengambang Kanan' : 'Mengambang Kiri');
+        setLiveHud(side === 'right' ? pick('Mengambang Kanan', 'Float Right') : pick('Mengambang Kiri', 'Float Left'));
         syncBox();
       } else if (Math.abs(dy) > 36) {
         // Move inline/top-bottom block up or down relative to sibling paragraphs
@@ -602,7 +619,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
         <div
           onPointerDown={startMove}
           style={{ touchAction: 'none' }}
-          title="Geser untuk memindahkan objek"
+          title={pick('Geser untuk memindahkan objek', 'Drag to move object')}
           className={`pointer-events-auto absolute inset-0 border-2 ${
             cropMode ? 'border-slate-900 border-dashed' : 'border-[var(--m3-primary)] cursor-move'
           } bg-transparent`}
@@ -622,8 +639,8 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
               type="button"
               onPointerDown={startRotate}
               style={{ touchAction: 'none' }}
-              title="Tarik untuk memutar objek (tahan Shift untuk 15 derajat)"
-              aria-label="Putar objek"
+              title={pick('Tarik untuk memutar objek (tahan Shift untuk 15 derajat)', 'Drag to rotate object (hold Shift for 15° steps)')}
+              aria-label={pick('Putar objek', 'Rotate object')}
               className="h-6 w-6 rounded-full bg-white border-2 border-[var(--m3-primary)] text-[var(--m3-primary)] flex items-center justify-center shadow-sm cursor-grab active:cursor-grabbing"
             >
               <RotateCw className="w-3.5 h-3.5" />
@@ -638,7 +655,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             <button
               key={h.id}
               type="button"
-              aria-label={`Ubah ukuran ${h.id}`}
+              aria-label={pick(`Ubah ukuran ${h.id}`, `Resize ${h.id}`)}
               onPointerDown={startResize(h.id)}
               style={{ cursor: h.cursor, touchAction: 'none' }}
               className={`pointer-events-auto absolute ${h.cls} h-3.5 w-3.5 rounded-full bg-white border-2 border-[var(--m3-primary)] shadow-sm`}
@@ -650,28 +667,28 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
           <>
             <button
               type="button"
-              aria-label="Potong sisi atas"
+              aria-label={pick('Potong sisi atas', 'Crop top edge')}
               onPointerDown={startCropDrag('top')}
               style={{ touchAction: 'none' }}
               className="pointer-events-auto absolute -top-1 left-1/2 -translate-x-1/2 w-8 h-2 bg-slate-900 cursor-ns-resize"
             />
             <button
               type="button"
-              aria-label="Potong sisi bawah"
+              aria-label={pick('Potong sisi bawah', 'Crop bottom edge')}
               onPointerDown={startCropDrag('bottom')}
               style={{ touchAction: 'none' }}
               className="pointer-events-auto absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-2 bg-slate-900 cursor-ns-resize"
             />
             <button
               type="button"
-              aria-label="Potong sisi kiri"
+              aria-label={pick('Potong sisi kiri', 'Crop left edge')}
               onPointerDown={startCropDrag('left')}
               style={{ touchAction: 'none' }}
               className="pointer-events-auto absolute top-1/2 -left-1 -translate-y-1/2 w-2 h-8 bg-slate-900 cursor-ew-resize"
             />
             <button
               type="button"
-              aria-label="Potong sisi kanan"
+              aria-label={pick('Potong sisi kanan', 'Crop right edge')}
               onPointerDown={startCropDrag('right')}
               style={{ touchAction: 'none' }}
               className="pointer-events-auto absolute top-1/2 -right-1 -translate-y-1/2 w-2 h-8 bg-slate-900 cursor-ew-resize"
@@ -686,7 +703,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
                 }}
                 className="px-2 py-0.5 rounded-lg bg-emerald-600 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
-                <Check className="w-3 h-3" /> Terapkan Crop
+                <Check className="w-3 h-3" /> {pick('Terapkan Crop', 'Apply Crop')}
               </button>
               <button
                 type="button"
@@ -710,7 +727,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             <button
               type="button"
               title="Layout Options (Wrap Text)"
-              aria-label="Opsi Tata Letak Teks (Wrap Text)"
+              aria-label={pick('Opsi Tata Letak Teks (Wrap Text)', 'Layout Options (Wrap Text)')}
               onClick={(e) => {
                 e.stopPropagation();
                 setLayoutMenuOpen((o) => !o);
@@ -725,8 +742,8 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             </button>
             <button
               type="button"
-              title="Mode Crop Gambar"
-              aria-label="Aktifkan Mode Crop"
+              title={pick('Mode Crop Gambar', 'Crop Image Mode')}
+              aria-label={pick('Aktifkan Mode Crop', 'Enable Crop Mode')}
               onClick={(e) => {
                 e.stopPropagation();
                 onSetCropMode(true);
@@ -739,8 +756,8 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             </button>
             <button
               type="button"
-              title="Picture Styles (Gaya Bingkai)"
-              aria-label="Pilih Gaya Bingkai Gambar"
+              title={pick('Picture Styles (Gaya Bingkai)', 'Picture Styles')}
+              aria-label={pick('Pilih Gaya Bingkai Gambar', 'Choose Picture Style')}
               onClick={(e) => {
                 e.stopPropagation();
                 setStyleMenuOpen((o) => !o);
@@ -752,8 +769,8 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
             </button>
             <button
               type="button"
-              title="Selesai Seleksi"
-              aria-label="Tutup Seleksi Objek"
+              title={pick('Selesai Seleksi', 'Done Selecting')}
+              aria-label={pick('Tutup Seleksi Objek', 'Deselect Object')}
               onClick={(e) => {
                 e.stopPropagation();
                 onDeselect();
@@ -769,7 +786,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
         {layoutMenuOpen && (
           <div
             role="dialog"
-            aria-label="Opsi Tata Letak (Wrap Text)"
+            aria-label={pick('Opsi Tata Letak (Wrap Text)', 'Layout Options (Wrap Text)')}
             onClick={(e) => e.stopPropagation()}
             className="m3-popover-animate pointer-events-auto absolute top-0 left-full ml-11 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
           >
@@ -801,8 +818,8 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
                   >
                     <span className="shrink-0" dangerouslySetInnerHTML={{ __html: opt.iconSvg }} />
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{opt.label}</div>
-                      <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">{opt.desc}</div>
+                      <div className="text-xs font-semibold truncate">{pick(opt.label, opt.labelEn)}</div>
+                      <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">{pick(opt.desc, opt.descEn)}</div>
                     </div>
                   </button>
                 );
@@ -815,7 +832,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
         {styleMenuOpen && (
           <div
             role="dialog"
-            aria-label="Galeri Picture Styles"
+            aria-label={pick('Galeri Picture Styles', 'Picture Styles Gallery')}
             onClick={(e) => e.stopPropagation()}
             className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-40 font-sans text-[var(--m3-on-surface)]"
           >
@@ -840,7 +857,7 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
                   }`}
                 >
                   <div className={`h-7 w-10 mx-auto bg-slate-200 ${st.previewClass}`} />
-                  <div className="text-[10px] font-semibold mt-1 truncate">{st.label}</div>
+                  <div className="text-[10px] font-semibold mt-1 truncate">{pick(st.label, st.labelEn)}</div>
                 </button>
               ))}
             </div>
