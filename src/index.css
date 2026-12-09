@@ -522,6 +522,7 @@ html.dark .a4-sheet {
 }
 
 .a4-content {
+  position: relative;
   font-family: var(--doc-font, 'Times New Roman', Times, Georgia, serif);
   font-size: var(--doc-font-size, 12pt);
   line-height: var(--doc-line-height, 1.72);
@@ -558,6 +559,68 @@ html.dark .a4-sheet {
   white-space: pre-wrap;
   tab-size: 6;
   -moz-tab-size: 6;
+}
+
+/* Generic WYSIWYG OOXML Tab Stops & Leaders (<span class="ooxml-tab" data-ooxml-tab="1">\t</span>) */
+.a4-content span.ooxml-tab[data-ooxml-tab="1"] {
+  display: inline-block;
+  position: relative;
+  vertical-align: baseline;
+  min-width: 4px;
+  height: 1em;
+  line-height: 1;
+  white-space: normal;
+  overflow: hidden;
+  user-select: text;
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader]::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  pointer-events: none;
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader="dot"]::after {
+  bottom: 0.16em;
+  height: 3px;
+  background-image: radial-gradient(circle, currentColor 0.85px, transparent 1.1px);
+  background-size: 5px 3px;
+  background-repeat: repeat-x;
+  background-position: left bottom;
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader="middleDot"]::after {
+  top: 50%;
+  transform: translateY(-50%);
+  height: 3px;
+  background-image: radial-gradient(circle, currentColor 0.9px, transparent 1.15px);
+  background-size: 5px 3px;
+  background-repeat: repeat-x;
+  background-position: left center;
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader="hyphen"]::after {
+  top: 54%;
+  height: 1px;
+  background-image: repeating-linear-gradient(
+    to right,
+    currentColor 0 4px,
+    transparent 4px 7px
+  );
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader="underscore"]::after {
+  bottom: 0.1em;
+  height: 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.a4-content span.ooxml-tab[data-ooxml-tab="1"][data-tab-leader="heavy"]::after {
+  bottom: 0.1em;
+  height: 0;
+  border-bottom: 2px solid currentColor;
 }
 
 /* Automatic 1.27cm hanging indent for Daftar Pustaka / Referensi entries */
@@ -946,10 +1009,17 @@ html.dark .a4-sheet {
   box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.22);
 }
 
-.a4-content a {
+.a4-content a:not([data-ooxml-link="1"]) {
   color: #0B57D0;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+.a4-content a[data-ooxml-link="1"],
+.a4-footnotes-area a[data-ooxml-link="1"] {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .a4-content ins.track-ins {
@@ -1316,6 +1386,83 @@ html.dark.dark-paper-enabled .a4-sheet .a4-content {
 .a4-content h1,
 .a4-content h2 {
   color: var(--doc-accent, #000000);
+}
+
+/* Imported OOXML document isolation: honor ECMA-376 defaults (left-aligned, no synthetic 1.27cm indent or accent heading tint) unless overridden inline or via an explicit Style Set. */
+.a4-imported-doc .a4-content {
+  text-align: left;
+}
+
+.a4-imported-doc .a4-content p {
+  text-indent: var(--para-first-line, 0cm);
+}
+
+.a4-imported-doc:not([class*="doc-styleset-"]) .a4-content h1,
+.a4-imported-doc:not([class*="doc-styleset-"]) .a4-content h2,
+.a4-imported-doc:not([class*="doc-styleset-"]) .a4-content h3 {
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  text-transform: none;
+}
+
+@media print {
+  [data-page-break-before="1"] {
+    break-before: page;
+    page-break-before: always;
+  }
+}
+
+/* Rich Footnotes & Internal Bookmark / Anchor Links */
+.a4-content a.doc-internal-link:not([data-ooxml-link="1"]),
+.a4-footnotes-area a.doc-internal-link:not([data-ooxml-link="1"]) {
+  color: #0B57D0;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.a4-content a.doc-internal-link:hover,
+.a4-footnotes-area a.doc-internal-link:hover {
+  background-color: rgba(11, 87, 208, 0.08);
+  border-radius: 2px;
+}
+
+.a4-content sup.doc-footnote-ref {
+  color: #0B57D0;
+  cursor: pointer;
+  padding: 0 1px;
+}
+
+.a4-footnotes-area .a4-footnote-rich p {
+  margin: 0 0 2pt 0;
+  text-indent: 0;
+}
+
+.a4-footnotes-area .a4-footnote-rich p:last-child {
+  margin-bottom: 0;
+}
+
+.a4-footnotes-area .a4-footnote-rich a {
+  color: #0B57D0;
+  text-decoration: underline;
+}
+
+.a4-content span.doc-bookmark {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background-color: rgba(11, 87, 208, 0.09);
+  color: #0B57D0;
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+@media print {
+  .a4-content span.doc-bookmark {
+    display: none;
+  }
 }
 
 /* ================= DOCUMENT FORMATTING STYLE SETS (A4 PAPER ONLY) ================= */

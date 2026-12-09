@@ -200,6 +200,9 @@ export function useDocumentState() {
         pageSetup: {
           ...prev.pageSetup,
           ...patch,
+          ...(patch.paperSize !== undefined && patch.customWidthTwips === undefined
+            ? { customWidthTwips: undefined, customHeightTwips: undefined }
+            : {}),
           margins: patch.margins
             ? { ...prev.pageSetup.margins, ...patch.margins }
             : prev.pageSetup.margins,

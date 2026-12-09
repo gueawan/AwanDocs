@@ -78,6 +78,9 @@ const VectorIconModal = lazy(() =>
 const InsertBookmarkModal = lazy(() =>
   import('./modals/WordFeatureModals').then((m) => ({ default: m.InsertBookmarkModal }))
 );
+const RichFootnoteModal = lazy(() =>
+  import('./modals/RichFootnoteModal').then((m) => ({ default: m.RichFootnoteModal }))
+);
 const InsertCaptionModal = lazy(() =>
   import('./modals/WordFeatureModals').then((m) => ({ default: m.InsertCaptionModal }))
 );
@@ -476,6 +479,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClose={() => modals.setBookmarkModalOpen(false)}
           onInsertBookmark={actions.handleInsertBookmark}
           onJumpToBookmark={actions.handleJumpToBookmark}
+          onDeleteBookmark={actions.handleDeleteBookmark}
         />
       )}
 
@@ -549,8 +553,22 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <InsertHyperlinkModal
           open={modals.hyperlinkModalOpen}
           initialText={modals.hyperlinkInitialText}
+          bookmarks={actions.existingBookmarks}
+          headings={actions.documentHeadingTargets}
           onClose={() => modals.setHyperlinkModalOpen(false)}
           onInsert={actions.handleInsertHyperlink}
+        />
+      )}
+
+      {modals.footnoteModalState.open && (
+        <RichFootnoteModal
+          open={modals.footnoteModalState.open}
+          mode={modals.footnoteModalState.mode}
+          footnoteId={modals.footnoteModalState.footnoteId}
+          initialHtml={modals.footnoteModalState.initialHtml}
+          onClose={() => modals.setFootnoteModalState((prev) => ({ ...prev, open: false }))}
+          onSave={actions.handleSaveFootnote}
+          onDelete={actions.handleDeleteFootnote}
         />
       )}
 

@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { MailMergeRecipient } from '../../types/document';
 import { PuebiIssue } from '../../utils/documentLogic';
+import {
+  sanitizeOoxmlBookmarkName,
+  type DocumentBookmarkTarget,
+} from '../../utils/richFootnoteAndBookmark';
 import { useI18n } from '../../i18n';
 export {
   buildChartHtml,
@@ -118,13 +122,14 @@ const FeatureModalShell: React.FC<FeatureModalShellProps> = ({
 
 /* 1. Insert Multi-Type Chart SVG Modal re-exported from ./WordChartModal */
 
-/* 2. Insert Bookmark Modal */
+/* 2. Insert & Manage Bookmark Modal */
 interface InsertBookmarkModalProps {
   open: boolean;
-  existingBookmarks: string[];
+  existingBookmarks: DocumentBookmarkTarget[];
   onClose: () => void;
   onInsertBookmark: (name: string) => void;
   onJumpToBookmark: (name: string) => void;
+  onDeleteBookmark?: (name: string) => void;
 }
 
 export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
@@ -133,10 +138,13 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
   onClose,
   onInsertBookmark,
   onJumpToBookmark,
+  onDeleteBookmark,
 }) => {
   const { t } = useI18n();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
+
+  const normalizedPreview = name.trim() ? sanitizeOoxmlBookmarkName(name) : '';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,7 +153,8 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
       setError(t('bookmark.requiredError'));
       return;
     }
-    onInsertBookmark(clean);
+    const safeName = sanitizeOoxmlBookmarkName(clean);
+    onInsertBookmark(safeName);
     setName('');
     setError('');
     onClose();
@@ -194,6 +203,11 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
             placeholder={t('bookmark.namePlaceholder')}
             className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
           />
+          {normalizedPreview && normalizedPreview !== name.trim() && (
+            <span className="text-[11px] text-[var(--m3-on-surface-variant)] px-1">
+              {t('bookmark.ooxmlNamePreview', { name: normalizedPreview })}
+            </span>
+          )}
           {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
         </div>
 
@@ -206,23 +220,41 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
               {t('bookmark.empty')}
             </p>
           ) : (
-            <div className="space-y-1.5">
+            <div className="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
               {existingBookmarks.map((bm) => (
                 <div
-                  key={bm}
+                  key={bm.name}
                   className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] text-xs"
                 >
-                  <span className="font-semibold text-[var(--m3-on-surface)] truncate">{bm}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onJumpToBookmark(bm);
-                      onClose();
-                    }}
-                    className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
-                  >
-                    {t('modal.common.jump')}
-                  </button>
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[var(--m3-on-surface)] truncate">#{bm.name}</div>
+                    <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">
+                      {bm.sectionTitle}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onJumpToBookmark(bm.name);
+                        onClose();
+                      }}
+                      className="m3-tactile h-7 px-3 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] font-semibold cursor-pointer"
+                    >
+                      {t('modal.common.jump')}
+                    </button>
+                    {onDeleteBookmark && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteBookmark(bm.name)}
+                        title={t('bookmark.delete')}
+                        aria-label={t('bookmark.delete')}
+                        className="m3-tactile h-7 w-7 rounded-full text-red-600 dark:text-red-400 hover:bg-red-500/10 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

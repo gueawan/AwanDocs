@@ -28,6 +28,7 @@ import {
   readImageBinaryDimensions,
 } from './docxExporter';
 import { normalizePdfLineBreaks, plainTextToSanitizedHtml } from './pasteSanitizer';
+import { computeTabVisualWidthPx, parseOoxmlTabStopsAttr } from './ooxmlTabLayout';
 
 function extractParagraphXmlBlocks(documentXml: string): string[] {
   return documentXml.match(/<w:p\b[\s\S]*?<\/w:p>/g) || [];
@@ -494,10 +495,10 @@ class MiniElement implements MiniNode {
   naturalWidth = 0;
   naturalHeight = 0;
 
-  constructor(tag: string) {
+  constructor(tag: string, preserveCase = false) {
     this.tagName = tag.toUpperCase();
     const colon = tag.indexOf(':');
-    this.localName = colon >= 0 ? tag.slice(colon + 1) : tag.toLowerCase();
+    this.localName = colon >= 0 ? tag.slice(colon + 1) : preserveCase ? tag : tag.toLowerCase();
   }
 
   get attributes(): Array<{ name: string; localName: string; value: string }> {
@@ -670,7 +671,7 @@ function parseMiniHtmlFragment(html: string, isXml = false): MiniNode[] {
     const isClose = match[1] === '/';
     const rawTag = match[2];
     const colon = rawTag.indexOf(':');
-    const localTag = colon >= 0 ? rawTag.slice(colon + 1) : rawTag.toLowerCase();
+    const localTag = colon >= 0 ? rawTag.slice(colon + 1) : isXml ? rawTag : rawTag.toLowerCase();
     const rawAttrs = match[3] || '';
     const isSelfClose = match[4] === '/' || (!isXml && voidTags.has(localTag));
 
@@ -684,7 +685,7 @@ function parseMiniHtmlFragment(html: string, isXml = false): MiniNode[] {
       continue;
     }
 
-    const el = new MiniElement(rawTag);
+    const el = new MiniElement(rawTag, isXml);
     const attrRe = /([a-zA-Z0-9:_-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
     let aMatch: RegExpExecArray | null;
     while ((aMatch = attrRe.exec(rawAttrs)) !== null) {
@@ -1674,8 +1675,15 @@ test('OOXML Fidelity #3: pgMar header/footer distances preserved and no syntheti
   assert.ok(Math.abs(headerDist - 294) <= 10, `pgMar header distance should stay near 294, got ${headerDist}`);
   assert.ok(Math.abs(footerDist - 1014) <= 10, `pgMar footer distance should stay near 1014, got ${footerDist}`);
 
-  const pageBreakCount = (docXml.match(/<w:br\s+w:type="page"/g) || []).length;
-  assert.equal(pageBreakCount, 1, `Expected exactly 1 explicit page break (from pageBreakBefore), got ${pageBreakCount}`);
+  const explicitPageBreaks =
+    (docXml.match(/<w:br\s+w:type="page"/g) || []).length +
+    (docXml.match(/<w:pageBreakBefore\b/g) || []).length;
+  assert.equal(explicitPageBreaks, 1, `Expected exactly 1 explicit page break (from pageBreakBefore), got ${explicitPageBreaks}`);
+  assert.equal(
+    (docXml.match(/<w:pageBreakBefore\b/g) || []).length,
+    1,
+    'w:pageBreakBefore must round-trip natively without inserting an extra break paragraph'
+  );
 });
 
 test('OOXML Fidelity #4: <w:tabs> preserved on <li> & table cells, and leading tab preserved when explicit <w:tabs> has no firstLine', async () => {
@@ -2246,4 +2254,1015 @@ test('Column divider (columnSep) syncs OOXML <w:cols w:sep> on export and import
   }));
   assert.equal(withSepImported.document.pageSetup.columnSep, true, 'Re-importing w:sep="1" must set pageSetup.columnSep=true');
   assert.equal(withoutSepImported.document.pageSetup.columnSep, false, 'Re-importing without w:sep must set pageSetup.columnSep=false');
+});
+
+test('Universal OOXML #1: exact twip tab stops, w:val="clear" inheritance, leaders, hanging+tab, and EMU image extent survive roundtrip', async () => {
+  const png1x1Base64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const pngBytes = Uint8Array.from(Buffer.from(png1x1Base64, 'base64'));
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+       <Default Extension="xml" ContentType="application/xml"/>
+       <Default Extension="png" ContentType="image/png"/>
+     </Types>`
+  );
+  zip.file(
+    'word/_rels/document.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+       <Relationship Id="rIdImg1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img1.png"/>
+     </Relationships>`
+  );
+  zip.file('word/media/img1.png', pngBytes);
+  zip.file(
+    'word/styles.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+       <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+         <w:name w:val="Normal"/>
+         <w:pPr>
+           <w:tabs>
+             <w:tab w:val="left" w:pos="1440"/>
+             <w:tab w:val="left" w:pos="2835"/>
+           </w:tabs>
+         </w:pPr>
+       </w:style>
+     </w:styles>`
+  );
+  zip.file(
+    'word/document.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                 xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                 xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                 xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+       <w:body>
+         <w:p>
+           <w:pPr>
+             <w:pStyle w:val="Normal"/>
+             <w:tabs>
+               <w:tab w:val="clear" w:pos="1440"/>
+               <w:tab w:val="center" w:pos="6421" w:leader="hyphen"/>
+               <w:tab w:val="right" w:pos="9026" w:leader="dot"/>
+             </w:tabs>
+           </w:pPr>
+           <w:r><w:t>Item</w:t><w:tab/><w:t>Tengah</w:t><w:tab/><w:t>Rp 50.000</w:t></w:r>
+         </w:p>
+         <w:p>
+           <w:pPr>
+             <w:ind w:left="1440" w:hanging="720"/>
+             <w:tabs>
+               <w:tab w:val="clear" w:pos="2835"/>
+               <w:tab w:val="left" w:pos="3600"/>
+             </w:tabs>
+           </w:pPr>
+           <w:r><w:tab/><w:t>HangingTabBarisPertama</w:t></w:r>
+         </w:p>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:inline>
+                 <wp:extent cx="2857500" cy="1905000"/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImg1"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:inline>
+             </w:drawing>
+           </w:r>
+         </w:p>
+         <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+       </w:body>
+     </w:document>`
+  );
+  const inputBuf = await zip.generateAsync({ type: 'arraybuffer' });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputBuf, 'UniversalTabsAndEmu.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return { docXml: (await outZip.file('word/document.xml')?.async('string')) || '' };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const pItem = paras.find((p) => getParagraphPlainText(p).includes('Rp 50.000')) || '';
+  assert.equal(/w:pos="1440"/.test(pItem), false, 'Cleared inherited tab stop at 1440 must be removed');
+  assert.ok(/w:pos="2835"/.test(pItem), `Inherited non-cleared tab stop at exact 2835 twips must survive: ${pItem}`);
+  assert.ok(
+    /<w:tab\b[^>]*w:val="center"[^>]*w:pos="6421"[^>]*w:leader="hyphen"/.test(pItem) ||
+      (/w:val="center"/.test(pItem) && /w:pos="6421"/.test(pItem) && /w:leader="hyphen"/.test(pItem)),
+    `Center hyphen tab stop at exact 6421 twips must survive: ${pItem}`
+  );
+  assert.ok(
+    /w:pos="9026"/.test(pItem) && /w:val="right"/.test(pItem) && /w:leader="dot"/.test(pItem),
+    `Right dot-leader tab stop at exact 9026 twips must survive: ${pItem}`
+  );
+  assert.equal((pItem.match(/<w:tab\/>/g) || []).length, 2, 'Both internal <w:tab/> characters must survive');
+
+  const pHang = paras.find((p) => getParagraphPlainText(p).includes('HangingTabBarisPertama')) || '';
+  assert.ok(/w:hanging="720"/.test(pHang), `Hanging indent 720 must survive: ${pHang}`);
+  assert.equal((pHang.match(/<w:tab\/>/g) || []).length, 1, 'Leading <w:tab/> on hanging paragraph with explicit w:tabs must not be stripped');
+
+  const extentMatch = docXml.match(/<wp:extent\s+cx="(\d+)"\s+cy="(\d+)"/);
+  assert.ok(extentMatch, 'Exported image must emit <wp:extent>');
+  const outCx = Number(extentMatch[1]);
+  const outCy = Number(extentMatch[2]);
+  assert.ok(Math.abs(outCx - 2857500) <= 9525, `Image width EMU should stay within 1px of 2857500, got ${outCx}`);
+  assert.ok(Math.abs(outCy - 1905000) <= 9525, `Image height EMU should stay within 1px of 1905000, got ${outCy}`);
+});
+
+test('Universal OOXML #2: imported document style isolation honors docDefaults/basedOn cascade without forcing justify or 1.27cm indent', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:docDefaults>
+          <w:rPrDefault>
+            <w:rPr>
+              <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>
+              <w:sz w:val="22"/>
+            </w:rPr>
+          </w:rPrDefault>
+          <w:pPrDefault>
+            <w:pPr>
+              <w:spacing w:after="0" w:line="276" w:lineRule="auto"/>
+            </w:pPr>
+          </w:pPrDefault>
+        </w:docDefaults>
+        <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+          <w:name w:val="Normal"/>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="CompactNote">
+          <w:name w:val="Compact Note"/>
+          <w:basedOn w:val="Normal"/>
+          <w:pPr><w:spacing w:line="280" w:lineRule="exact"/></w:pPr>
+          <w:rPr><w:sz w:val="20"/></w:rPr>
+        </w:style>
+      </w:styles>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:r><w:t>Paragraf surat biasa tanpa jc eksplisit harus tetap rata kiri dan tanpa firstLine 1.27cm.</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="CompactNote"/></w:pPr><w:r><w:t>Catatan kompak mewarisi font Calibri dengan lineRule exact 14pt dan ukuran 10pt.</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml, importedDoc } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'SuratBisnisIsolasi.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.equal(importedDoc.pageSetup.defaultFontFamily, 'Calibri');
+  assert.equal(importedDoc.pageSetup.defaultFontSizePt, 11);
+  assert.equal(importedDoc.pageSetup.paragraphFirstLineIndentCm, 0);
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const pLetter = paras.find((p) => getParagraphPlainText(p).includes('Paragraf surat biasa')) || '';
+  assert.equal(/w:jc\s+w:val="both"/.test(pLetter), false, `Imported left-default paragraph must NOT be forced to justify: ${pLetter}`);
+  assert.equal(/w:firstLine="720"/.test(pLetter), false, `Imported paragraph must NOT receive synthetic 1.27cm firstLine: ${pLetter}`);
+  assert.ok(/w:after="0"/.test(pLetter), `docDefaults after=0 must survive: ${pLetter}`);
+
+  const pCompact = paras.find((p) => getParagraphPlainText(p).includes('Catatan kompak')) || '';
+  assert.ok(/w:line="280"/.test(pCompact) && /w:lineRule="exact"/.test(pCompact), `Exact lineRule 280 twips must survive: ${pCompact}`);
+  assert.ok(/w:sz\s+w:val="20"/.test(pCompact), `Inherited style 10pt (20 half-pt) must survive: ${pCompact}`);
+});
+
+test('Universal OOXML #3: breaks (page, column, pageBreakBefore) and per-section sectPr (pgNumType Roman->Decimal + custom pgSz) survive roundtrip', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:r><w:t>Akhir halaman satu</w:t><w:br w:type="page"/></w:r></w:p>
+          <w:p><w:r><w:t>Awal halaman dua</w:t></w:r></w:p>
+          <w:p>
+            <w:pPr>
+              <w:pageBreakBefore/>
+              <w:sectPr>
+                <w:pgSz w:w="10440" w:h="15120"/>
+                <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+                <w:pgNumType w:fmt="lowerRoman" w:start="1"/>
+                <w:titlePg/>
+              </w:sectPr>
+            </w:pPr>
+            <w:r><w:t>Halaman tiga dengan pageBreakBefore</w:t></w:r>
+          </w:p>
+          <w:p><w:r><w:t>Teks Kolom Kiri</w:t><w:br w:type="column"/></w:r></w:p>
+          <w:p><w:r><w:t>Teks Kolom Kanan</w:t></w:r></w:p>
+          <w:sectPr>
+            <w:type w:val="nextPage"/>
+            <w:pgSz w:w="11906" w:h="16838"/>
+            <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+            <w:cols w:num="2" w:space="720"/>
+            <w:pgNumType w:fmt="decimal" w:start="1"/>
+          </w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UniversalBreaksAndSections.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return { docXml: (await outZip.file('word/document.xml')?.async('string')) || '' };
+  });
+
+  // Trailing page break must appear AFTER "Akhir halaman satu" and BEFORE "Awal halaman dua"
+  const idxPage1End = docXml.indexOf('Akhir halaman satu');
+  const idxPageBr = docXml.indexOf('<w:br w:type="page"');
+  const idxPage2Start = docXml.indexOf('Awal halaman dua');
+  assert.ok(idxPage1End > 0 && idxPageBr > idxPage1End && idxPage2Start > idxPageBr, 'Trailing <w:br w:type="page"/> must preserve order after text');
+
+  // Native pageBreakBefore on paragraph
+  const paras = extractParagraphXmlBlocks(docXml);
+  const pBefore = paras.find((p) => getParagraphPlainText(p).includes('Halaman tiga dengan pageBreakBefore')) || '';
+  assert.ok(/<w:pageBreakBefore\b/.test(pBefore), `Paragraph must preserve native <w:pageBreakBefore/>: ${pBefore}`);
+
+  // Column break between left and right column text
+  const idxColLeft = docXml.indexOf('Teks Kolom Kiri');
+  const idxColBr = docXml.indexOf('<w:br w:type="column"');
+  const idxColRight = docXml.indexOf('Teks Kolom Kanan');
+  assert.ok(idxColLeft > 0 && idxColBr > idxColLeft && idxColRight > idxColBr, 'Column break <w:br w:type="column"/> must survive in order');
+
+  // Per-section sectPr properties: custom pgSz + lowerRoman start=1 + titlePg on sect 1, decimal start=1 + 2 cols on sect 2
+  const sectBlocks: string[] = docXml.match(/<w:sectPr\b[\s\S]*?<\/w:sectPr>/g) || [];
+  assert.equal(sectBlocks.length, 2, `Expected 2 <w:sectPr> blocks, got ${sectBlocks.length}`);
+  assert.ok(/w:w="10440"/.test(sectBlocks[0]) && /w:h="15120"/.test(sectBlocks[0]), `Section 1 must preserve exact custom pgSz 10440x15120: ${sectBlocks[0]}`);
+  assert.ok(/<w:pgNumType[^>]*w:fmt="lowerRoman"/.test(sectBlocks[0]) && /w:start="1"/.test(sectBlocks[0]), `Section 1 must preserve lowerRoman start=1: ${sectBlocks[0]}`);
+  assert.ok(/<w:titlePg\b/.test(sectBlocks[0]), `Section 1 must preserve <w:titlePg/>: ${sectBlocks[0]}`);
+  assert.ok(/<w:pgNumType[^>]*w:fmt="decimal"/.test(sectBlocks[1]) && /w:start="1"/.test(sectBlocks[1]), `Section 2 must preserve decimal start=1: ${sectBlocks[1]}`);
+  assert.ok(/<w:cols[^>]*w:num="2"/.test(sectBlocks[1]), `Section 2 must preserve 2-column layout: ${sectBlocks[1]}`);
+});
+
+test('Universal OOXML #4: native w:numPr exact twips and complex tables (tblGrid, tcW with vMerge+gridSpan, tblCellMar, tblBorders) survive roundtrip', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="7">
+          <w:lvl w:ilvl="0">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%1)"/>
+            <w:pPr><w:ind w:left="907" w:hanging="454"/></w:pPr>
+          </w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="7"><w:abstractNumId w:val="7"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr><w:r><w:t>Butir daftar presisi satu</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr><w:r><w:t>Butir daftar presisi dua</w:t></w:r></w:p>
+          <w:tbl>
+            <w:tblPr>
+              <w:tblW w:w="8100" w:type="dxa"/>
+              <w:tblBorders>
+                <w:top w:val="double" w:sz="12" w:color="1D4ED8"/>
+                <w:bottom w:val="double" w:sz="12" w:color="1D4ED8"/>
+                <w:left w:val="single" w:sz="6" w:color="334155"/>
+                <w:right w:val="single" w:sz="6" w:color="334155"/>
+                <w:insideH w:val="single" w:sz="4" w:color="94A3B8"/>
+                <w:insideV w:val="single" w:sz="4" w:color="94A3B8"/>
+              </w:tblBorders>
+              <w:tblCellMar>
+                <w:top w:w="100" w:type="dxa"/>
+                <w:left w:w="140" w:type="dxa"/>
+                <w:bottom w:w="100" w:type="dxa"/>
+                <w:right w:w="140" w:type="dxa"/>
+              </w:tblCellMar>
+            </w:tblPr>
+            <w:tblGrid>
+              <w:gridCol w:w="1800"/>
+              <w:gridCol w:w="3600"/>
+              <w:gridCol w:w="2700"/>
+            </w:tblGrid>
+            <w:tr>
+              <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>MergedVert</w:t></w:r></w:p></w:tc>
+              <w:tc><w:tcPr><w:tcW w:w="6300" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>MergedHoriz</w:t></w:r></w:p></w:tc>
+            </w:tr>
+            <w:tr>
+              <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/><w:vMerge/></w:tcPr><w:p/></w:tc>
+              <w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Row2Col2Exact</w:t></w:r></w:p></w:tc>
+              <w:tc><w:tcPr><w:tcW w:w="2700" w:type="dxa"/></w:tcPr><w:p><w:r><w:t>Row2Col3Exact</w:t></w:r></w:p></w:tc>
+            </w:tr>
+          </w:tbl>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml, numberingXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UniversalListAndMergedTable.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      numberingXml: (await outZip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  // Native list exact twip indents without cm-rounding drift or double numbering
+  assert.ok(/w:left="907"/.test(numberingXml) && /w:hanging="454"/.test(numberingXml), `word/numbering.xml must preserve exact 907/454 twips: ${numberingXml}`);
+  assert.equal(docXml.includes('1) Butir daftar'), false, 'Native numbered list must not double-number');
+
+  // Exact tblGrid widths
+  assert.ok(
+    docXml.includes('<w:gridCol w:w="1800"/>') &&
+      docXml.includes('<w:gridCol w:w="3600"/>') &&
+      docXml.includes('<w:gridCol w:w="2700"/>'),
+    'Exact <w:tblGrid> gridCol widths (1800, 3600, 2700) must survive'
+  );
+
+  // Row 2 cells offset by Row 1's vMerge must receive TRUE column widths (3600 and 2700, NOT 1800!)
+  const tcBlocks: string[] = docXml.match(/<w:tc\b[\s\S]*?<\/w:tc>/g) || [];
+  const row2Col2 = tcBlocks.find((tc) => tc.includes('Row2Col2Exact')) || '';
+  const row2Col3 = tcBlocks.find((tc) => tc.includes('Row2Col3Exact')) || '';
+  assert.ok(/<w:tcW[^>]*w:w="3600"/.test(row2Col2), `Row 2 Col 2 after vMerge must have w:tcW 3600, got: ${row2Col2}`);
+  assert.ok(/<w:tcW[^>]*w:w="2700"/.test(row2Col3), `Row 2 Col 3 after vMerge must have w:tcW 2700, got: ${row2Col3}`);
+
+  // Merged cell markers + custom table borders + tblCellMar
+  assert.ok(/<w:gridSpan\s+w:val="2"/.test(docXml), 'Horizontal gridSpan="2" must survive');
+  assert.ok(/<w:vMerge\s+w:val="restart"/.test(docXml) && /<w:vMerge(?:\s+w:val="continue")?\/>/.test(docXml), 'Vertical vMerge restart + continue must survive');
+  assert.ok(/w:color="1D4ED8"/.test(docXml) && /w:val="double"/.test(docXml), 'Custom table border color 1D4ED8 and double style must survive');
+  assert.ok(/<w:tblCellMar\b[\s\S]*?w:w="140"/.test(docXml) && /<w:tblCellMar\b[\s\S]*?w:w="100"/.test(docXml), 'Table cell margins (100/140 dxa) must survive');
+});
+
+test('Tahap 3A.1: Rich Footnotes (bold, italic, underline, strike, sup/sub, font, size, color, hyperlink, multi-paragraph) round-trip 2-way with valid FootnoteReference', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:r><w:t>Pernyataan penting dengan catatan kaki kaya format</w:t></w:r>
+            <w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r>
+            <w:r><w:t>.</w:t></w:r>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+    'word/footnotes.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                   xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
+        <w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>
+        <w:footnote w:id="1">
+          <w:p>
+            <w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>
+            <w:r><w:t xml:space="preserve"> Lihat </w:t></w:r>
+            <w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>Buku Referensi</w:t></w:r>
+            <w:r><w:t xml:space="preserve">, </w:t></w:r>
+            <w:r><w:rPr><w:u w:val="single"/><w:strike/></w:rPr><w:t>edisi lama</w:t></w:r>
+            <w:r><w:t xml:space="preserve"> H</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>2</w:t></w:r>
+            <w:r><w:t>O dan 10</w:t></w:r>
+            <w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>3</w:t></w:r>
+            <w:r><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="22"/><w:color w:val="1D4ED8"/></w:rPr><w:t> catatan biru</w:t></w:r>
+            <w:r><w:t xml:space="preserve"> </w:t></w:r>
+            <w:hyperlink r:id="rIdFnLink1"><w:r><w:t>DOI Resmi</w:t></w:r></w:hyperlink>
+          </w:p>
+          <w:p>
+            <w:r><w:rPr><w:i/></w:rPr><w:t>Paragraf kedua catatan kaki.</w:t></w:r>
+          </w:p>
+        </w:footnote>
+      </w:footnotes>`,
+    'word/_rels/footnotes.xml.rels': `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdFnLink1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://doi.org/10.1000/xyz" TargetMode="External"/>
+      </Relationships>`,
+  });
+
+  const { importedDoc, exportedFootnotesXml, exportedFootnotesRels } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiRichFootnotes.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      exportedFootnotesXml: (await outZip.file('word/footnotes.xml')?.async('string')) || '',
+      exportedFootnotesRels: (await outZip.file('word/_rels/footnotes.xml.rels')?.async('string')) || '',
+    };
+  });
+
+  const fn1Html = importedDoc.footnotes?.['1'] || '';
+  assert.ok(fn1Html.includes('<strong>') && fn1Html.includes('<em>'), `Imported footnote must retain bold & italic: ${fn1Html}`);
+  assert.ok(fn1Html.includes('<u>') && fn1Html.includes('<s>'), `Imported footnote must retain underline & strike: ${fn1Html}`);
+  assert.ok(fn1Html.includes('<sub>2</sub>') && fn1Html.includes('<sup>3</sup>'), `Imported footnote must retain sub & sup: ${fn1Html}`);
+  assert.ok(fn1Html.includes('Georgia') && fn1Html.includes('11pt') && fn1Html.includes('#1D4ED8'), `Imported footnote must retain font, size, and color: ${fn1Html}`);
+  assert.ok(fn1Html.includes('https://doi.org/10.1000/xyz'), `Imported footnote must retain external link URL: ${fn1Html}`);
+  assert.ok(fn1Html.includes('Paragraf kedua catatan kaki'), `Imported footnote must retain second paragraph: ${fn1Html}`);
+
+  const fn1Block = exportedFootnotesXml.match(/<w:footnote\b[^>]*w:id="1"[^>]*>[\s\S]*?<\/w:footnote>/)?.[0] || '';
+  assert.ok(fn1Block.length > 0, 'Exported word/footnotes.xml must contain <w:footnote w:id="1">');
+  assert.ok(
+    fn1Block.includes('<w:rStyle w:val="FootnoteReference"/>') && fn1Block.includes('<w:footnoteRef/>'),
+    `Exported footnote must include valid FootnoteReference + <w:footnoteRef/>: ${fn1Block}`
+  );
+  assert.ok(fn1Block.includes('<w:b/>') && fn1Block.includes('<w:i/>'), 'Exported footnote must emit <w:b/> and <w:i/>');
+  assert.ok(/<w:u\b/.test(fn1Block) && fn1Block.includes('<w:strike/>'), 'Exported footnote must emit <w:u> and <w:strike/>');
+  assert.ok(
+    fn1Block.includes('<w:vertAlign w:val="subscript"/>') && fn1Block.includes('<w:vertAlign w:val="superscript"/>'),
+    'Exported footnote must emit subscript and superscript vertAlign'
+  );
+  assert.ok(fn1Block.includes('Georgia') && fn1Block.includes('w:val="22"') && fn1Block.includes('1D4ED8'), 'Exported footnote must emit Georgia font, 11pt (22 half-pt), and #1D4ED8 color');
+  assert.ok((fn1Block.match(/<w:p\b/g) || []).length >= 2, 'Exported multi-paragraph footnote must keep 2 <w:p> elements');
+  assert.ok(fn1Block.includes('<w:hyperlink') && exportedFootnotesRels.includes('https://doi.org/10.1000/xyz'), 'Exported footnote hyperlink must bind cleanly via word/_rels/footnotes.xml.rels');
+});
+
+test('Tahap 3A.2: Internal Bookmarks (w:bookmarkStart/End) and Anchor Links (w:hyperlink w:anchor) round-trip cleanly without bogus rels', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:outlineLvl w:val="0"/></w:pPr></w:style>
+      </w:styles>`,
+    'word/_rels/document.xml.rels': `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdExt1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://awandocs.example.org" TargetMode="External"/>
+      </Relationships>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                  xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:body>
+          <w:p>
+            <w:r><w:t xml:space="preserve">Silakan lompat ke </w:t></w:r>
+            <w:hyperlink w:anchor="Bagian_Hasil" w:history="1">
+              <w:r><w:t>Lihat Hasil</w:t></w:r>
+            </w:hyperlink>
+            <w:r><w:t xml:space="preserve"> atau kunjungi </w:t></w:r>
+            <w:hyperlink r:id="rIdExt1" w:history="1">
+              <w:r><w:t>Situs Resmi</w:t></w:r>
+            </w:hyperlink>
+          </w:p>
+          <w:p>
+            <w:pPr><w:pStyle w:val="Heading1"/></w:pPr>
+            <w:bookmarkStart w:id="0" w:name="Bagian_Hasil"/>
+            <w:r><w:t>HASIL PENELITIAN</w:t></w:r>
+            <w:bookmarkEnd w:id="0"/>
+          </w:p>
+          <w:p>
+            <w:bookmarkStart w:id="1" w:name="Definisi_Utama"/>
+            <w:r><w:t>Konsep Inti</w:t></w:r>
+            <w:bookmarkEnd w:id="1"/>
+            <w:bookmarkStart w:id="2" w:name="_GoBack"/>
+            <w:bookmarkEnd w:id="2"/>
+            <w:r><w:t xml:space="preserve"> dijelaskan di paragraf ini.</w:t></w:r>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedDoc, docXml, relsXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'UjiBookmarkDanAnchor.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      relsXml: (await outZip.file('word/_rels/document.xml.rels')?.async('string')) || '',
+    };
+  });
+
+  const combinedHtml = importedDoc.sections.map((s) => s.contentHtml).join('');
+  assert.ok(combinedHtml.includes('data-internal-anchor="Bagian_Hasil"'), `Internal anchor link must be preserved in editor DOM: ${combinedHtml}`);
+  assert.ok(combinedHtml.includes('data-bookmark-name="Bagian_Hasil"') && combinedHtml.includes('data-bookmark-name="Definisi_Utama"'), 'Both user bookmarks must be preserved in editor DOM');
+  assert.equal(combinedHtml.includes('_GoBack'), false, 'Ephemeral _GoBack Word bookmark must be filtered out');
+
+  // Verify exported internal hyperlink uses w:anchor & w:history="1" WITHOUT r:id
+  const internalLinkMatch = docXml.match(/<w:hyperlink\b[^>]*w:anchor="Bagian_Hasil"[^>]*>[\s\S]*?<\/w:hyperlink>/)?.[0] || '';
+  assert.ok(internalLinkMatch.includes('Lihat Hasil'), `Internal hyperlink must wrap "Lihat Hasil": ${docXml}`);
+  assert.ok(/w:history="1"/.test(internalLinkMatch), `Internal hyperlink must include w:history="1": ${internalLinkMatch}`);
+  assert.equal(/\br:id=/.test(internalLinkMatch), false, `Internal anchor hyperlink must NOT emit r:id: ${internalLinkMatch}`);
+
+  // Verify document.xml.rels has external URL only and ZERO bogus relationship for internal anchor
+  assert.ok(relsXml.includes('https://awandocs.example.org'), 'External link relationship must exist in document.xml.rels');
+  assert.equal(relsXml.includes('Bagian_Hasil'), false, 'Internal anchor must NOT create a bogus relationship in document.xml.rels');
+
+  // Verify sequential unique bookmarkStart / bookmarkEnd IDs (independent of attribute order)
+  const startTags = Array.from(docXml.matchAll(/<w:bookmarkStart\b[^>]*>/g)).map((m) => ({
+    id: m[0].match(/w:id="(\d+)"/)?.[1] || '',
+    name: m[0].match(/w:name="([^"]+)"/)?.[1] || '',
+  }));
+  const ends = Array.from(docXml.matchAll(/<w:bookmarkEnd\b[^>]*w:id="(\d+)"/g));
+  assert.equal(startTags.length, 2, `Expected 2 user bookmarks, got ${startTags.length}`);
+  assert.equal(ends.length, 2, `Expected 2 matching bookmarkEnd tags, got ${ends.length}`);
+  assert.deepEqual(
+    startTags.map((s) => s.id),
+    ['1', '2'],
+    'Bookmark w:id values must be unique and strictly sequential'
+  );
+  assert.deepEqual(
+    ends.map((m) => m[1]),
+    ['1', '2'],
+    'BookmarkEnd w:id values must match BookmarkStart sequentially'
+  );
+  assert.ok(startTags.some((s) => s.name === 'Bagian_Hasil') && startTags.some((s) => s.name === 'Definisi_Utama'));
+});
+
+test('Tahap 3B: Floating Images (<wp:anchor>) round-trip 2-way with strict DrawingML schema order, wrap modes, alignments, EMU offsets, behindDoc, and unique docPr ids', async () => {
+  const png1x1Base64 =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const pngBytes = Uint8Array.from(Buffer.from(png1x1Base64, 'base64'));
+  const zip = new JSZip();
+  zip.file(
+    '[Content_Types].xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+       <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+       <Default Extension="xml" ContentType="application/xml"/>
+       <Default Extension="png" ContentType="image/png"/>
+     </Types>`
+  );
+  zip.file(
+    'word/_rels/document.xml.rels',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+       <Relationship Id="rIdImgSq" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img1.png"/>
+       <Relationship Id="rIdImgTb" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img2.png"/>
+       <Relationship Id="rIdImgBh" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img3.png"/>
+       <Relationship Id="rIdImgFr" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img4.png"/>
+       <Relationship Id="rIdImgIn" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img5.png"/>
+     </Relationships>`
+  );
+  zip.file('word/media/img1.png', pngBytes);
+  zip.file('word/media/img2.png', pngBytes);
+  zip.file('word/media/img3.png', pngBytes);
+  zip.file('word/media/img4.png', pngBytes);
+  zip.file('word/media/img5.png', pngBytes);
+  zip.file(
+    'word/document.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>
+     <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+                 xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                 xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+                 xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+                 xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+       <w:body>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">
+                 <wp:simplePos x="0" y="0"/>
+                 <wp:positionH relativeFrom="column"><wp:align>right</wp:align></wp:positionH>
+                 <wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>
+                 <wp:extent cx="1828800" cy="1828800"/>
+                 <wp:effectExtent l="0" t="0" r="0" b="0"/>
+                 <wp:wrapSquare wrapText="bothSides"/>
+                 <wp:docPr id="10" name="SquareRightImg" descr="SquareRightImg"/>
+                 <wp:cNvGraphicFramePr/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImgSq"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:anchor>
+             </w:drawing>
+           </w:r>
+           <w:r><w:t>Paragraf dengan gambar mengambang persegi di kanan.</w:t></w:r>
+         </w:p>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:anchor distT="57150" distB="57150" distL="0" distR="0" simplePos="0" relativeHeight="251659264" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">
+                 <wp:simplePos x="0" y="0"/>
+                 <wp:positionH relativeFrom="column"><wp:align>center</wp:align></wp:positionH>
+                 <wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>
+                 <wp:extent cx="2743200" cy="1371600"/>
+                 <wp:effectExtent l="0" t="0" r="0" b="0"/>
+                 <wp:wrapTopAndBottom/>
+                 <wp:docPr id="11" name="TopBottomImg" descr="TopBottomImg"/>
+                 <wp:cNvGraphicFramePr/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImgTb"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:anchor>
+             </w:drawing>
+           </w:r>
+         </w:p>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="251660288" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1">
+                 <wp:simplePos x="0" y="0"/>
+                 <wp:positionH relativeFrom="margin"><wp:posOffset>914400</wp:posOffset></wp:positionH>
+                 <wp:positionV relativeFrom="paragraph"><wp:posOffset>457200</wp:posOffset></wp:positionV>
+                 <wp:extent cx="1905000" cy="952500"/>
+                 <wp:effectExtent l="0" t="0" r="0" b="0"/>
+                 <wp:wrapNone/>
+                 <wp:docPr id="12" name="BehindStamp" descr="BehindStamp"/>
+                 <wp:cNvGraphicFramePr/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImgBh"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:anchor>
+             </w:drawing>
+           </w:r>
+           <w:r><w:t>Teks di atas stempel.</w:t></w:r>
+         </w:p>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="251661312" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">
+                 <wp:simplePos x="0" y="0"/>
+                 <wp:positionH relativeFrom="page"><wp:posOffset>1428750</wp:posOffset></wp:positionH>
+                 <wp:positionV relativeFrom="page"><wp:posOffset>762000</wp:posOffset></wp:positionV>
+                 <wp:extent cx="1428750" cy="1428750"/>
+                 <wp:effectExtent l="0" t="0" r="0" b="0"/>
+                 <wp:wrapNone/>
+                 <wp:docPr id="13" name="FrontBadge" descr="FrontBadge"/>
+                 <wp:cNvGraphicFramePr/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImgFr"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:anchor>
+             </w:drawing>
+           </w:r>
+         </w:p>
+         <w:p>
+           <w:r>
+             <w:drawing>
+               <wp:inline>
+                 <wp:extent cx="952500" cy="952500"/>
+                 <wp:docPr id="14" name="InlineLogo" descr="InlineLogo"/>
+                 <a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed="rIdImgIn"/></pic:blipFill></pic:pic></a:graphicData></a:graphic>
+               </wp:inline>
+             </w:drawing>
+           </w:r>
+         </w:p>
+         <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+       </w:body>
+     </w:document>`
+  );
+  const inputBuf = await zip.generateAsync({ type: 'arraybuffer' });
+
+  const { importedDoc, docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputBuf, 'UjiFloatingImages.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  // 1. Importer preserves wrap metadata and visual CSS
+  const html = importedDoc.sections.map((s) => s.contentHtml).join('');
+  assert.ok(html.includes('data-wrap-mode="square"') && html.includes('float:right'), 'Imported Square Right must keep wrap-mode & float:right');
+  assert.ok(html.includes('data-wrap-mode="top-bottom"'), 'Imported Top & Bottom must keep wrap-mode');
+  assert.ok(html.includes('data-wrap-mode="behind"') && html.includes('data-behind-doc="1"'), 'Imported Behind Text must keep behind-doc=1');
+  assert.ok(html.includes('data-wrap-mode="in-front"') && html.includes('data-behind-doc="0"'), 'Imported In Front must keep behind-doc=0');
+
+  // 2. Exporter emits 4 <wp:anchor> and 1 <wp:inline>
+  const anchorBlocks: string[] = docXml.match(/<wp:anchor\b[\s\S]*?<\/wp:anchor>/g) || [];
+  const inlineBlocks: string[] = docXml.match(/<wp:inline\b[\s\S]*?<\/wp:inline>/g) || [];
+  assert.equal(anchorBlocks.length, 4, `Expected 4 <wp:anchor> elements, got ${anchorBlocks.length}`);
+  assert.equal(inlineBlocks.length, 1, `Expected 1 <wp:inline> element, got ${inlineBlocks.length}`);
+
+  // 3. Strict DrawingML schema element order inside every <wp:anchor>
+  for (const anchor of anchorBlocks) {
+    const idxSimple = anchor.indexOf('<wp:simplePos');
+    const idxPosH = anchor.indexOf('<wp:positionH');
+    const idxPosV = anchor.indexOf('<wp:positionV');
+    const idxExtent = anchor.indexOf('<wp:extent');
+    const idxEffect = anchor.indexOf('<wp:effectExtent');
+    const idxWrap = anchor.search(/<wp:wrap(?:Square|Tight|Through|TopAndBottom|None)\b/);
+    const idxDocPr = anchor.indexOf('<wp:docPr');
+    const idxCNv = anchor.indexOf('<wp:cNvGraphicFramePr');
+    const idxGraphic = anchor.indexOf('<a:graphic');
+    assert.ok(
+      idxSimple > 0 &&
+        idxSimple < idxPosH &&
+        idxPosH < idxPosV &&
+        idxPosV < idxExtent &&
+        idxExtent < idxEffect &&
+        idxEffect < idxWrap &&
+        idxWrap < idxDocPr &&
+        idxDocPr < idxCNv &&
+        idxCNv < idxGraphic,
+      `wp:anchor violated OOXML DrawingML schema element order: ${anchor}`
+    );
+    assert.ok(/relativeHeight="\d+"/.test(anchor), 'wp:anchor must include numeric relativeHeight');
+    assert.ok(/behindDoc="(0|1)"/.test(anchor), 'wp:anchor must include valid behindDoc="0|1"');
+    assert.ok(/distT="\d+"/.test(anchor) && /distB="\d+"/.test(anchor) && /distL="\d+"/.test(anchor) && /distR="\d+"/.test(anchor), 'wp:anchor must include distT/B/L/R');
+  }
+
+  // 4. Verify each wrap mode, alignment, offset EMU, and behindDoc flag
+  const sqAnchor = anchorBlocks.find((a) => a.includes('SquareRightImg')) || '';
+  assert.ok(sqAnchor.includes('<wp:wrapSquare') && sqAnchor.includes('<wp:align>right</wp:align>') && sqAnchor.includes('relativeFrom="column"'), `Square Right anchor mismatch: ${sqAnchor}`);
+  assert.ok(sqAnchor.includes('distL="114300"') && sqAnchor.includes('distR="114300"'), `Square Right distL/distR mismatch: ${sqAnchor}`);
+
+  const tbAnchor = anchorBlocks.find((a) => a.includes('TopBottomImg')) || '';
+  assert.ok(tbAnchor.includes('<wp:wrapTopAndBottom') && tbAnchor.includes('<wp:align>center</wp:align>'), `Top & Bottom anchor mismatch: ${tbAnchor}`);
+
+  const bhAnchor = anchorBlocks.find((a) => a.includes('BehindStamp')) || '';
+  assert.ok(bhAnchor.includes('behindDoc="1"') && bhAnchor.includes('<wp:wrapNone') && bhAnchor.includes('<wp:posOffset>914400</wp:posOffset>') && bhAnchor.includes('<wp:posOffset>457200</wp:posOffset>'), `Behind Text anchor mismatch: ${bhAnchor}`);
+
+  const frAnchor = anchorBlocks.find((a) => a.includes('FrontBadge')) || '';
+  assert.ok(frAnchor.includes('behindDoc="0"') && frAnchor.includes('<wp:wrapNone') && frAnchor.includes('relativeFrom="page"') && frAnchor.includes('<wp:posOffset>1428750</wp:posOffset>'), `In Front anchor mismatch: ${frAnchor}`);
+
+  // 5. All wp:docPr id values across the document must be strictly unique
+  const docPrIds = Array.from(docXml.matchAll(/<wp:docPr\b[^>]*\bid="(\d+)"/g)).map((m) => m[1]);
+  assert.equal(docPrIds.length, 5, `Expected 5 wp:docPr entries, got ${docPrIds.length}`);
+  assert.equal(new Set(docPrIds).size, 5, `All wp:docPr ids must be unique, got: ${docPrIds.join(', ')}`);
+});
+
+test('Universal Gap #1: Strict symmetric w:ind <-> CSS mapping obeys ECMA-376 §17.3.1.12 mutual exclusivity and never fabricates w:hanging', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Normal" w:default="1">
+          <w:name w:val="Normal"/>
+          <w:rPr><w:rFonts w:ascii="Times New Roman"/><w:sz w:val="24"/></w:rPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="HangBase">
+          <w:name w:val="HangBase"/>
+          <w:basedOn w:val="Normal"/>
+          <w:pPr><w:ind w:left="720" w:hanging="720"/></w:pPr>
+        </w:style>
+        <w:style w:type="paragraph" w:styleId="FirstLineChild">
+          <w:name w:val="FirstLineChild"/>
+          <w:basedOn w:val="HangBase"/>
+          <w:pPr><w:ind w:firstLine="400"/></w:pPr>
+        </w:style>
+      </w:styles>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr><w:pStyle w:val="HangBase"/><w:ind w:firstLine="567"/></w:pPr>
+            <w:r><w:t>DirectFirstLineOverridesHangBase</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:pStyle w:val="HangBase"/><w:ind w:firstLine="0"/></w:pPr>
+            <w:r><w:t>DirectZeroFirstLineClearsHangBase</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:pStyle w:val="FirstLineChild"/></w:pPr>
+            <w:r><w:t>ChildStyleFirstLineClearsParentHanging</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:ind w:left="360" w:hanging="360"/></w:pPr>
+            <w:r><w:t>SmallHanging360Stays360</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:ind w:left="360" w:hanging="720"/></w:pPr>
+            <w:r><w:t>OverhangingFirstLineLeft360Hang720</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:jc w:val="center"/></w:pPr>
+            <w:r><w:b/><w:t>DAFTAR PUSTAKA</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:ind w:firstLine="720"/></w:pPr>
+            <w:r><w:t>ImportedBibWithExplicitFirstLine</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr><w:ind w:left="0" w:firstLine="0"/></w:pPr>
+            <w:r><w:t>ImportedBibWithZeroIndent</w:t></w:r>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'SymmetricIndent.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const findP = (needle: string) => paras.find((p) => getParagraphPlainText(p).includes(needle)) || '';
+
+  const pDirectFL = findP('DirectFirstLineOverridesHangBase');
+  assert.ok(/w:firstLine="567"/.test(pDirectFL), `Direct firstLine must export exact 567 twips: ${pDirectFL}`);
+  assert.equal(/w:hanging="/.test(pDirectFL), false, `Direct firstLine must NOT leak inherited w:hanging: ${pDirectFL}`);
+
+  const pZeroFL = findP('DirectZeroFirstLineClearsHangBase');
+  assert.equal(/w:hanging="/.test(pZeroFL), false, `Direct firstLine=0 must clear inherited w:hanging: ${pZeroFL}`);
+  assert.equal(/w:firstLine="(?!0")\d+"/.test(pZeroFL), false, `Direct firstLine=0 must not export non-zero firstLine: ${pZeroFL}`);
+
+  const pChildFL = findP('ChildStyleFirstLineClearsParentHanging');
+  assert.ok(/w:firstLine="400"/.test(pChildFL), `Child style firstLine must export exact 400 twips: ${pChildFL}`);
+  assert.equal(/w:hanging="/.test(pChildFL), false, `Child style firstLine must clear parent style w:hanging: ${pChildFL}`);
+
+  const pSmallHang = findP('SmallHanging360Stays360');
+  assert.ok(/w:left="360"/.test(pSmallHang) && /w:hanging="360"/.test(pSmallHang), `Small hanging 360/360 must stay exact (not inflated to 720): ${pSmallHang}`);
+
+  const pOverHang = findP('OverhangingFirstLineLeft360Hang720');
+  assert.ok(/w:left="360"/.test(pOverHang) && /w:hanging="720"/.test(pOverHang), `Overhanging left=360 hanging=720 must preserve exact left=360: ${pOverHang}`);
+
+  const pBibFL = findP('ImportedBibWithExplicitFirstLine');
+  assert.ok(/w:firstLine="720"/.test(pBibFL), `Imported Daftar Pustaka paragraph with firstLine must keep w:firstLine="720": ${pBibFL}`);
+  assert.equal(/w:hanging="/.test(pBibFL), false, `Imported Daftar Pustaka paragraph with firstLine must NOT be forced to w:hanging: ${pBibFL}`);
+
+  const pBibZero = findP('ImportedBibWithZeroIndent');
+  assert.equal(/w:hanging="/.test(pBibZero), false, `Imported Daftar Pustaka paragraph with zero indent must NOT be forced to w:hanging: ${pBibZero}`);
+});
+
+test('Universal Gap #2: Native w:hyperlink styling hierarchy (styles.xml -> pStyle -> rStyle -> rPr) is preserved without forcing blue or underline', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/styles.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:style w:type="paragraph" w:styleId="Normal" w:default="1">
+          <w:name w:val="Normal"/>
+          <w:rPr><w:rFonts w:ascii="Times New Roman"/><w:color w:val="000000"/><w:sz w:val="24"/></w:rPr>
+        </w:style>
+        <w:style w:type="character" w:styleId="Hyperlink">
+          <w:name w:val="Hyperlink"/>
+          <w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/></w:rPr>
+        </w:style>
+      </w:styles>`,
+    'word/_rels/document.xml.rels': `<?xml version="1.0" encoding="UTF-8"?>
+      <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+        <Relationship Id="rIdExt1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org/custom" TargetMode="External"/>
+        <Relationship Id="rIdExt2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.org/styled" TargetMode="External"/>
+      </Relationships>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+        <w:body>
+          <w:p>
+            <w:bookmarkStart w:id="0" w:name="TargetHeading"/>
+            <w:r><w:t>Target Section</w:t></w:r>
+            <w:bookmarkEnd w:id="0"/>
+          </w:p>
+          <w:p>
+            <w:hyperlink w:anchor="TargetHeading">
+              <w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t>BlackNoUnderlineInternalLink</w:t></w:r>
+            </w:hyperlink>
+          </w:p>
+          <w:p>
+            <w:hyperlink r:id="rIdExt1">
+              <w:r><w:rPr><w:rStyle w:val="Hyperlink"/><w:b/><w:color w:val="B91C1C"/><w:u w:val="none"/></w:rPr><w:t>RedBoldNoUnderlineExternalLink</w:t></w:r>
+            </w:hyperlink>
+          </w:p>
+          <w:p>
+            <w:hyperlink r:id="rIdExt2">
+              <w:r><w:rPr><w:rStyle w:val="Hyperlink"/></w:rPr><w:t>StyledHyperlinkFromStylesXml</w:t></w:r>
+            </w:hyperlink>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedDoc, docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'HyperlinkStyles.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedDoc: imported.document,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  const html = importedDoc.sections.map((s) => s.contentHtml).join('');
+  assert.ok(html.includes('data-ooxml-link="1"'), 'Imported OOXML hyperlinks must carry data-ooxml-link="1"');
+  assert.ok(
+    html.includes('color:#000000;text-decoration:none') && html.includes('BlackNoUnderlineInternalLink'),
+    `Black non-underlined internal link must keep color:#000000 and text-decoration:none in DOM: ${html}`
+  );
+
+  const linkBlocks = docXml.match(/<w:hyperlink\b[\s\S]*?<\/w:hyperlink>/g) || [];
+  assert.equal(linkBlocks.length, 3, `Expected 3 exported <w:hyperlink> blocks, got ${linkBlocks.length}`);
+
+  const blackInternal = linkBlocks.find((b) => b.includes('BlackNoUnderlineInternalLink')) || '';
+  assert.ok(blackInternal.includes('w:anchor="TargetHeading"'), `Internal anchor must be preserved: ${blackInternal}`);
+  assert.ok(blackInternal.includes('w:color w:val="000000"'), `Black link color must stay 000000: ${blackInternal}`);
+  assert.equal(/0B57D0/i.test(blackInternal), false, `Black link must NEVER be forced to 0B57D0 blue: ${blackInternal}`);
+  assert.equal(/<w:u\b/.test(blackInternal), false, `Non-underlined link must NEVER be forced to underline: ${blackInternal}`);
+
+  const redExternal = linkBlocks.find((b) => b.includes('RedBoldNoUnderlineExternalLink')) || '';
+  assert.ok(redExternal.includes('w:color w:val="B91C1C"'), `Direct red color must override Hyperlink rStyle: ${redExternal}`);
+  assert.ok(/<w:b\b/.test(redExternal), `Direct bold must survive: ${redExternal}`);
+  assert.equal(/<w:u\b/.test(redExternal), false, `Direct w:u="none" must suppress Hyperlink rStyle underline: ${redExternal}`);
+  assert.equal(/0B57D0/i.test(redExternal), false, `Custom colored link must never get 0B57D0: ${redExternal}`);
+
+  const styledExternal = linkBlocks.find((b) => b.includes('StyledHyperlinkFromStylesXml')) || '';
+  assert.ok(styledExternal.includes('w:color w:val="0563C1"'), `rStyle="Hyperlink" color from styles.xml must survive: ${styledExternal}`);
+  assert.ok(/<w:u\b/.test(styledExternal), `rStyle="Hyperlink" underline from styles.xml must survive: ${styledExternal}`);
+});
+
+test('Universal Gap #3: Generic WYSIWYG tab stop/leader width calculation & lossless <w:tab/>/<w:tabs> roundtrip', async () => {
+  // 1. Unit-test pure ECMA-376 layout calculation (left, center, right, decimal, heavy/dot/hyphen/middleDot/underscore, default 0.5in fallback)
+  const stops = parseOoxmlTabStopsAttr(
+    '2835tw:left:none,4500tw:center:hyphen,7500tw:decimal:middleDot,9000tw:right:dot,10500tw:right:heavy'
+  );
+  assert.equal(stops.length, 5);
+  assert.equal(stops[0].posPx, 189); // 2835 / 15 = 189px
+  assert.equal(stops[1].posPx, 300); // 4500 / 15 = 300px
+  assert.equal(stops[2].posPx, 500); // 7500 / 15 = 500px
+  assert.equal(stops[3].posPx, 600); // 9000 / 15 = 600px
+  assert.equal(stops[4].leader, 'heavy');
+
+  const leftRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 50,
+    followingSegmentWidthPx: 40,
+    stops,
+  });
+  assert.equal(leftRes.widthPx, 139); // 189 - 50
+  assert.equal(leftRes.leader, 'none');
+
+  const centerRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 200,
+    followingSegmentWidthPx: 80,
+    stops,
+  });
+  assert.equal(centerRes.widthPx, 60); // 300 - 200 - 80/2
+  assert.equal(centerRes.leader, 'hyphen');
+
+  const decimalRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 350,
+    followingSegmentWidthPx: 70,
+    followingDecimalPrefixWidthPx: 42,
+    stops,
+  });
+  assert.equal(decimalRes.widthPx, 108); // 500 - 350 - 42
+  assert.equal(decimalRes.leader, 'middleDot');
+
+  const rightRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 510,
+    followingSegmentWidthPx: 24,
+    stops,
+  });
+  assert.equal(rightRes.widthPx, 66); // 600 - 510 - 24
+  assert.equal(rightRes.leader, 'dot');
+
+  const heavyRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 620,
+    followingSegmentWidthPx: 30,
+    stops,
+  });
+  assert.equal(heavyRes.widthPx, 50); // 700 - 620 - 30
+  assert.equal(heavyRes.leader, 'heavy');
+
+  // Past all explicit stops -> Word default 0.5in (48px) grid
+  const fallbackRes = computeTabVisualWidthPx({
+    currentXFromMarginPx: 710,
+    followingSegmentWidthPx: 20,
+    stops,
+  });
+  assert.equal(fallbackRes.targetPosPx, 720); // next multiple of 48px after 710 is 15 * 48 = 720
+  assert.equal(fallbackRes.widthPx, 10);
+  assert.equal(fallbackRes.leader, 'none');
+
+  // 2. Round-trip test: visual <span data-ooxml-tab="1" style="width:..." data-tab-leader="..."> must export pure <w:tab/> + <w:tabs>
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p>
+            <w:pPr>
+              <w:tabs>
+                <w:tab w:val="left" w:pos="2835"/>
+                <w:tab w:val="right" w:pos="9026" w:leader="dot"/>
+              </w:tabs>
+            </w:pPr>
+            <w:r><w:t>ItemLabel</w:t><w:tab/><w:t>ValueMid</w:t><w:tab/><w:t>42</w:t></w:r>
+          </w:p>
+          <w:p>
+            <w:pPr>
+              <w:tabs>
+                <w:tab w:val="decimal" w:pos="7200" w:leader="heavy"/>
+              </w:tabs>
+            </w:pPr>
+            <w:r><w:t>Total</w:t><w:tab/><w:t>1250.75</w:t></w:r>
+          </w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedHtml, docXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'TabLeadersVisual.docx');
+    const htmlBeforeLayout = imported.document.sections.map((s) => s.contentHtml).join('');
+    // Simulate browser visual layout engine stamping width & data-tab-leader on <span data-ooxml-tab="1">
+    const simulatedDoc: AwanDocument = {
+      ...imported.document,
+      sections: imported.document.sections.map((sec) => ({
+        ...sec,
+        contentHtml: sec.contentHtml.replace(
+          /<span class="ooxml-tab" data-ooxml-tab="1">/g,
+          '<span class="ooxml-tab" data-ooxml-tab="1" data-tab-leader="dot" style="width:142.5px">'
+        ),
+      })),
+    };
+    const outBytes = await buildDocxUint8Array(simulatedDoc);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedHtml: htmlBeforeLayout,
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.ok(importedHtml.includes('data-ooxml-tab="1"'), 'Imported HTML must emit <span data-ooxml-tab="1"> for <w:tab/>');
+  assert.ok(importedHtml.includes('2835tw:left:none,9026tw:right:dot'), `Imported HTML must keep exact tab stops: ${importedHtml}`);
+  assert.ok(importedHtml.includes('7200tw:decimal:heavy'), `Imported HTML must preserve heavy leader: ${importedHtml}`);
+
+  const paras = extractParagraphXmlBlocks(docXml);
+  const pItem = paras.find((p) => getParagraphPlainText(p).includes('ItemLabel')) || '';
+  assert.equal((pItem.match(/<w:tab\/>/g) || []).length, 2, `ItemLabel paragraph must export exactly 2 <w:tab/> runs: ${pItem}`);
+  assert.ok(pItem.includes('w:pos="2835"') && pItem.includes('w:pos="9026"') && pItem.includes('w:leader="dot"'), `ItemLabel tab stops must round-trip cleanly: ${pItem}`);
+
+  const pTotal = paras.find((p) => getParagraphPlainText(p).includes('1250.75')) || '';
+  assert.equal((pTotal.match(/<w:tab\/>/g) || []).length, 1, `Total paragraph must export exactly 1 <w:tab/> run: ${pTotal}`);
+  assert.ok(pTotal.includes('w:val="decimal"') && pTotal.includes('w:pos="7200"') && pTotal.includes('w:leader="heavy"'), `Decimal heavy-leader tab stop must round-trip cleanly: ${pTotal}`);
 });

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Crop, RotateCw, Sparkles, X } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { PX_PER_CM } from '../utils/ooxmlUnits';
 
 export type MediaWrapMode = 'inline' | 'square' | 'tight' | 'top-bottom' | 'behind' | 'in-front';
 export type PictureStyleId = 'none' | 'sharp' | 'rounded' | 'circle' | 'soft-shadow' | 'polaroid' | 'double-border';
@@ -101,8 +102,6 @@ export const PICTURE_STYLE_OPTIONS: Array<{
   { id: 'double-border', label: 'Garis Ganda', labelEn: 'Double Border', previewClass: 'border-4 border-double border-slate-800' },
 ];
 
-const PX_PER_CM = 37.795275591;
-
 export function pxToCm(px: number): number {
   return Math.round((px / PX_PER_CM) * 10) / 10;
 }
@@ -127,10 +126,11 @@ export function getMediaElement(rawEl: HTMLElement | null): HTMLElement | null {
 export function readMediaState(el: HTMLElement) {
   const img = el.tagName === 'IMG' ? (el as HTMLImageElement) : (el.querySelector('img') as HTMLImageElement | null);
   const rect = el.getBoundingClientRect();
-  const wrapMode = (el.getAttribute('data-wrap') as MediaWrapMode) || 'inline';
+  const wrapMode =
+    ((el.getAttribute('data-wrap') || el.getAttribute('data-wrap-mode')) as MediaWrapMode) || 'inline';
   const rotation = Number(el.getAttribute('data-rotation') || 0);
-  const xPx = Number(el.getAttribute('data-x') || 0);
-  const yPx = Number(el.getAttribute('data-y') || 0);
+  const xPx = Number(el.getAttribute('data-x') || el.getAttribute('data-pos-x') || 0);
+  const yPx = Number(el.getAttribute('data-y') || el.getAttribute('data-pos-y') || 0);
   const zIndex = Number(el.getAttribute('data-z') || (wrapMode === 'behind' ? 1 : wrapMode === 'in-front' ? 20 : 5));
   const picStyle = (el.getAttribute('data-pic-style') as PictureStyleId) || 'none';
   const cropParts = (el.getAttribute('data-crop') || '0,0,0,0').split(',').map((n) => Number(n) || 0);
@@ -193,9 +193,13 @@ export function applyMediaGeometry(el: HTMLElement, patch: MediaGeometryPatch) {
   const nextFloat = patch.floatSide ?? curr.floatSide;
 
   el.setAttribute('data-wrap', nextWrap);
+  el.setAttribute('data-wrap-mode', nextWrap);
+  el.setAttribute('data-behind-doc', nextWrap === 'behind' ? '1' : '0');
   el.setAttribute('data-rotation', String(nextRot));
   el.setAttribute('data-x', String(nextX));
   el.setAttribute('data-y', String(nextY));
+  el.setAttribute('data-pos-x', String(nextX));
+  el.setAttribute('data-pos-y', String(nextY));
   el.setAttribute('data-z', String(nextZ));
   el.setAttribute('data-pic-style', nextStyle);
   el.setAttribute('data-crop', `${nextCrop.top},${nextCrop.right},${nextCrop.bottom},${nextCrop.left}`);
@@ -205,6 +209,28 @@ export function applyMediaGeometry(el: HTMLElement, patch: MediaGeometryPatch) {
   el.setAttribute('data-flip-h', nextFlipH ? '1' : '0');
   el.setAttribute('data-flip-v', nextFlipV ? '1' : '0');
   el.setAttribute('data-float-side', nextFloat);
+
+  if (patch.xPx !== undefined) el.removeAttribute('data-pos-x-emu');
+  if (patch.yPx !== undefined) el.removeAttribute('data-pos-y-emu');
+  if (patch.wrapMode !== undefined || patch.floatSide !== undefined) {
+    if (nextWrap === 'square' || nextWrap === 'tight') {
+      el.setAttribute('data-align', nextFloat);
+      el.removeAttribute('data-pos-x-emu');
+      el.removeAttribute('data-pos-y-emu');
+    } else if (nextWrap === 'top-bottom') {
+      el.setAttribute('data-align', 'center');
+      el.removeAttribute('data-pos-x-emu');
+      el.removeAttribute('data-pos-y-emu');
+    } else if (nextWrap === 'in-front' || nextWrap === 'behind') {
+      el.removeAttribute('data-align');
+      el.removeAttribute('data-valign');
+    } else {
+      el.removeAttribute('data-align');
+      el.removeAttribute('data-valign');
+      el.removeAttribute('data-pos-x-emu');
+      el.removeAttribute('data-pos-y-emu');
+    }
+  }
 
   if (patch.altText !== undefined) {
     el.setAttribute('data-alt', patch.altText);
@@ -341,12 +367,13 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
   onCommitChange,
   onDeselect,
 }) => {
-  const { pick } = useI18n();
+  const { t, pick } = useI18n();
   const [box, setBox] = useState<{ left: number; top: number; width: number; height: number; rotation: number } | null>(null);
   const [layoutMenuOpen, setLayoutMenuOpen] = useState(false);
   const [styleMenuOpen, setStyleMenuOpen] = useState(false);
   const [liveHud, setLiveHud] = useState<string>('');
   const [snapGuideX, setSnapGuideX] = useState<number | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const [draftCrop, setDraftCrop] = useState<{ top: number; right: number; bottom: number; left: number }>({
     top: 0,
     right: 0,
@@ -384,6 +411,28 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [targetEl, syncBox]);
+
+  useEffect(() => {
+    if (!layoutMenuOpen && !styleMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLayoutMenuOpen(false);
+        setStyleMenuOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      const node = e.target as Node | null;
+      if (popoverRef.current && node && popoverRef.current.contains(node)) return;
+      setLayoutMenuOpen(false);
+      setStyleMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [layoutMenuOpen, styleMenuOpen]);
 
   useEffect(() => {
     if (!cropMode || !targetEl) return;
@@ -726,8 +775,9 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
           <div className="pointer-events-auto absolute -top-1 -right-10 flex flex-col gap-1">
             <button
               type="button"
-              title="Layout Options (Wrap Text)"
-              aria-label={pick('Opsi Tata Letak Teks (Wrap Text)', 'Layout Options (Wrap Text)')}
+              title={t('mediaLayout.title')}
+              aria-label={t('mediaLayout.title')}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 setLayoutMenuOpen((o) => !o);
@@ -782,59 +832,192 @@ export const InteractiveMediaOverlay: React.FC<InteractiveMediaOverlayProps> = (
           </div>
         )}
 
-        {/* Wrap Text Popover */}
-        {layoutMenuOpen && (
-          <div
-            role="dialog"
-            aria-label={pick('Opsi Tata Letak (Wrap Text)', 'Layout Options (Wrap Text)')}
-            onClick={(e) => e.stopPropagation()}
-            className="m3-popover-animate pointer-events-auto absolute top-0 left-full ml-11 w-60 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-20 font-sans text-[var(--m3-on-surface)]"
-          >
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
-              Layout Options (Wrap Text)
+        {/* Wrap Text Popover — MS Word Layout Options */}
+        {layoutMenuOpen && (() => {
+          const containerW = containerEl?.getBoundingClientRect().width || 700;
+          const openOnLeft = box.left + box.width + 290 > containerW;
+          const layoutPresets: Array<{
+            key: string;
+            wrapMode: MediaWrapMode;
+            floatSide?: 'left' | 'right';
+            label: string;
+            desc: string;
+            iconSvg: string;
+          }> = [
+            {
+              key: 'inline',
+              wrapMode: 'inline',
+              label: t('mediaLayout.inline'),
+              desc: t('mediaLayout.inlineDesc'),
+              iconSvg: WRAP_MODE_OPTIONS[0].iconSvg,
+            },
+            {
+              key: 'square-left',
+              wrapMode: 'square',
+              floatSide: 'left',
+              label: t('mediaLayout.squareLeft'),
+              desc: t('mediaLayout.squareLeftDesc'),
+              iconSvg:
+                '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M13 9h8M13 13h8M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="3" y="8" width="8" height="7" rx="1" fill="#0B57D0"/></svg>',
+            },
+            {
+              key: 'square-right',
+              wrapMode: 'square',
+              floatSide: 'right',
+              label: t('mediaLayout.squareRight'),
+              desc: t('mediaLayout.squareRightDesc'),
+              iconSvg:
+                '<svg viewBox="0 0 24 24" class="w-5 h-5"><path d="M3 5h18M3 9h8M3 13h8M3 18h18" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="13" y="8" width="8" height="7" rx="1" fill="#0B57D0"/></svg>',
+            },
+            {
+              key: 'tight',
+              wrapMode: 'tight',
+              floatSide: currentState.floatSide,
+              label: t('mediaLayout.tight'),
+              desc: t('mediaLayout.tightDesc'),
+              iconSvg: WRAP_MODE_OPTIONS[2].iconSvg,
+            },
+            {
+              key: 'top-bottom',
+              wrapMode: 'top-bottom',
+              label: t('mediaLayout.topBottom'),
+              desc: t('mediaLayout.topBottomDesc'),
+              iconSvg: WRAP_MODE_OPTIONS[3].iconSvg,
+            },
+            {
+              key: 'behind',
+              wrapMode: 'behind',
+              label: t('mediaLayout.behind'),
+              desc: t('mediaLayout.behindDesc'),
+              iconSvg: WRAP_MODE_OPTIONS[4].iconSvg,
+            },
+            {
+              key: 'in-front',
+              wrapMode: 'in-front',
+              label: t('mediaLayout.inFront'),
+              desc: t('mediaLayout.inFrontDesc'),
+              iconSvg: WRAP_MODE_OPTIONS[5].iconSvg,
+            },
+          ];
+          const isFreeFloat = currentState.wrapMode === 'behind' || currentState.wrapMode === 'in-front';
+          return (
+            <div
+              ref={popoverRef}
+              role="dialog"
+              aria-label={t('mediaLayout.title')}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              className={`m3-popover-animate pointer-events-auto absolute top-0 ${
+                openOnLeft ? 'right-full mr-2' : 'left-full ml-11'
+              } w-64 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-50 font-sans text-[var(--m3-on-surface)]`}
+            >
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
+                {t('mediaLayout.title')}
+              </div>
+              <div className="space-y-1">
+                {layoutPresets.map((opt) => {
+                  const active =
+                    opt.wrapMode === 'square'
+                      ? currentState.wrapMode === 'square' && currentState.floatSide === opt.floatSide
+                      : currentState.wrapMode === opt.wrapMode;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => {
+                        applyMediaGeometry(targetEl, {
+                          wrapMode: opt.wrapMode,
+                          ...(opt.floatSide ? { floatSide: opt.floatSide } : {}),
+                          xPx:
+                            opt.wrapMode === 'in-front' || opt.wrapMode === 'behind'
+                              ? currentState.wrapMode === 'in-front' || currentState.wrapMode === 'behind'
+                                ? currentState.xPx
+                                : Math.max(0, Math.round(box.left))
+                              : 0,
+                          yPx:
+                            opt.wrapMode === 'in-front' || opt.wrapMode === 'behind'
+                              ? currentState.wrapMode === 'in-front' || currentState.wrapMode === 'behind'
+                                ? currentState.yPx
+                                : Math.max(0, Math.round(box.top))
+                              : 0,
+                        });
+                        onCommitChange();
+                        syncBox();
+                        if (opt.wrapMode !== 'in-front' && opt.wrapMode !== 'behind') {
+                          setLayoutMenuOpen(false);
+                        }
+                      }}
+                      className={`m3-tactile w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left cursor-pointer border ${
+                        active
+                          ? 'bg-[var(--m3-secondary-container)] border-[var(--m3-primary)] text-[var(--m3-on-secondary-container)]'
+                          : 'border-transparent hover:bg-[var(--m3-surface-container-high)]'
+                      }`}
+                    >
+                      <span className="shrink-0" dangerouslySetInnerHTML={{ __html: opt.iconSvg }} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold truncate">{opt.label}</div>
+                        <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">{opt.desc}</div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {isFreeFloat && (
+                <div className="mt-2 pt-2 border-t border-[var(--m3-outline-variant)] space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1">
+                    {t('mediaLayout.positionOffset')}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 px-0.5">
+                    <label className="flex items-center gap-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
+                      <span>X:</span>
+                      <input
+                        type="number"
+                        value={Math.round(currentState.xPx)}
+                        onChange={(e) => {
+                          const nextX = Math.max(0, Math.round(Number(e.target.value) || 0));
+                          applyMediaGeometry(targetEl, { xPx: nextX });
+                          onCommitChange();
+                          syncBox();
+                        }}
+                        className="w-full h-7 px-1.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs font-mono text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--m3-primary)]"
+                      />
+                      <span className="text-[10px]">px</span>
+                    </label>
+                    <label className="flex items-center gap-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
+                      <span>Y:</span>
+                      <input
+                        type="number"
+                        value={Math.round(currentState.yPx)}
+                        onChange={(e) => {
+                          const nextY = Math.max(0, Math.round(Number(e.target.value) || 0));
+                          applyMediaGeometry(targetEl, { yPx: nextY });
+                          onCommitChange();
+                          syncBox();
+                        }}
+                        className="w-full h-7 px-1.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs font-mono text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--m3-primary)]"
+                      />
+                      <span className="text-[10px]">px</span>
+                    </label>
+                  </div>
+                  <p className="text-[10px] text-[var(--m3-on-surface-variant)] px-1">
+                    {t('mediaLayout.dragHint')}
+                  </p>
+                </div>
+              )}
             </div>
-            <div className="space-y-1">
-              {WRAP_MODE_OPTIONS.map((opt) => {
-                const active = currentState.wrapMode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      applyMediaGeometry(targetEl, {
-                        wrapMode: opt.id,
-                        xPx: opt.id === 'in-front' || opt.id === 'behind' ? Math.max(0, box.left) : 0,
-                        yPx: opt.id === 'in-front' || opt.id === 'behind' ? Math.max(0, box.top) : 0,
-                      });
-                      onCommitChange();
-                      syncBox();
-                      setLayoutMenuOpen(false);
-                    }}
-                    className={`m3-tactile w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl text-left cursor-pointer border ${
-                      active
-                        ? 'bg-[var(--m3-secondary-container)] border-[var(--m3-primary)] text-[var(--m3-on-secondary-container)]'
-                        : 'border-transparent hover:bg-[var(--m3-surface-container-high)]'
-                    }`}
-                  >
-                    <span className="shrink-0" dangerouslySetInnerHTML={{ __html: opt.iconSvg }} />
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{pick(opt.label, opt.labelEn)}</div>
-                      <div className="text-[10px] text-[var(--m3-on-surface-variant)] truncate">{pick(opt.desc, opt.descEn)}</div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Picture Styles Popover */}
         {styleMenuOpen && (
           <div
+            ref={popoverRef}
             role="dialog"
             aria-label={pick('Galeri Picture Styles', 'Picture Styles Gallery')}
+            onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
-            className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-20 font-sans text-[var(--m3-on-surface)]"
+            className="m3-popover-animate pointer-events-auto absolute top-16 left-full ml-11 w-56 rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl p-2.5 z-50 font-sans text-[var(--m3-on-surface)]"
           >
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 mb-1.5">
               Picture Styles

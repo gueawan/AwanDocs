@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Check, ImagePlus, Link2, Plus, Table2, Upload, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bookmark, Check, Globe, Heading, ImagePlus, Link2, Plus, Search, Table2, Upload, X } from 'lucide-react';
 import { TEMPLATE_PRESETS } from '../../data/templates';
 import { DocSection, TemplateKind } from '../../types/document';
 import { useI18n } from '../../i18n';
+import type { DocumentBookmarkTarget, DocumentHeadingTarget } from '../../utils/richFootnoteAndBookmark';
 
 interface ModalShellProps {
   open: boolean;
@@ -767,35 +768,97 @@ export const InsertImageModal: React.FC<InsertImageModalProps> = ({
   );
 };
 
-/* 5. Insert Hyperlink Modal (Ctrl+K) */
+/* 5. Insert Hyperlink Modal (Ctrl+K) — External URL + Internal Bookmark/Heading Anchor */
+export interface InsertHyperlinkPayload {
+  url?: string;
+  anchor?: string;
+  targetSectionId?: string;
+  targetHeadingTitle?: string;
+  label: string;
+}
+
 interface InsertHyperlinkModalProps {
   open: boolean;
   initialText?: string;
+  bookmarks?: DocumentBookmarkTarget[];
+  headings?: DocumentHeadingTarget[];
   onClose: () => void;
-  onInsert: (payload: { url: string; label: string }) => void;
+  onInsert: (payload: InsertHyperlinkPayload) => void;
 }
 
 export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
   open,
   initialText = '',
+  bookmarks = [],
+  headings = [],
   onClose,
   onInsert,
 }) => {
   const { t } = useI18n();
+  const [linkKind, setLinkKind] = useState<'external' | 'internal'>('external');
   const [label, setLabel] = useState(initialText);
   const [url, setUrl] = useState('https://');
+  const [selectedAnchor, setSelectedAnchor] = useState('');
+  const [selectedMeta, setSelectedMeta] = useState<{
+    sectionId?: string;
+    headingTitle?: string;
+    defaultLabel?: string;
+  }>({});
+  const [filterQuery, setFilterQuery] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (open) {
+      setLinkKind('external');
       setLabel(initialText);
       setUrl('https://');
+      setSelectedAnchor('');
+      setSelectedMeta({});
+      setFilterQuery('');
       setError('');
     }
   }, [open, initialText]);
 
+  const normalizedQuery = filterQuery.trim().toLowerCase();
+  const filteredBookmarks = useMemo(
+    () =>
+      bookmarks.filter(
+        (b) =>
+          !normalizedQuery ||
+          b.name.toLowerCase().includes(normalizedQuery) ||
+          b.sectionTitle.toLowerCase().includes(normalizedQuery)
+      ),
+    [bookmarks, normalizedQuery]
+  );
+  const filteredHeadings = useMemo(
+    () =>
+      headings.filter(
+        (h) =>
+          !normalizedQuery ||
+          h.title.toLowerCase().includes(normalizedQuery) ||
+          h.anchorName.toLowerCase().includes(normalizedQuery)
+      ),
+    [headings, normalizedQuery]
+  );
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (linkKind === 'internal') {
+      if (!selectedAnchor) {
+        setError(t('insertLink.internalRequired'));
+        return;
+      }
+      const displayLabel = label.trim() || selectedMeta.defaultLabel || selectedAnchor;
+      onInsert({
+        anchor: selectedAnchor,
+        targetSectionId: selectedMeta.sectionId,
+        targetHeadingTitle: selectedMeta.headingTitle,
+        label: displayLabel,
+      });
+      onClose();
+      return;
+    }
+
     const rawUrl = url.trim();
     if (!rawUrl || rawUrl === 'https://') {
       setError(t('insertLink.urlRequired'));
@@ -834,6 +897,40 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
       }
     >
       <div className="space-y-4">
+        {/* Link Type Segmented Switcher */}
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
+          <button
+            type="button"
+            onClick={() => {
+              setLinkKind('external');
+              setError('');
+            }}
+            className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              linkKind === 'external'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] shadow-xs'
+                : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" />
+            {t('insertLink.tabExternal')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLinkKind('internal');
+              setError('');
+            }}
+            className={`h-8 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              linkKind === 'internal'
+                ? 'bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)] shadow-xs'
+                : 'text-[var(--m3-on-surface-variant)] hover:bg-[var(--m3-surface-container)]'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            {t('insertLink.tabInternal')}
+          </button>
+        </div>
+
         <div className="flex flex-col gap-1">
           <label
             htmlFor="link-label-input"
@@ -851,26 +948,126 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
           />
         </div>
 
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="link-url-input"
-            className="text-xs font-semibold text-[var(--m3-on-surface-variant)]"
-          >
-            {t('insertLink.urlLabel')}
-          </label>
-          <input
-            id="link-url-input"
-            type="text"
-            value={url}
-            onChange={(e) => {
-              setUrl(e.target.value);
-              setError('');
-            }}
-            placeholder="https://scholar.google.com"
-            className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
-          />
-          {error && <span className="text-xs text-red-600 dark:text-red-400 px-1">{error}</span>}
-        </div>
+        {linkKind === 'external' ? (
+          <div className="flex flex-col gap-1">
+            <label
+              htmlFor="link-url-input"
+              className="text-xs font-semibold text-[var(--m3-on-surface-variant)]"
+            >
+              {t('insertLink.urlLabel')}
+            </label>
+            <input
+              id="link-url-input"
+              type="text"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setError('');
+              }}
+              placeholder="https://scholar.google.com"
+              className="h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
+            />
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder={t('insertLink.searchTargets')}
+                className="w-full h-9 pl-8 pr-3 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] text-xs text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--m3-primary)]"
+              />
+            </div>
+
+            <div className="max-h-52 overflow-y-auto space-y-2 pr-0.5">
+              {filteredBookmarks.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 flex items-center gap-1">
+                    <Bookmark className="w-3 h-3" />
+                    {t('insertLink.bookmarksGroup')} ({filteredBookmarks.length})
+                  </div>
+                  {filteredBookmarks.map((bm) => {
+                    const active = selectedAnchor === bm.name;
+                    return (
+                      <button
+                        key={`bm-${bm.name}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedAnchor(bm.name);
+                          setSelectedMeta({ sectionId: bm.sectionId, defaultLabel: bm.name });
+                          if (!label.trim()) setLabel(bm.name);
+                          setError('');
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--m3-primary-container)] border-[var(--m3-primary)] text-[var(--m3-on-primary-container)]'
+                            : 'bg-[var(--m3-surface-container-low)] border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="font-semibold truncate">#{bm.name}</div>
+                          <div className="text-[10px] opacity-75 truncate">{bm.sectionTitle}</div>
+                        </div>
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {filteredHeadings.length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 flex items-center gap-1">
+                    <Heading className="w-3 h-3" />
+                    {t('insertLink.headingsGroup')} ({filteredHeadings.length})
+                  </div>
+                  {filteredHeadings.map((hdg) => {
+                    const active = selectedAnchor === hdg.anchorName;
+                    return (
+                      <button
+                        key={`hdg-${hdg.sectionId}-${hdg.anchorName}`}
+                        type="button"
+                        onClick={() => {
+                          setSelectedAnchor(hdg.anchorName);
+                          setSelectedMeta({
+                            sectionId: hdg.sectionId,
+                            headingTitle: hdg.title,
+                            defaultLabel: hdg.title,
+                          });
+                          if (!label.trim()) setLabel(hdg.title);
+                          setError('');
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[var(--m3-primary-container)] border-[var(--m3-primary)] text-[var(--m3-on-primary-container)]'
+                            : 'bg-[var(--m3-surface-container-low)] border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'
+                        }`}
+                      >
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--m3-surface-container)] text-[var(--m3-on-surface-variant)] shrink-0">
+                            H{hdg.level}
+                          </span>
+                          <span className="font-medium truncate">{hdg.title}</span>
+                        </div>
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {filteredBookmarks.length === 0 && filteredHeadings.length === 0 && (
+                <p className="text-xs text-[var(--m3-on-surface-variant)] bg-[var(--m3-surface-container-low)] rounded-xl p-3 text-center">
+                  {t('insertLink.noTargets')}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {error && <span className="block text-xs text-red-600 dark:text-red-400 px-1">{error}</span>}
       </div>
     </ModalShell>
   );

@@ -110,6 +110,17 @@ export function useModalManager() {
     }
   );
   const [optionsModalOpen, setOptionsModalOpen] = useState(false);
+  const [footnoteModalState, setFootnoteModalState] = useState<{
+    open: boolean;
+    mode: 'create' | 'edit';
+    footnoteId: string;
+    initialHtml: string;
+  }>({
+    open: false,
+    mode: 'create',
+    footnoteId: '1',
+    initialHtml: '',
+  });
 
   return {
     addModalOpen,
@@ -218,6 +229,8 @@ export function useModalManager() {
     setBackstageState,
     optionsModalOpen,
     setOptionsModalOpen,
+    footnoteModalState,
+    setFootnoteModalState,
   };
 }
 

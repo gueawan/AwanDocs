@@ -52,11 +52,23 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
   - **Line & Paragraph Spacing:** Opsi cepat `1.0`, `1.15`, `1.5`, `2.0`, `2.5`, `3.0` lengkap dengan tombol *Tambah/Hapus Spasi Sebelum & Setelah Paragraf* serta pintasan *Opsi Spasi Baris...*.
   - **Borders Dropdown (Ikon SVG Mini 16×16):** Pilihan sisi lengkap (*Bottom, Top, Left, Right, No Border, All, Outside, Inside, Inside Horizontal, Inside Vertical*) untuk paragraf maupun sel tabel, sisip *Garis Horizontal* (`<hr>` yang diekspor ke border OOXML), dan toggle *Tampilkan Garis Kisi* tabel.
   - **Styles Gallery (16 Gaya Live-Preview):** Grid 4 kolom untuk 16 gaya MS Word (*Normal, Tanpa Spasi, Heading 1, Heading 2, Judul, Subjudul, Penekanan Halus/Standar/Kuat, Tebal Kuat, Kutipan, Kutipan Tegas, Referensi Halus/Tegas, Judul Buku, Paragraf Daftar*) + tombol *Hapus Pemformatan*.
+- **Galeri Visual Tab Desain (12 Document Themes & 10 Style Sets):**
+  - **Themes (Tema Dokumen):** Grid 4 kolom kartu miniatur `Aa` + 6 *color swatches* (*Office, Facet, Gallery, Integral, Ion, Organic, Retrospect, Slice, Wisp, Banded, Basis, Berlin*) yang mengubah tipografi dan warna aksen kertas A4 secara terisolasi tanpa mengubah tema UI aplikasi.
+  - **Document Formatting / Style Sets:** Strip horizontal + popover grid 10 preset (*Akademik/Default, Basic Elegant/Simple/Stylish, Black & White Classic, Casual, Centered, Lines Distinctive, Minimalist, Shaded*) dengan aksi reset ke bawaan.
+- **OOXML Fidelity Tahap 3 (2 Arah Import ↔ Edit ↔ Export `.docx`):**
+  - **Rich Footnotes (`word/footnotes.xml`):** Mendukung pemformatan kaya di dalam catatan kaki (*Bold, Italic, Underline, Strikethrough, Superscript/Subscript, Font, Ukuran, Warna, Link*, serta multi-paragraf) lengkap dengan modal editor + mini-toolbar (`RichFootnoteModal`) dan `FootnoteReference` valid.
+  - **Internal Bookmarks & Anchor Links (`w:bookmarkStart`/`End` & `w:hyperlink w:anchor`):** Kelola Bookmark di kursor, sisip Link Internal ke daftar Bookmark/Heading, navigasi scroll mulus saat diklik di editor, serta ekspor `<w:hyperlink w:anchor>` bersih tanpa entri relasi palsu di `document.xml.rels`.
+  - **Floating Images (`<wp:anchor>`):** Impor, popover *Opsi Tata Letak* di sudut gambar (*In Line, Square Left/Right, Top & Bottom, Behind Text, In Front of Text* + drag & offset X/Y), dan ekspor DrawingML `<wp:anchor>` sesuai urutan skema ketat ECMA-376 dengan `docPr id` unik.
+- **Rendering WYSIWYG Generik untuk Tab Stops & Leaders (`w:tabs`, `w:tab`, `w:leader`):**
+  - Engine layout tampilan murni (`ooxmlTabLayout.ts`) yang menghitung posisi & lebar visual `<span data-ooxml-tab>` berdasarkan `w:pos` (twips → px), alignment (`left`, `center`, `right`, `decimal`), serta menampilkan garis pengisi visual (`dot`, `middleDot`, `hyphen`, `underscore`, `heavy`) di kanvas A4 tanpa merusak struktur `<w:tab/>` saat ekspor `.docx`.
 - **2 Opsi Toggle Tampilan Kertas Editor (On/Off + i18n ID ↔ EN):**
   - **Garis Fokus Area Ketik (*Editor Focus Outline*):** Default `OFF` agar kanvas tetap bersih seperti MS Word / Google Docs; tersimpan permanen di `localStorage` dan dapat diaktifkan dari **Opsi → Tampilan** maupun **Tab Tampilan → Show**.
   - **Garis Pemisah Kolom (*Line Between Columns*):** Menghidupkan/mematikan garis vertikal pemisah pada dokumen 2 atau 3 kolom dari **Tab Tata Letak → Kolom**, **Page Setup**, **Tab Tampilan → Show**, atau **Opsi → Tampilan**, serta tersinkron 2 arah ke atribut OOXML `<w:cols w:sep>` saat ekspor/impor `.docx`.
 
 #### Perbaikan Bug
+- **Universal OOXML Round-Trip & Isolasi Styling:** Standarisasi konversi satuan terpusat (`ooxmlUnits.ts`), isolasi style dokumen impor (`docDefaults → pStyle → rStyle → inline rPr`) agar CSS/Theme/Style Set editor tidak menimpa dokumen impor, preservasi breaks & `sectPr` (`pgNumType` Romawi/Desimal, kolom, ukuran kertas), serta preservasi native list (`w:numPr`) & tabel kompleks (`tblGrid`, `tcW`, `vMerge`/`gridSpan`, `tblCellMar`, `tblBorders`).
+- **Mapping Indentasi Simetris (`w:ind` <-> CSS):** Menegakkan mutual-exclusivity `w:firstLine` vs `w:hanging` sesuai ECMA-376 §17.3.1.12, memakai satuan `pt` bebas rounding-drift, serta mencegah paragraf `firstLine` atau indentasi normal berubah menjadi `w:hanging` secara tidak sengaja saat diekspor balik.
+- **Preservasi Styling Asli `w:hyperlink`:** Menghormati hierarki warna & garis bawah asli (`styles.xml → pStyle → rStyle → inline rPr`) pada tautan internal maupun eksternal, tanpa lagi memaksa warna biru `#0B57D0` atau `underline` di kanvas maupun saat ekspor `.docx`.
 - **Perbaikan Layering (`z-index`) Penggaris Tembus Dropdown:** Menyeragamkan hierarki `z-index` global (`z-0`–`z-[80]`), mengisolasi stacking context `<main>`, menurunkan handle segitiga penggaris ke `z-20`, serta memportal seluruh dropdown `TopAppBar` (Tema, Ekspor, Pencarian Cepat) dan `StatusBar` (Statistik, Bahasa) melalui `PortalDropdown` (`createPortal` ke `document.body` pada `z-50`) dengan *viewport clamping* serta tutup otomatis saat klik di luar / `Esc`.
 - **Audit UI, Dark Mode, i18n, & Stabilitas:** Memperbaiki mutual exclusion popover StatusBar, kontras border swatch warna di Dark Mode (termasuk *Graphite Mono*), pembersihan event listener drag & `requestAnimationFrame` penggaris saat unmount, serta melokalisasi sisa teks hardcoded pada tooltip penggaris dan toast *Page Break*.
 
@@ -81,13 +93,13 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
 
 #### Keterbatasan Saat Ini
 - **Batasan Alami Browser:** Perbedaan *font metrics* / substitusi font antar-sistem operasi dapat menyebabkan pergeseran *line wrap* ±2%–5% dibanding Microsoft Word desktop, dan editor web belum memiliki mesin auto-paginasi real-time ala MS Word (*widow/orphan control* atau pemecahan baris tabel otomatis lintas halaman saat mengetik).
-- **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, persamaan OMML (`<m:oMath>`), internal bookmark link (`<w:hyperlink w:anchor>`), serta format kaya (*bold/italic*) di dalam catatan kaki (*footnote*) belum 1:1.
+- **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, dan persamaan OMML (`<m:oMath>`) belum 1:1.
 - **Batasan `.doc` & `.pdf`:** Impor `.doc` biner lawas berfokus pada ekstraksi teks dan struktur dasar (paragraf, heading, tabel sederhana); `.pdf` hasil scan/gambar tanpa lapisan teks belum didukung karena belum tersedia OCR.
 - **Bug itu aslinya gak beberapa aja, pasti banyak:** web ini tuh baru rilis pasti bugnya gak sedkit, maka dari itu pelan-pelan gue perbaiki bug dan keterbatasannya, ditambah web ini tuh gak bakal jadi 100 persen sempurna dan perfect, karna produk yang udah kita kenal aja kayak Microsoft Word, WPS office, Google Docs masih sering update untuk mencoba menyempurnakan, begitupun web ini.
 
 #### Roadmap
 - Migrasi inti editor dari `contentEditable`/`execCommand` ke arsitektur AST berbasis **TipTap / ProseMirror**.
-- Peningkatan dukungan *rich footnotes* (format kaya di dalam catatan kaki), *internal bookmark links*, serta posisi *floating anchor* (`<wp:anchor>`).
+- Peningkatan dukungan persamaan matematika native OMML (`<m:oMath>`) dan paginasi otomatis real-time.
 - Dukungan antarmuka responsif untuk perangkat **Ponsel (`< 768px`)**.
 
 ### Catatan Jujur Soal AI
@@ -100,7 +112,7 @@ Biar transparan dari awal: proyek ini dibuat dengan bantuan AI, sekali lagi bant
 - **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
 - **Dokumen & Konversi:** `docx` v9, `jszip`, `mammoth`, `cfb` (*lazy-load* `.doc`), `pdfjs-dist` (*lazy-load* `.pdf`), `file-saver`
 - **UI & Penyimpanan:** `lucide-react`, IndexedDB (penyimpanan dokumen lokal), `localStorage` (preferensi)
-- **Pengujian:** Node.js Test Runner + `tsx` (47 unit test otomatis)
+- **Pengujian:** Node.js Test Runner + `tsx` (57 unit test otomatis)
 
 ### Struktur Proyek
 
@@ -111,6 +123,7 @@ AwanDocs/
 ├── src/
 │   ├── components/                      # Komponen UI utama editor
 │   │   ├── ribbon/                      # Tab Ribbon bergaya MS Word (Beranda s.d. Bantuan)
+│   │   │   ├── DesignGalleryPopovers.tsx # Galeri Visual Tab Desain (12 Document Themes & 10 Style Sets)
 │   │   │   ├── HomeGalleryPopovers.tsx  # 6 Visual Preview Gallery Tab Beranda (Bullet, Numbering, Multilevel, Spacing, Borders, 16 Styles)
 │   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraf (split-button), Styles, Sunting, Akademik
 │   │   │   ├── InsertTab.tsx            # Tabel, Gambar, Shapes, SmartArt, Chart, TTD, Persamaan
@@ -128,6 +141,7 @@ AwanDocs/
 │   │   │   ├── AwanDocsOptionsModal.tsx # Pengaturan Opsi AwanDocs 10 kategori (tersimpan lokal)
 │   │   │   ├── HelpCenterModals.tsx     # Pencarian pintasan, tur interaktif, rilis, lapor bug, Go To
 │   │   │   ├── PageSetupModal.tsx       # Dialog pengaturan kertas, margin, kolom & sitasi
+│   │   │   ├── RichFootnoteModal.tsx    # Editor catatan kaki kaya format (B/I/U/warna/font/link)
 │   │   │   ├── RibbonToolsModals.tsx    # Batas halaman, impor BibTeX, aksesibilitas, bandingkan & kunci
 │   │   │   ├── WordShapesCatalog.tsx    # Galeri Shapes SVG, Drawing Canvas & Freeform Scribble
 │   │   │   ├── WordSmartArtModal.tsx    # Editor diagram SmartArt (27 layout)
@@ -177,11 +191,14 @@ AwanDocs/
 │   │   ├── documentImporter.ts          # Parser OOXML .docx generik & router impor .doc/.pdf/.md/.txt/.json
 │   │   ├── documentLogic.ts             # Penomoran halaman Romawi/Arab, Daftar Isi, sitasi & PUEBI
 │   │   ├── documentStorage.ts           # Penyimpanan multi-dokumen lokal berbasis IndexedDB
-│   │   ├── docxExporter.ts              # Generator .docx multi-section, native footnotes & custom numbering
+│   │   ├── docxExporter.ts              # Generator .docx multi-section, rich footnotes, bookmarks & wp:anchor
+│   │   ├── ooxmlTabLayout.ts            # Engine layout WYSIWYG untuk tab stops & leaders (dot/hyphen/underscore/heavy)
+│   │   ├── ooxmlUnits.ts                # Konversi satuan terpusat ECMA-376 (EMU, twips, pt, px, cm)
 │   │   ├── pasteSanitizer.ts            # Pembersih format tempelan dari PDF/web (Smart Paste)
 │   │   ├── pdfImporter.ts               # Konverter .pdf client-side lazy-load (pdfjs-dist + worker Vite)
+│   │   ├── richFootnoteAndBookmark.ts   # Helper sanitasi rich footnotes & ekstraksi target bookmark/heading
 │   │   ├── documentLogic.test.ts        # Unit test penomoran, TOC, sitasi & struktur dokumen
-│   │   ├── docxRoundtrip.test.ts        # Unit test audit XML roundtrip .docx (multi-section, numbering, dll.)
+│   │   ├── docxRoundtrip.test.ts        # Unit test audit XML roundtrip .docx (57 total test bersama suite lain)
 │   │   └── legacyAndPdfImport.test.ts   # Unit test deteksi magic bytes .doc, RTF/HTML/binary & parser PDF
 │   ├── App.tsx                          # Orkestrator layout utama editor & viewport guard (>= 768px)
 │   ├── index.css                        # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
@@ -210,7 +227,7 @@ Menjalankan unit test:
 # Unit test logika inti
 npm test
 
-# Seluruh rangkaian 47 unit test (logika inti, roundtrip OOXML .docx, .doc legacy, & .pdf)
+# Seluruh rangkaian 57 unit test (logika inti, roundtrip OOXML .docx, .doc legacy, & .pdf)
 npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
 ```
 
@@ -261,11 +278,23 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
   - **Line & Paragraph Spacing:** Quick presets (`1.0`, `1.15`, `1.5`, `2.0`, `2.5`, `3.0`) with active checkmark, *Add/Remove Space Before & After Paragraph* toggles, and *Line Spacing Options...* shortcut.
   - **Borders Dropdown (16×16 Mini SVG Icons):** Complete side/box/grid menu (*Bottom, Top, Left, Right, No Border, All, Outside, Inside, Inside Horizontal, Inside Vertical*) for both paragraphs and table cells, *Horizontal Line* insertion (`<hr>` exported to OOXML bottom border), and *View Gridlines* toggle.
   - **Styles Gallery (16 Live-Preview Cards):** 4-column gallery of 16 MS Word styles (*Normal, No Spacing, Heading 1, Heading 2, Title, Subtitle, Subtle/Standard/Intense Emphasis, Strong, Quote, Intense Quote, Subtle/Intense Reference, Book Title, List Paragraph*) + *Clear Formatting* footer action.
+- **Design Tab Visual Galleries (12 Document Themes & 10 Style Sets):**
+  - **Document Themes:** 4-column miniature `Aa` + 6-swatch color palette gallery (*Office, Facet, Gallery, Integral, Ion, Organic, Retrospect, Slice, Wisp, Banded, Basis, Berlin*) that updates A4 paper typography and accent variables without changing the editor UI theme.
+  - **Document Formatting / Style Sets:** Expandable Ribbon strip + popover grid of 10 presets (*Academic/Default, Basic Elegant/Simple/Stylish, Black & White Classic, Casual, Centered, Lines Distinctive, Minimalist, Shaded*) with one-click reset.
+- **OOXML Fidelity Phase 3 (2-Way Import ↔ Edit ↔ Export `.docx`):**
+  - **Rich Footnotes (`word/footnotes.xml`):** Supports rich formatting inside footnotes (*Bold, Italic, Underline, Strikethrough, Superscript/Subscript, Font, Size, Color, Links*, and multi-paragraph content) with a dedicated formatting modal (`RichFootnoteModal`) and valid `FootnoteReference` export.
+  - **Internal Bookmarks & Anchor Links (`w:bookmarkStart`/`End` & `w:hyperlink w:anchor`):** Manage bookmarks at cursor, insert internal links to document bookmarks or headings, smooth-scroll navigation in the editor, and clean `<w:hyperlink w:anchor>` export with zero bogus entries in `document.xml.rels`.
+  - **Floating Images (`<wp:anchor>`):** Imports and exports DrawingML `<wp:anchor>` with strict ECMA-376 element ordering and unique `docPr` IDs, paired with an on-canvas *Layout Options* popover (*In Line, Square Left/Right, Top & Bottom, Behind Text, In Front of Text* + drag & X/Y offset controls).
+- **Generic WYSIWYG Tab Stops & Leaders (`w:tabs`, `w:tab`, `w:leader`):**
+  - Pure view-layer layout engine (`ooxmlTabLayout.ts`) computing visual `<span data-ooxml-tab>` widths from `w:pos` (twips → px) and alignment (`left`, `center`, `right`, `decimal`), rendering crisp visual leaders (`dot`, `middleDot`, `hyphen`, `underscore`, `heavy`) on the A4 canvas without mutating exported `<w:tab/>` or `<w:tabs>` XML.
 - **2 Editor Paper Display Toggles (On/Off + Full ID ↔ EN i18n):**
   - **Editor Focus Outline:** Defaults to `OFF` for a clean MS Word / Google Docs canvas; persisted in `localStorage` and toggleable from **Options → Display** and **View Tab → Show**.
   - **Line Between Columns:** Toggle the vertical divider line on 2- or 3-column layouts from **Layout → Columns**, **Page Setup**, **View Tab → Show**, or **Options → Display**, fully synced two-way with OOXML `<w:cols w:sep>` on `.docx` export/import.
 
 #### Bug Fixes
+- **Universal OOXML Round-Trip & Style Isolation:** Centralized ECMA-376 unit conversions (`ooxmlUnits.ts`), isolated imported document styles (`docDefaults → pStyle → rStyle → inline rPr`) so editor defaults/themes never overwrite imported documents, and preserved breaks, `sectPr` (`pgNumType` Roman/Decimal, columns, paper size), native lists (`w:numPr`), and complex tables (`tblGrid`, `tcW`, `vMerge`/`gridSpan`, `tblCellMar`, `tblBorders`).
+- **Symmetric Indentation Mapping (`w:ind` <-> CSS):** Enforced ECMA-376 §17.3.1.12 mutual exclusivity between `w:firstLine` and `w:hanging`, switched imported indent CSS to lossless `pt` units, and prevented `firstLine` or normal paragraphs from accidentally turning into `w:hanging` on export.
+- **Native `w:hyperlink` Styling Preservation:** Respected the full native color & underline cascade (`styles.xml → pStyle → rStyle → inline rPr`) for both internal and external hyperlinks without forcing blue `#0B57D0` or `underline` in the editor or exporter.
 - **Fixed Ruler Layering (`z-index`) Bleeding Over Dropdowns:** Standardized the app-wide `z-index` hierarchy (`z-0`–`z-[80]`), isolated `<main>` stacking context, lowered horizontal ruler indent handles to `z-20`, and portalized all `TopAppBar` (Theme, Export, Quick Search) and `StatusBar` (Stats, Language) popovers via `PortalDropdown` (`createPortal` to `document.body` at `z-50`) with viewport clamping and automatic close on click outside / `Esc`.
 - **Workspace UI, Dark Mode, i18n, & Listener Stability Audit:** Enforced mutual exclusion on StatusBar popovers, improved Dark Mode color swatch border contrast (including *Graphite Mono*), added unmount cleanup for ruler drag listeners and `requestAnimationFrame`, and localized remaining hardcoded ruler tooltips and Page Break toast strings.
 
@@ -290,13 +319,13 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
 
 #### Known Limitations
 - **Natural Browser Boundaries:** Cross-OS font metric differences and font substitution can cause ~2%–5% line-wrap drift compared to desktop Microsoft Word, and the web editor does not yet have a real-time MS Word auto-pagination engine (*widow/orphan control* or live multi-page table splitting while typing).
-- **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, OMML math equations (`<m:oMath>`), internal bookmark links (`<w:hyperlink w:anchor>`), and rich inline formatting (*bold/italic*) inside footnotes are not yet 1:1.
+- **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, and OMML math equations (`<m:oMath>`) are not yet 1:1.
 - **`.doc` & `.pdf` Boundaries:** Legacy binary `.doc` import focuses on clean text and core structure (paragraphs, headings, simple tables); scanned/image-only `.pdf` files without a text layer are not yet supported (no built-in OCR).
 - **There aren't just a few bugs—there are definitely a ton:** Because the site just went live, running into bugs is inevitable, so I'm working through the fixes and limitations bit by bit. Also, it's never going to be 100% flawless. Even household names like Microsoft Word, WPS Office, and Google Docs are constantly updating to refine things—and this project is no different
 
 #### Roadmap
 - Migrate the editing core from `contentEditable`/`execCommand` to an AST-based editor using **TipTap / ProseMirror**.
-- Add rich formatting inside footnotes, internal bookmark links, and floating image anchor coordinates (`<wp:anchor>`).
+- Expand native OMML math equation (`<m:oMath>`) support and real-time auto-pagination.
 - Introduce responsive mobile phone support (`< 768px`).
 
 ### A Quick Note on AI
@@ -309,7 +338,7 @@ To be upfront: this project was built with AI assistance — **assisted, not bli
 - **Core Framework:** React 19, TypeScript 5.8, Vite 6, Tailwind CSS v4
 - **Document & Conversion:** `docx` v9, `jszip`, `mammoth`, `cfb` (lazy-loaded `.doc`), `pdfjs-dist` (lazy-loaded `.pdf`), `file-saver`
 - **UI & Storage:** `lucide-react`, IndexedDB (local document storage), `localStorage` (options)
-- **Testing:** Node.js Test Runner + `tsx` (47 automated unit tests)
+- **Testing:** Node.js Test Runner + `tsx` (57 automated unit tests)
 
 ### Project Structure
 
@@ -320,6 +349,7 @@ AwanDocs/
 ├── src/
 │   ├── components/                      # Core editor UI components
 │   │   ├── ribbon/                      # MS Word-style Ribbon tabs (Home through Help)
+│   │   │   ├── DesignGalleryPopovers.tsx # Design Tab Visual Galleries (12 Document Themes & 10 Style Sets)
 │   │   │   ├── HomeGalleryPopovers.tsx  # 6 Home Tab Visual Preview Galleries (Bullets, Numbering, Multilevel, Spacing, Borders, 16 Styles)
 │   │   │   ├── HomeTab.tsx              # Clipboard, Font, Paragraph (split-buttons), Styles, Editing, Academic
 │   │   │   ├── InsertTab.tsx            # Tables, Images, Shapes, SmartArt, Charts, eSignature, Math
@@ -337,6 +367,7 @@ AwanDocs/
 │   │   │   ├── AwanDocsOptionsModal.tsx # 10-category persistent AwanDocs Options dialog
 │   │   │   ├── HelpCenterModals.tsx     # Searchable shortcuts, 4-step tour, changelog, bug report, Go To
 │   │   │   ├── PageSetupModal.tsx       # Paper size, margins, columns & citation style modal
+│   │   │   ├── RichFootnoteModal.tsx    # Rich footnote editor modal (B/I/U/color/font/links)
 │   │   │   ├── RibbonToolsModals.tsx    # Page borders, BibTeX import, accessibility, compare & protect
 │   │   │   ├── WordShapesCatalog.tsx    # SVG Shapes gallery, Drawing Canvas & Freeform Scribble
 │   │   │   ├── WordSmartArtModal.tsx    # SmartArt diagram builder (27 layouts)
@@ -386,11 +417,14 @@ AwanDocs/
 │   │   ├── documentImporter.ts          # Generic OOXML .docx parser & router for .doc/.pdf/.md/.txt/.json
 │   │   ├── documentLogic.ts             # Roman/Arabic page numbering, TOC, citations & spelling scan
 │   │   ├── documentStorage.ts           # Local multi-document IndexedDB persistence
-│   │   ├── docxExporter.ts              # Multi-section .docx exporter, native footnotes & custom numbering
+│   │   ├── docxExporter.ts              # Multi-section .docx exporter, rich footnotes, bookmarks & wp:anchor
+│   │   ├── ooxmlTabLayout.ts            # Generic WYSIWYG layout engine for tab stops & leaders (dot/hyphen/underscore/heavy)
+│   │   ├── ooxmlUnits.ts                # Centralized ECMA-376 unit conversions (EMU, twips, pt, px, cm)
 │   │   ├── pasteSanitizer.ts            # Smart Paste cleaner for PDF/web clipboard content
 │   │   ├── pdfImporter.ts               # Lazy-loaded client-side .pdf converter (pdfjs-dist + Vite worker)
+│   │   ├── richFootnoteAndBookmark.ts   # Rich footnote HTML sanitizer & bookmark/heading target extraction
 │   │   ├── documentLogic.test.ts        # Unit tests for pagination, TOC, citations & structure
-│   │   ├── docxRoundtrip.test.ts        # XML roundtrip integration tests for .docx fidelity
+│   │   ├── docxRoundtrip.test.ts        # XML roundtrip integration tests for .docx fidelity (57 total tests across suites)
 │   │   └── legacyAndPdfImport.test.ts   # Unit tests for .doc magic bytes, RTF/HTML/binary & PDF layout
 │   ├── App.tsx                          # Main workspace layout orchestrator & viewport guard (>= 768px)
 │   ├── index.css                        # Tailwind v4 styles, color themes, A4 paper & UI motion
@@ -419,7 +453,7 @@ Run unit tests:
 # Core logic tests
 npm test
 
-# Full 47-test suite (core logic, OOXML .docx roundtrip, legacy .doc, & .pdf)
+# Full 57-test suite (core logic, OOXML .docx roundtrip, legacy .doc, & .pdf)
 npx tsx --test src/utils/documentLogic.test.ts src/utils/docxRoundtrip.test.ts src/utils/legacyAndPdfImport.test.ts
 ```
 

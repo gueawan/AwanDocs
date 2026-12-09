@@ -70,6 +70,13 @@ import {
   saveDocumentToIndexedDB,
 } from '../utils/documentStorage';
 import { plainTextToSanitizedHtml, sanitizePastedHtml } from '../utils/pasteSanitizer';
+import {
+  extractDocumentBookmarks,
+  extractDocumentHeadingTargets,
+  sanitizeFootnoteHtml,
+  sanitizeOoxmlBookmarkName,
+} from '../utils/richFootnoteAndBookmark';
+import type { InsertHyperlinkPayload } from '../components/modals/Modals';
 import { AUTO_OVERRIDE_KINDS } from './useDocumentState';
 import type { ModalManager } from './useModalManager';
 
@@ -1324,53 +1331,153 @@ export function useEditorActions(params: UseEditorActionsParams) {
     commitFocusedEditorHtml(el.innerHTML);
   };
 
-  const existingBookmarks = useMemo(() => {
-    const html = activeSection?.contentHtml || '';
-    const found: string[] = [];
-    const regex = /data-bookmark="([^"]+)"/gi;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(html)) !== null) {
-      if (match[1] && !found.includes(match[1])) found.push(match[1]);
-    }
-    return found;
-  }, [activeSection?.contentHtml]);
+  const existingBookmarks = useMemo(
+    () => extractDocumentBookmarks(doc.sections),
+    [doc.sections]
+  );
 
-  const handleInsertBookmark = (name: string) => {
+  const documentHeadingTargets = useMemo(
+    () => extractDocumentHeadingTargets(doc.sections),
+    [doc.sections]
+  );
+
+  const handleInsertBookmark = (rawName: string) => {
     if (!activeSection) return;
-    const safeName = escapeHtml(name);
-    const slug = name.toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
-    const html = `<span id="bm-${slug}" data-bookmark="${safeName}" class="doc-bookmark">#${safeName}</span> `;
+    const safeName = sanitizeOoxmlBookmarkName(rawName);
+    const escaped = escapeHtml(safeName);
     const el = manualEditorRef.current;
     if (el) {
       el.focus();
+      const sel = window.getSelection();
+      const selectedText =
+        sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer)
+          ? sel.toString()
+          : '';
+      const html = selectedText.trim()
+        ? `<span id="bm-${escaped}" data-bookmark="${escaped}" data-bookmark-name="${escaped}" class="doc-bookmark-anchor">${escapeHtml(selectedText)}</span>`
+        : `<span id="bm-${escaped}" data-bookmark="${escaped}" data-bookmark-name="${escaped}" class="doc-bookmark">#${escaped}</span> `;
       const inserted = document.execCommand('insertHTML', false, html);
       if (inserted) {
         commitFocusedEditorHtml(el.innerHTML);
-        showToast(t('toast.bookmarkInserted', { name }));
+        showToast(t('toast.bookmarkInserted', { name: safeName }));
         return;
       }
     }
-    handleInsertHtmlBlock(`<p class="no-indent">${html}</p>`, `Bookmark "${name}" disisipkan.`);
+    const fallbackHtml = `<span id="bm-${escaped}" data-bookmark="${escaped}" data-bookmark-name="${escaped}" class="doc-bookmark">#${escaped}</span> `;
+    handleInsertHtmlBlock(`<p class="no-indent">${fallbackHtml}</p>`, t('toast.bookmarkInserted', { name: safeName }));
+  };
+
+  const handleDeleteBookmark = (name: string) => {
+    const safeName = name.trim();
+    if (!safeName) return;
+    let changed = false;
+    const nextSections = doc.sections.map((sec) => {
+      const html = sec.contentHtml || '';
+      if (!html.includes(safeName)) return sec;
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(`<div>${html}</div>`, 'text/html');
+      const root = parsed.body.firstElementChild;
+      if (!root) return sec;
+      let secChanged = false;
+      const matched = Array.from(
+        root.querySelectorAll<HTMLElement>('[data-bookmark], [data-bookmark-name]')
+      ).filter(
+        (node) =>
+          node.getAttribute('data-bookmark-name') === safeName ||
+          node.getAttribute('data-bookmark') === safeName
+      );
+      for (const node of matched) {
+        secChanged = true;
+        if (
+          node.tagName.toLowerCase() === 'span' &&
+          (node.classList.contains('doc-bookmark') || node.classList.contains('doc-bookmark-anchor'))
+        ) {
+          const isPillOnly =
+            node.classList.contains('doc-bookmark') && (node.textContent || '').trim() === `#${safeName}`;
+          if (isPillOnly) {
+            node.remove();
+          } else {
+            const parent = node.parentNode;
+            if (parent) {
+              while (node.firstChild) parent.insertBefore(node.firstChild, node);
+              node.remove();
+            }
+          }
+        } else {
+          node.removeAttribute('data-bookmark');
+          node.removeAttribute('data-bookmark-name');
+          if (node.id === `bm-${safeName}`) node.removeAttribute('id');
+        }
+      }
+      if (!secChanged) return sec;
+      changed = true;
+      return { ...sec, contentHtml: root.innerHTML };
+    });
+    if (changed) {
+      setDoc((prev) => ({
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        sections: nextSections,
+      }));
+      setSyncToken((n) => n + 1);
+      showToast(t('toast.bookmarkDeleted', { name: safeName }));
+    }
+  };
+
+  const scrollToAnchorInDom = (anchorName: string): boolean => {
+    const safe = anchorName.trim();
+    const normalized = sanitizeOoxmlBookmarkName(safe);
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        '.a4-sheet [data-bookmark-name], .a4-sheet [data-bookmark], .a4-sheet [id^="bm-"], .a4-sheet [data-section-id]'
+      )
+    );
+    const target = candidates.find((el) => {
+      const bmName = el.getAttribute('data-bookmark-name') || el.getAttribute('data-bookmark') || '';
+      if (bmName === safe || bmName === normalized) return true;
+      if (el.id === `bm-${safe}` || el.id === `bm-${normalized}`) return true;
+      const secIdAttr = el.getAttribute('data-section-id');
+      if (secIdAttr && sanitizeOoxmlBookmarkName(`sec_${secIdAttr}`) === normalized) return true;
+      return false;
+    });
+    if (!target) return false;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('ring-2', 'ring-[var(--m3-primary)]', 'rounded-sm');
+    window.setTimeout(() => {
+      target.classList.remove('ring-2', 'ring-[var(--m3-primary)]', 'rounded-sm');
+    }, 1500);
+    return true;
   };
 
   const handleJumpToBookmark = (name: string) => {
-    const el = manualEditorRef.current;
-    if (!el) return;
-    const nodes = Array.from(el.querySelectorAll<HTMLElement>('[data-bookmark]'));
-    const target = nodes.find((n) => n.getAttribute('data-bookmark') === name);
-    if (!target) {
-      showToast(t('toast.bookmarkNotFound', { name }));
+    const clean = name.trim();
+    if (!clean) return;
+    const normalized = sanitizeOoxmlBookmarkName(clean);
+    if (scrollToAnchorInDom(clean)) {
+      showToast(t('toast.bookmarkJumped', { name: clean }));
       return;
     }
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const sel = window.getSelection();
-    if (sel) {
-      const range = document.createRange();
-      range.selectNodeContents(target);
-      sel.removeAllRanges();
-      sel.addRange(range);
+
+    // Locate target section (bookmark or heading) across all sections and switch to it first.
+    const bmMatch = existingBookmarks.find(
+      (b) => b.name === clean || sanitizeOoxmlBookmarkName(b.name) === normalized
+    );
+    const hdgMatch = documentHeadingTargets.find(
+      (h) => h.anchorName === clean || sanitizeOoxmlBookmarkName(h.anchorName) === normalized
+    );
+    const secMatch = doc.sections.find(
+      (s) => sanitizeOoxmlBookmarkName(`sec_${s.id}`) === normalized
+    );
+    const targetSectionId = bmMatch?.sectionId || hdgMatch?.sectionId || secMatch?.id;
+    if (targetSectionId) {
+      setActiveSectionId(targetSectionId);
+      window.setTimeout(() => {
+        scrollToAnchorInDom(clean);
+      }, 120);
+      showToast(t('toast.bookmarkJumped', { name: clean }));
+      return;
     }
-    showToast(t('toast.bookmarkJumped', { name }));
+    showToast(t('toast.bookmarkNotFound', { name: clean }));
   };
 
   const handleInsertEndnote = () => {
@@ -1465,11 +1572,45 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleInsertHtmlBlock(`<p>${formattedDate}</p>`, `Tanggal "${formattedDate}" disisipkan.`);
   };
 
-  const handleInsertHyperlink = ({ url, label }: { url: string; label: string }) => {
+  const handleInsertHyperlink = ({
+    url,
+    anchor,
+    targetSectionId,
+    targetHeadingTitle,
+    label,
+  }: InsertHyperlinkPayload) => {
     if (!activeSection) return;
-    const safeUrl = escapeHtml(url);
     const safeLabel = escapeHtml(label);
-    const linkHtml = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`;
+    let linkHtml: string;
+    if (anchor) {
+      const safeAnchor = escapeHtml(sanitizeOoxmlBookmarkName(anchor));
+      linkHtml = `<a href="#${safeAnchor}" data-internal-anchor="${safeAnchor}" class="doc-internal-link">${safeLabel}</a>`;
+
+      if (targetSectionId && targetHeadingTitle) {
+        const targetSec = doc.sections.find((s) => s.id === targetSectionId);
+        if (targetSec?.contentHtml && !targetSec.contentHtml.includes(`data-bookmark-name="${safeAnchor}"`)) {
+          const parser = new DOMParser();
+          const parsed = parser.parseFromString(`<div>${targetSec.contentHtml}</div>`, 'text/html');
+          const root = parsed.body.firstElementChild;
+          if (root) {
+            const hNodes = Array.from(root.querySelectorAll<HTMLElement>('h1, h2, h3'));
+            const matchHeading = hNodes.find(
+              (h) => (h.textContent || '').replace(/\s+/g, ' ').trim() === targetHeadingTitle
+            );
+            if (matchHeading && !matchHeading.getAttribute('data-bookmark-name')) {
+              matchHeading.setAttribute('data-bookmark-name', safeAnchor);
+              matchHeading.setAttribute('data-bookmark', safeAnchor);
+              if (!matchHeading.id) matchHeading.id = `bm-${safeAnchor}`;
+              updateSection(targetSectionId, { contentHtml: root.innerHTML });
+            }
+          }
+        }
+      }
+    } else {
+      const safeUrl = escapeHtml(url || 'https://');
+      linkHtml = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer">${safeLabel}</a>`;
+    }
+
     const el = manualEditorRef.current;
     if (el) {
       el.focus();
@@ -1484,7 +1625,7 @@ export function useEditorActions(params: UseEditorActionsParams) {
       showToast(t('toast.hyperlinkInserted', { label }));
       return;
     }
-    handleInsertHtmlBlock(`<p>${linkHtml}</p>`, `Hyperlink "${label}" disisipkan.`);
+    handleInsertHtmlBlock(`<p>${linkHtml}</p>`, t('toast.hyperlinkInserted', { label }));
   };
 
   const handleQuickInsertTable = (rows: number, cols: number) => {
@@ -1499,25 +1640,125 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleInsertHtmlBlock(html, t('toast.quickTableInserted', { rows, cols, prefix }));
   };
 
+  const getNextNativeFootnoteId = (): string => {
+    const usedIds = Object.keys(doc.footnotes || {})
+      .map((k) => Number(k))
+      .filter((n) => Number.isInteger(n) && n > 0);
+    const sectionCombined = doc.sections.map((s) => s.contentHtml || '').join(' ');
+    const markerRe = /data-footnote-id=["'](\d+)["']/gi;
+    let m: RegExpExecArray | null;
+    while ((m = markerRe.exec(sectionCombined)) !== null) {
+      const n = Number(m[1]);
+      if (Number.isInteger(n) && n > 0) usedIds.push(n);
+    }
+    const maxFromNative = usedIds.length > 0 ? Math.max(...usedIds) : 0;
+    const legacyNext = getNextFootnoteNumber(activeSection?.contentHtml || '');
+    return String(Math.max(maxFromNative + 1, legacyNext));
+  };
+
   const handleInsertFootnote = () => {
     if (!activeSection) return;
-    const nextNum = getNextFootnoteNumber(activeSection.contentHtml || '');
-    const markerHtml = `<sup>[${nextNum}]</sup> `;
-    const footnoteBlock = `<div class="academic-footnote"><sup>${nextNum}</sup> Catatan kaki ke-${nextNum}: tuliskan keterangan sumber atau penjelasan tambahan di sini.</div>`;
-    const el = manualEditorRef.current;
-    if (el) {
-      el.focus();
-      document.execCommand('insertHTML', false, markerHtml);
-      updateSection(activeSection.id, { contentHtml: `${el.innerHTML}${footnoteBlock}` });
-      setSyncToken((t) => t + 1);
-      showToast(t('toast.footnoteInserted', { num: nextNum }));
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && manualEditorRef.current?.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+      savedSelectionRangeRef.current = sel.getRangeAt(0).cloneRange();
+    } else {
+      savedSelectionRangeRef.current = null;
+    }
+    const nextId = getNextNativeFootnoteId();
+    modals.setFootnoteModalState({
+      open: true,
+      mode: 'create',
+      footnoteId: nextId,
+      initialHtml: '',
+    });
+  };
+
+  const handleOpenEditFootnote = (footnoteId: string) => {
+    const existing = doc.footnotes?.[footnoteId] || '';
+    modals.setFootnoteModalState({
+      open: true,
+      mode: 'edit',
+      footnoteId,
+      initialHtml: existing,
+    });
+  };
+
+  const handleSaveFootnote = (footnoteId: string, richHtml: string, mode: 'create' | 'edit') => {
+    const sanitized = sanitizeFootnoteHtml(richHtml).trim();
+    if (!sanitized) return;
+
+    if (mode === 'create' && activeSection) {
+      const markerHtml = `<sup class="doc-footnote-ref" data-footnote-id="${escapeHtml(footnoteId)}">${escapeHtml(footnoteId)}</sup>`;
+      const el = manualEditorRef.current;
+      let nextSectionHtml: string | null = null;
+      if (el) {
+        el.focus();
+        const sel = window.getSelection();
+        if (savedSelectionRangeRef.current && sel) {
+          sel.removeAllRanges();
+          sel.addRange(savedSelectionRangeRef.current);
+        }
+        const inserted = document.execCommand('insertHTML', false, markerHtml);
+        savedSelectionRangeRef.current = null;
+        if (inserted) {
+          nextSectionHtml = el.innerHTML;
+        }
+      }
+      setDoc((prev) => ({
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        footnotes: {
+          ...(prev.footnotes || {}),
+          [footnoteId]: sanitized,
+        },
+        sections: prev.sections.map((s) =>
+          s.id === activeSection.id
+            ? {
+                ...s,
+                contentHtml:
+                  nextSectionHtml !== null
+                    ? nextSectionHtml
+                    : `${s.contentHtml || ''}<p>${markerHtml}</p>`,
+              }
+            : s
+        ),
+      }));
+      setSyncToken((n) => n + 1);
+      showToast(t('toast.footnoteInserted', { num: footnoteId }));
       return;
     }
-    const current = activeSection.contentHtml || '';
-    const withMarker = current.endsWith('</p>')
-      ? `${current.slice(0, -4)}${markerHtml}</p>`
-      : `${current}<p>${markerHtml}</p>`;
-    handleInsertHtmlBlock(`${withMarker}${footnoteBlock}`, `Catatan kaki [${nextNum}] disisipkan.`);
+
+    setDoc((prev) => ({
+      ...prev,
+      updatedAt: new Date().toISOString(),
+      footnotes: {
+        ...(prev.footnotes || {}),
+        [footnoteId]: sanitized,
+      },
+    }));
+    showToast(t('toast.footnoteUpdated', { num: footnoteId }));
+  };
+
+  const handleDeleteFootnote = (footnoteId: string) => {
+    setDoc((prev) => {
+      const nextNotes = { ...(prev.footnotes || {}) };
+      delete nextNotes[footnoteId];
+      const markerPattern = new RegExp(
+        `<sup\\b[^>]*data-footnote-id=["']${footnoteId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][^>]*>[\\s\\S]*?<\\/sup>`,
+        'gi'
+      );
+      return {
+        ...prev,
+        updatedAt: new Date().toISOString(),
+        footnotes: Object.keys(nextNotes).length > 0 ? nextNotes : undefined,
+        sections: prev.sections.map((s) => ({
+          ...s,
+          contentHtml: (s.contentHtml || '').replace(markerPattern, ''),
+        })),
+      };
+    });
+    setSyncToken((n) => n + 1);
+    showToast(t('toast.footnoteDeleted', { num: footnoteId }));
   };
 
   const handleInsertSymbol = (symbol: string) => {
@@ -3465,7 +3706,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleEditDrawingCanvas,
     handleToggleDropCap,
     handleInsertBookmark,
+    handleDeleteBookmark,
     handleJumpToBookmark,
+    documentHeadingTargets,
     handleInsertEndnote,
     handleInsertCaption,
     handleApplyStyleSet,
@@ -3473,6 +3716,9 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleInsertHyperlink,
     handleQuickInsertTable,
     handleInsertFootnote,
+    handleOpenEditFootnote,
+    handleSaveFootnote,
+    handleDeleteFootnote,
     handleInsertSymbol,
     handleInsertInlineCitation,
     handleCreateAndInsertCitation,

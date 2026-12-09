@@ -1264,6 +1264,8 @@ export default function App() {
                         onFocusSurface={actions.handleFocusSurface}
                         onEditorMouseUp={actions.handleEditorMouseUp}
                         onOpenHyperlink={actions.openHyperlinkDialog}
+                        onJumpToAnchor={actions.handleJumpToBookmark}
+                        onEditFootnote={actions.handleOpenEditFootnote}
                         onInsertPageBreak={() =>
                           actions.handleInsertHtmlBlock(
                             '<hr class="page-break-marker" /><p><br/></p>',
@@ -1340,6 +1342,8 @@ export default function App() {
                           onFocusSurface={actions.handleFocusSurface}
                           onEditorMouseUp={actions.handleEditorMouseUp}
                           onOpenHyperlink={actions.openHyperlinkDialog}
+                          onJumpToAnchor={actions.handleJumpToBookmark}
+                          onEditFootnote={actions.handleOpenEditFootnote}
                           onInsertPageBreak={() =>
                             actions.handleInsertHtmlBlock(
                               '<hr class="page-break-marker" /><p><br/></p>',

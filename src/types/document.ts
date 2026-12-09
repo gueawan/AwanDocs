@@ -102,6 +102,10 @@ export interface RulerTabStop {
 
 export interface PageSetupConfig {
   paperSize: PaperSizeKind;
+  /** Exact portrait paper width in twips when imported from an external OOXML document with non-standard w:pgSz. */
+  customWidthTwips?: number;
+  /** Exact portrait paper height in twips when imported from an external OOXML document with non-standard w:pgSz. */
+  customHeightTwips?: number;
   orientation: PageOrientation;
   margins: PageMarginsCm;
   headerDistanceCm?: number;
@@ -157,6 +161,13 @@ export type SectionKind =
   | 'subbab'
   | 'daftar_pustaka';
 
+export type OoxmlPageNumberFormat =
+  | 'decimal'
+  | 'lowerRoman'
+  | 'upperRoman'
+  | 'lowerLetter'
+  | 'upperLetter';
+
 export interface SectionPageSetupOverride {
   columnCount?: number;
   columnSpaceTwips?: number;
@@ -164,6 +175,16 @@ export interface SectionPageSetupOverride {
   sectionBreakType?: 'continuous' | 'nextPage';
   orientation?: PageOrientation;
   marginsCm?: PageMarginsCm;
+  /** Exact portrait page width in twips from OOXML w:pgSz. */
+  pageWidthTwips?: number;
+  /** Exact portrait page height in twips from OOXML w:pgSz. */
+  pageHeightTwips?: number;
+  /** Per-section OOXML w:pgNumType w:fmt value. */
+  pageNumberFormat?: OoxmlPageNumberFormat;
+  /** Per-section OOXML w:pgNumType w:start restart value. */
+  pageNumberStart?: number;
+  /** Per-section OOXML w:titlePg flag. */
+  titlePage?: boolean;
 }
 
 export interface DocSection {

@@ -35,6 +35,9 @@ import {
   SectionPageSetupOverride,
   TocEntry,
 } from '../types/document';
+import { twipsToMm } from '../utils/ooxmlUnits';
+import { layoutOoxmlTabStopsInContainer } from '../utils/ooxmlTabLayout';
+import { sanitizeFootnoteHtml } from '../utils/richFootnoteAndBookmark';
 import {
   applyMailMergeToHtml,
   DOC_ACCENT_HEX,
@@ -97,6 +100,8 @@ interface EditableRichSurfaceProps {
   onInsertPageBreak?: () => void;
   onInsertTableCaption?: () => void;
   onNavigateSection?: (sectionId: string) => void;
+  onJumpToAnchor?: (anchorName: string) => void;
+  onEditFootnote?: (footnoteId: string) => void;
   onEditSmartArt?: (config: SmartArtConfig, onApplyHtml: (newHtml: string) => void) => void;
   onEditChart?: (config: ChartConfig, onApplyHtml: (newHtml: string) => void) => void;
   onEditDrawingCanvas?: (config: DrawingCanvasConfig, onApplyHtml: (newHtml: string) => void) => void;
@@ -137,13 +142,17 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   onInsertPageBreak,
   onInsertTableCaption,
   onNavigateSection,
+  onJumpToAnchor,
+  onEditFootnote,
   onEditSmartArt,
   onEditChart,
   onEditDrawingCanvas,
 }) => {
   const { pick } = useI18n();
   const internalRef = useRef<HTMLDivElement | null>(null);
+  const staticContentRef = useRef<HTMLDivElement | null>(null);
   const targetRef = editorRef || internalRef;
+  const tabLayoutRafRef = useRef<number | null>(null);
   const surfaceBoxRef = useRef<HTMLDivElement | null>(null);
   const shapeTextInputRef = useRef<HTMLInputElement | null>(null);
   const lastHtmlRef = useRef<string>('');
@@ -220,12 +229,53 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     lastHtmlRef.current = html;
   }, [html, editable]);
 
+  const scheduleTabStopLayout = () => {
+    if (typeof window === 'undefined') return;
+    if (tabLayoutRafRef.current !== null) {
+      window.cancelAnimationFrame(tabLayoutRafRef.current);
+    }
+    tabLayoutRafRef.current = window.requestAnimationFrame(() => {
+      tabLayoutRafRef.current = null;
+      const hostEl = editable ? targetRef.current : staticContentRef.current;
+      layoutOoxmlTabStopsInContainer(hostEl);
+    });
+  };
+
+  // Generic WYSIWYG layout pass for OOXML tab stops & leaders (pure view layer; never mutates export semantics)
+  useEffect(() => {
+    const hostEl = editable ? targetRef.current : staticContentRef.current;
+    if (!hostEl) return;
+    scheduleTabStopLayout();
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => scheduleTabStopLayout());
+      ro.observe(hostEl);
+    }
+    let cancelled = false;
+    const fontsReady = typeof document !== 'undefined' ? (document as Document & { fonts?: FontFaceSet }).fonts?.ready : undefined;
+    if (fontsReady) {
+      fontsReady.then(() => {
+        if (!cancelled) scheduleTabStopLayout();
+      }).catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      if (ro) ro.disconnect();
+      if (tabLayoutRafRef.current !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(tabLayoutRafRef.current);
+        tabLayoutRafRef.current = null;
+      }
+    };
+  }, [sectionId, syncToken, html, editable, columns, columnGapMm]);
+
   const emitHtml = (immediate = true) => {
     const el = targetRef.current;
     if (!el) return;
     const nextHtml = el.innerHTML;
     lastHtmlRef.current = nextHtml;
     onChangeHtml(nextHtml, immediate);
+    scheduleTabStopLayout();
   };
 
   const inspectTargetContext = (node: EventTarget | null) => {
@@ -820,10 +870,44 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       : undefined;
   const hypClass = hyphenation ? 'a4-hyphenate' : '';
 
+  const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (editable) inspectTargetContext(e.target);
+    const targetNode = e.target instanceof HTMLElement ? e.target : null;
+    if (!targetNode) return;
+
+    const anchorEl = targetNode.closest('a[data-internal-anchor], a[href^="#"]') as HTMLAnchorElement | null;
+    if (anchorEl) {
+      const anchorName = (
+        anchorEl.getAttribute('data-internal-anchor') ||
+        (anchorEl.getAttribute('href') || '').replace(/^#/, '')
+      ).trim();
+      if (anchorName) {
+        e.preventDefault();
+        const sel = window.getSelection();
+        const hasDraggedSelection = Boolean(sel && !sel.isCollapsed && sel.toString().length > 0);
+        if (!editable || e.ctrlKey || e.metaKey || !hasDraggedSelection) {
+          onJumpToAnchor?.(anchorName);
+        }
+        return;
+      }
+    }
+
+    const fnRefEl = targetNode.closest('sup[data-footnote-id]') as HTMLElement | null;
+    if (fnRefEl && (e.ctrlKey || e.metaKey)) {
+      const fnId = fnRefEl.getAttribute('data-footnote-id');
+      if (fnId) {
+        e.preventDefault();
+        onEditFootnote?.(fnId);
+      }
+    }
+  };
+
   if (!editable) {
     return (
       <div
+        ref={staticContentRef}
         style={colInlineStyle}
+        onClick={handleSurfaceClick}
         className={`a4-content ${structured ? 'a4-structured-surface' : ''} ${italic ? 'italic' : ''} ${colClass} ${colRuleClass} ${hypClass}`}
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -1097,8 +1181,20 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           onMouseDown={() => {
             if (targetRef.current) onFocusSurface?.(sectionId, targetRef.current);
           }}
-          onClick={(e) => inspectTargetContext(e.target)}
-          onDoubleClick={handleDoubleClick}
+          onClick={handleSurfaceClick}
+          onDoubleClick={(e) => {
+            const targetNode = e.target instanceof HTMLElement ? e.target : null;
+            const fnRefEl = targetNode?.closest('sup[data-footnote-id]') as HTMLElement | null;
+            if (fnRefEl) {
+              const fnId = fnRefEl.getAttribute('data-footnote-id');
+              if (fnId && onEditFootnote) {
+                e.preventDefault();
+                onEditFootnote(fnId);
+                return;
+              }
+            }
+            handleDoubleClick(e);
+          }}
           onContextMenu={handleContextMenu}
           onMouseUp={() => onEditorMouseUp?.()}
           onKeyUp={(e) => inspectTargetContext(e.target)}
@@ -1532,7 +1628,15 @@ function buildPaperCssVars(
   sectionOverride?: SectionPageSetupOverride
 ): React.CSSProperties {
   const orientation = sectionOverride?.orientation || doc.pageSetup.orientation || 'portrait';
-  const dim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
+  const presetDim = getPaperDimensionsMm(doc.pageSetup.paperSize, orientation);
+  const customPortraitW = sectionOverride?.pageWidthTwips || doc.pageSetup.customWidthTwips;
+  const customPortraitH = sectionOverride?.pageHeightTwips || doc.pageSetup.customHeightTwips;
+  const dim =
+    customPortraitW && customPortraitH
+      ? orientation === 'landscape'
+        ? { widthMm: twipsToMm(customPortraitH, 1), heightMm: twipsToMm(customPortraitW, 1) }
+        : { widthMm: twipsToMm(customPortraitW, 1), heightMm: twipsToMm(customPortraitH, 1) }
+      : presetDim;
   const {
     margins: baseMargins,
     defaultFontFamily,
@@ -1542,7 +1646,7 @@ function buildPaperCssVars(
     paragraphSpacingAfterPt = 6,
     paragraphIndentLeftCm = 0,
     paragraphIndentRightCm = 0,
-    paragraphFirstLineIndentCm = 1.27,
+    paragraphFirstLineIndentCm = doc.importedFromWord ? 0 : 1.27,
     paragraphHangingIndentCm = 0,
     pageColor = 'white',
     pageColorCustomHex,
@@ -1686,6 +1790,8 @@ interface SingleSheetProps {
   onInsertPageBreak?: () => void;
   onInsertTableCaption?: () => void;
   onNavigateSection?: (sectionId: string) => void;
+  onJumpToAnchor?: (anchorName: string) => void;
+  onEditFootnote?: (footnoteId: string) => void;
   onChangeHeaderText?: (val: string) => void;
   onChangeFooterText?: (val: string) => void;
   onEditSmartArt?: (config: SmartArtConfig, onApplyHtml: (newHtml: string) => void) => void;
@@ -1739,6 +1845,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   onInsertPageBreak,
   onInsertTableCaption,
   onNavigateSection,
+  onJumpToAnchor,
+  onEditFootnote,
   onChangeHeaderText,
   onChangeFooterText,
   onEditSmartArt,
@@ -1804,7 +1912,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   const activeColumns = (rawSectionCols >= 3 ? 3 : rawSectionCols === 2 ? 2 : 1) as 1 | 2 | 3;
   const activeColumnGapMm =
     section.pageSetupOverride?.columnSpaceTwips && section.pageSetupOverride.columnSpaceTwips > 0
-      ? Math.round((section.pageSetupOverride.columnSpaceTwips / 56.6929) * 10) / 10
+      ? twipsToMm(section.pageSetupOverride.columnSpaceTwips, 1)
       : undefined;
   const effectiveDocColumnSep =
     doc.pageSetup.columnSep !== undefined ? doc.pageSetup.columnSep : showColumnRule;
@@ -1841,6 +1949,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     doc.pageSetup.lineNumberMode === 'continuous'
       ? Math.max(0, (pageInfo?.pageNumber ? pageInfo.pageNumber - 1 : 0) * LINE_NUMBER_ITEMS.length)
       : 0;
+  const isImportedDoc = Boolean(doc.importedFromWord || section.preserveOriginalStyle);
+  const importedDocClass = isImportedDoc ? 'a4-imported-doc' : '';
   const docStyleSetClass = doc.pageSetup.docStyleSetId
     ? `doc-styleset-${doc.pageSetup.docStyleSetId}`
     : '';
@@ -1875,6 +1985,8 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     onUndo,
     onRedo,
     onInsertTableCaption,
+    onJumpToAnchor,
+    onEditFootnote,
     hyphenation: hyphenationEnabled,
     columnGapMm: activeColumnGapMm,
     columnSep: activeColumnSep,
@@ -1884,8 +1996,9 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   return (
     <article
       data-testid={isPrint ? undefined : 'a4-paper-sheet'}
+      data-section-id={section.id}
       style={paperVars}
-      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${pageBorderClass} ${docStyleSetClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
+      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${importedDocClass} ${pageBorderClass} ${docStyleSetClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
         !isPrint && showPilcrow ? 'show-pilcrow' : ''
       } ${!isPrint && showGridlines ? 'show-gridlines' : ''} ${
         !isPrint && showCropMarks ? 'show-crop-marks' : ''
@@ -2695,12 +2808,45 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
           >
             <div className="w-1/3 border-t border-black/70 mb-1.5" aria-hidden="true" />
             <div className="space-y-1">
-              {ids.map((id) => (
-                <p key={id} className="m-0 text-justify indent-0">
-                  <sup className="mr-1 font-normal">{id}</sup>
-                  {doc.footnotes![id]}
-                </p>
-              ))}
+              {ids.map((id) => {
+                const richHtml = sanitizeFootnoteHtml(doc.footnotes![id]);
+                return (
+                  <div
+                    key={id}
+                    onClick={(e) => {
+                      const targetNode = e.target instanceof HTMLElement ? e.target : null;
+                      const internalLink = targetNode?.closest('a[data-internal-anchor], a[href^="#"]') as HTMLAnchorElement | null;
+                      if (internalLink) {
+                        const anchor = (
+                          internalLink.getAttribute('data-internal-anchor') ||
+                          (internalLink.getAttribute('href') || '').replace(/^#/, '')
+                        ).trim();
+                        if (anchor) {
+                          e.preventDefault();
+                          onJumpToAnchor?.(anchor);
+                          return;
+                        }
+                      }
+                      if (targetNode?.closest('a[href]')) return;
+                      if (!isStaticView && onEditFootnote) {
+                        onEditFootnote(id);
+                      }
+                    }}
+                    title={!isStaticView ? pick('Klik untuk mengedit catatan kaki ini', 'Click to edit this footnote') : undefined}
+                    className={`a4-footnote-item m-0 text-justify indent-0 flex items-baseline gap-1 ${
+                      !isStaticView
+                        ? 'rounded px-1 -mx-1 hover:bg-blue-50/70 transition-colors cursor-pointer'
+                        : ''
+                    }`}
+                  >
+                    <sup className="shrink-0 font-normal select-none">{id}</sup>
+                    <span
+                      className="a4-footnote-rich flex-1 min-w-0"
+                      dangerouslySetInnerHTML={{ __html: richHtml }}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </section>
         );
