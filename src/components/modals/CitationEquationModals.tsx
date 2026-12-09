@@ -95,7 +95,7 @@ export const InsertEquationModal: React.FC<InsertEquationModalProps> = ({
 
         {/* Scrollable Body + Sticky Footer */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
             <div>
               <span className="block text-[11px] font-semibold text-[var(--m3-on-surface-variant)] mb-1.5">
                 {t('equation.presets')}
@@ -270,7 +270,7 @@ export const InsertCitationModal: React.FC<InsertCitationModalProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-full border border-[var(--m3-outline-variant)] overflow-hidden h-9">
               <button

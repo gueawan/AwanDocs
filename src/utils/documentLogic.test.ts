@@ -192,11 +192,17 @@ test('orientation swaps dimensions, pageNumberingScheme switches Roman/Arabic, a
   const romanMap = mod.computePageNumbers(doc.sections, 'roman');
   assert.equal(romanMap['bab-1'].displayLabel, 'x');
 
-  // 5 Material 3 palettes configured
-  assert.equal(mod.THEME_PALETTES.length, 5);
-  assert.deepEqual(
-    mod.THEME_PALETTES.map((p) => p.swatch),
-    ['#0B57D0', '#146C2E', '#6750A4', '#9C4146', '#3B4046']
+  // 12 Material 3 3-tone palettes configured
+  assert.equal(mod.THEME_PALETTES.length, 12);
+  assert.ok(
+    mod.THEME_PALETTES.every((p) => Array.isArray(p.swatches) && p.swatches.length === 3),
+    'Every UI theme palette must define 3 harmonious pill swatch strips'
+  );
+  assert.ok(
+    ['sage', 'graphite', 'lime', 'ocean', 'emerald', 'mint', 'cyan', 'violet', 'rose', 'crimson', 'apricot', 'amber'].every(
+      (id) => mod.THEME_PALETTES.some((p) => p.id === id)
+    ),
+    'All 12 required UI theme palettes must be registered'
   );
 
   // Footnote numbering increments

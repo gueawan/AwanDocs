@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlignCenter,
   AlignLeft,
@@ -6,6 +6,7 @@ import {
   Columns,
   Combine,
   Maximize2,
+  PaintBucket,
   Repeat2,
   Rows,
   SplitSquareHorizontal,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
+import { ColorPickerTrigger } from './ColorPickerPopover';
 
 export type TableBorderPreset = 'academic' | 'all' | 'none';
 
@@ -39,15 +41,6 @@ export interface TableToolbarProps {
   onClose: () => void;
 }
 
-const CELL_BG_SWATCHES = [
-  { labelId: 'Transparan', labelEn: 'Transparent', value: 'transparent' },
-  { labelId: 'Putih', labelEn: 'White', value: '#FFFFFF' },
-  { labelId: 'Biru Lembut', labelEn: 'Soft Blue', value: '#EDF2FA' },
-  { labelId: 'Abu Lembut', labelEn: 'Soft Gray', value: '#F1F5F9' },
-  { labelId: 'Kuning Sorot', labelEn: 'Highlight Yellow', value: '#FEF9C3' },
-  { labelId: 'Hijau Lembut', labelEn: 'Soft Green', value: '#DCFCE7' },
-];
-
 export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
   open,
   borderPreset,
@@ -69,6 +62,7 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
   onClose,
 }) => {
   const { t, pick } = useI18n();
+  const [activeCellColor, setActiveCellColor] = useState<string>('transparent');
   if (!open) return null;
 
   const vAlignLabel = (va: 'top' | 'middle' | 'bottom') =>
@@ -251,24 +245,25 @@ export const TableToolbar: React.FC<TableToolbarProps> = React.memo(({
         </div>
       </div>
 
-      {/* Cell Shading Swatches */}
-      <div className="flex items-center gap-1 pl-1 border-l border-[var(--m3-outline-variant)]">
-        {CELL_BG_SWATCHES.map((sw) => {
-          const swLabel = pick(sw.labelId, sw.labelEn);
-          return (
-            <button
-              key={sw.value}
-              type="button"
-              title={t('tableBar.shadingTitle', { label: swLabel })}
-              aria-label={t('tableBar.shadingAria', { label: swLabel })}
-              onClick={() => onSetCellBgColor(sw.value)}
-              style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}
-              className="w-5 h-5 rounded-full border border-black/25 cursor-pointer hover:scale-110 transition-transform flex items-center justify-center text-[9px] font-bold text-slate-600"
-            >
-              {sw.value === 'transparent' ? '×' : ''}
-            </button>
-          );
-        })}
+      {/* Cell Shading (Full MS Word ColorPickerPopover) */}
+      <div className="flex items-center pl-1 border-l border-[var(--m3-outline-variant)]">
+        <ColorPickerTrigger
+          value={activeCellColor}
+          onSelectColor={(color) => {
+            setActiveCellColor(color);
+            onSetCellBgColor(color);
+          }}
+          resetMode="no-color"
+          resetValue="transparent"
+          allowOpacity
+          placement="bottom-right"
+          preserveSelection
+          icon={<PaintBucket className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+          label={pick('Shading', 'Shading')}
+          title={pick('Shading Sel Tabel', 'Table Cell Shading')}
+          ariaLabel={pick('Shading Sel Tabel', 'Table Cell Shading')}
+          className="h-7 px-2 text-[11px]"
+        />
       </div>
 
       {onInsertTableCaption && (

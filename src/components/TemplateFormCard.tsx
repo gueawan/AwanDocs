@@ -553,7 +553,7 @@ export const TemplateFormCard: React.FC<TemplateFormCardProps> = ({
               </form>
 
               {bibliography.length > 0 && (
-                <div className="border-t border-[var(--m3-outline-variant)]/60 pt-3 space-y-2 max-h-40 overflow-y-auto">
+                <div className="border-t border-[var(--m3-outline-variant)]/60 pt-3 space-y-2">
                   {bibliography.map((item) => (
                     <div
                       key={item.id}

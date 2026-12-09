@@ -110,7 +110,7 @@ export const PageSetupModal: React.FC<PageSetupModalProps> = ({
 
         {/* Scrollable Body + Sticky Footer inside Form */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
             {/* Paper Size */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {(['A4', 'F4', 'Letter', 'Legal', 'B5'] as PaperSizeKind[]).map((sizeKey) => {

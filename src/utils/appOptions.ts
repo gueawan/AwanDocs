@@ -48,7 +48,7 @@ export interface AwanDocsOptions {
   defaultExportFormat: 'docx' | 'pdf';
 
   // 5. Bahasa (Language)
-  uiLanguage: 'id' | 'en';
+  uiLanguage: 'auto' | 'id' | 'en';
   proofingLanguage: 'id-ID' | 'en-US';
 
   // 6. Aksesibilitas (Accessibility)
@@ -102,7 +102,7 @@ export const DEFAULT_APP_OPTIONS: AwanDocsOptions = {
   autoSaveIntervalSec: 30,
   defaultExportFormat: 'docx',
 
-  uiLanguage: 'id',
+  uiLanguage: 'auto',
   proofingLanguage: 'id-ID',
 
   highContrastUi: false,
@@ -140,8 +140,8 @@ export function loadAppOptions(): AwanDocsOptions {
   const savedTheme = window.localStorage.getItem('awandocs_theme_mode_v1');
   const fallbackTheme: ThemePreference = savedTheme === 'dark' ? 'dark' : 'light';
   const savedUiLang = window.localStorage.getItem('awandocs_ui_language_v1');
-  const directUiLang: 'id' | 'en' | null =
-    savedUiLang === 'en' || savedUiLang === 'id' ? savedUiLang : null;
+  const directUiLang: 'auto' | 'id' | 'en' | null =
+    savedUiLang === 'auto' || savedUiLang === 'en' || savedUiLang === 'id' ? savedUiLang : null;
   try {
     const raw = window.localStorage.getItem(APP_OPTIONS_STORAGE_KEY);
     if (!raw) {

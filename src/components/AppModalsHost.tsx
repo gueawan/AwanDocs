@@ -1,4 +1,5 @@
 import React, { Suspense, lazy } from 'react';
+import { createPortal } from 'react-dom';
 import { createDocumentFromGalleryTemplate } from '../data/templates';
 import { useI18n } from '../i18n';
 import type { EditorActions } from '../hooks/useEditorActions';
@@ -108,8 +109,8 @@ const EnvelopesLabelsModal = lazy(() =>
 const FontDetailModal = lazy(() =>
   import('./modals/WordDesktopModals').then((m) => ({ default: m.FontDetailModal }))
 );
-const FormatPicturePanel = lazy(() =>
-  import('./modals/WordDesktopModals').then((m) => ({ default: m.FormatPicturePanel }))
+const FormatPictureSidebar = lazy(() =>
+  import('./modals/FormatPictureSidebar').then((m) => ({ default: m.FormatPictureSidebar }))
 );
 const ImmersiveReaderOverlay = lazy(() =>
   import('./modals/WordDesktopModals').then((m) => ({ default: m.ImmersiveReaderOverlay }))
@@ -177,6 +178,9 @@ const AwanDocsOptionsModal = lazy(() =>
 const HelpCenterModal = lazy(() =>
   import('./modals/HelpCenterModals').then((m) => ({ default: m.HelpCenterModal }))
 );
+const BetaReleaseModal = lazy(() =>
+  import('./modals/BetaReleaseModal').then((m) => ({ default: m.BetaReleaseModal }))
+);
 const GoToPageModal = lazy(() =>
   import('./modals/HelpCenterModals').then((m) => ({ default: m.GoToPageModal }))
 );
@@ -206,6 +210,7 @@ interface AppModalsHostProps {
   selectedQuote: string;
   selectedMediaEl: HTMLElement | null;
   setSelectedMediaEl: React.Dispatch<React.SetStateAction<HTMLElement | null>>;
+  onStartCropMedia?: (el: HTMLElement) => void;
   manualEditorRef: React.MutableRefObject<HTMLDivElement | null>;
   setActiveSectionId: React.Dispatch<React.SetStateAction<string>>;
   setSyncToken: React.Dispatch<React.SetStateAction<number>>;
@@ -251,6 +256,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   selectedQuote,
   selectedMediaEl,
   setSelectedMediaEl,
+  onStartCropMedia,
   manualEditorRef,
   setActiveSectionId,
   setSyncToken,
@@ -271,7 +277,8 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   showToast,
 }) => {
   const { locale, t } = useI18n();
-  return (
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <Suspense fallback={null}>
       {modals.addModalOpen && (
         <AddSectionModal
@@ -523,6 +530,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           view={modals.helpCenterModal.view}
           onChangeView={(view) => modals.setHelpCenterModal({ open: true, view })}
           onClose={() => modals.setHelpCenterModal((prev) => ({ ...prev, open: false }))}
+          onOpenReleaseNotes={() => modals.setBetaReleaseModalOpen(true)}
           onJumpToFeature={(feature) => {
             if (feature === 'metadata') setTemplatePanelOpen(true);
             else if (feature === 'rulers') {
@@ -553,10 +561,17 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
         <InsertHyperlinkModal
           open={modals.hyperlinkModalOpen}
           initialText={modals.hyperlinkInitialText}
+          initialUrl={modals.hyperlinkInitialUrl}
+          isMediaTarget={Boolean(modals.hyperlinkTargetMediaEl)}
           bookmarks={actions.existingBookmarks}
           headings={actions.documentHeadingTargets}
-          onClose={() => modals.setHyperlinkModalOpen(false)}
+          onClose={() => {
+            modals.setHyperlinkModalOpen(false);
+            modals.setHyperlinkTargetMediaEl(null);
+            modals.setHyperlinkInitialUrl('');
+          }}
           onInsert={actions.handleInsertHyperlink}
+          onRemoveLink={actions.handleRemoveMediaLink}
         />
       )}
 
@@ -602,10 +617,12 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
       )}
 
       {modals.formatPicturePanelOpen && (
-        <FormatPicturePanel
+        <FormatPictureSidebar
           open={modals.formatPicturePanelOpen}
           targetEl={selectedMediaEl}
+          initialTab={modals.formatPictureTab}
           onClose={() => modals.setFormatPicturePanelOpen(false)}
+          onStartCrop={onStartCropMedia}
           onCommit={() => {
             if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
           }}
@@ -1036,6 +1053,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onCopyShareSummary={actions.handleCopyShareSummary}
           onOpenProtectModal={() => modals.setProtectModalOpen(true)}
           onOpenAccessibilityCheck={() => modals.setAccessibilityModalOpen(true)}
+          onOpenReleaseNotes={() => modals.setBetaReleaseModalOpen(true)}
           onCloseDocumentToBlank={(stayInBackstage) => {
             const fresh = createDocumentFromGalleryTemplate('kosong', appOptions.userName);
             resetDocHistory(fresh);
@@ -1059,6 +1077,14 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClearAllLocalData={actions.handleClearAllLocalData}
         />
       )}
-    </Suspense>
+
+      {modals.betaReleaseModalOpen && (
+        <BetaReleaseModal
+          open={modals.betaReleaseModalOpen}
+          onClose={() => modals.setBetaReleaseModalOpen(false)}
+        />
+      )}
+    </Suspense>,
+    document.body
   );
 };

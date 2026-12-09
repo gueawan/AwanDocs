@@ -29,6 +29,7 @@ import {
 } from './docxExporter';
 import { normalizePdfLineBreaks, plainTextToSanitizedHtml } from './pasteSanitizer';
 import { computeTabVisualWidthPx, parseOoxmlTabStopsAttr } from './ooxmlTabLayout';
+import { unwrapNoteAnnotationSpans } from './richFootnoteAndBookmark';
 
 function extractParagraphXmlBlocks(documentXml: string): string[] {
   return documentXml.match(/<w:p\b[\s\S]*?<\/w:p>/g) || [];
@@ -3265,4 +3266,174 @@ test('Universal Gap #3: Generic WYSIWYG tab stop/leader width calculation & loss
   const pTotal = paras.find((p) => getParagraphPlainText(p).includes('1250.75')) || '';
   assert.equal((pTotal.match(/<w:tab\/>/g) || []).length, 1, `Total paragraph must export exactly 1 <w:tab/> run: ${pTotal}`);
   assert.ok(pTotal.includes('w:val="decimal"') && pTotal.includes('w:pos="7200"') && pTotal.includes('w:leader="heavy"'), `Decimal heavy-leader tab stop must round-trip cleanly: ${pTotal}`);
+});
+
+test('Universal List Indent: single padding-left on <ol>/<ul>, zero margin-left or negative text-indent on <li>, exact numbering.xml roundtrip', async () => {
+  const inputDocx = await buildMinimalDocxArrayBuffer({
+    'word/numbering.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="5">
+          <w:lvl w:ilvl="0">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%1."/>
+            <w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>
+          </w:lvl>
+          <w:lvl w:ilvl="1">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerLetter"/>
+            <w:lvlText w:val="%2."/>
+            <w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr>
+          </w:lvl>
+        </w:abstractNum>
+        <w:abstractNum w:abstractNumId="6">
+          <w:lvl w:ilvl="0">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val="•"/>
+            <w:pPr><w:ind w:left="1080" w:hanging="540"/></w:pPr>
+          </w:lvl>
+        </w:abstractNum>
+        <w:num w:numId="50"><w:abstractNumId w:val="5"/></w:num>
+        <w:num w:numId="60"><w:abstractNumId w:val="6"/></w:num>
+      </w:numbering>`,
+    'word/document.xml': `<?xml version="1.0" encoding="UTF-8"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="50"/></w:numPr></w:pPr><w:r><w:t>ItemLevelZeroOne</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="50"/></w:numPr></w:pPr><w:r><w:t>ItemLevelOneAlpha</w:t></w:r></w:p>
+          <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="60"/></w:numPr></w:pPr><w:r><w:t>BulletCustomIndent</w:t></w:r></w:p>
+          <w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>
+        </w:body>
+      </w:document>`,
+  });
+
+  const { importedHtml, numberingXml } = await withDomShim(async () => {
+    const imported = await importDocxArrayBuffer(inputDocx, 'ListNoOverlap.docx');
+    const outBytes = await buildDocxUint8Array(imported.document);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      importedHtml: imported.document.sections.map((s) => s.contentHtml).join(''),
+      numberingXml: (await outZip.file('word/numbering.xml')?.async('string')) || '',
+    };
+  });
+
+  // 1. Single padding-left on <ol>/<ul> matching w:left exactly (36pt=720tw, 72pt=1440tw, 54pt=1080tw)
+  assert.ok(importedHtml.includes('padding-left:36pt;margin-left:0'), `Level 0 list must set single padding-left:36pt: ${importedHtml}`);
+  assert.ok(importedHtml.includes('padding-left:72pt;margin-left:0'), `Level 1 list must set single padding-left:72pt: ${importedHtml}`);
+  assert.ok(importedHtml.includes('padding-left:54pt;margin-left:0'), `Bullet list must set single padding-left:54pt: ${importedHtml}`);
+
+  // 2. ZERO margin-left and ZERO negative text-indent on <li> (prevents double-indent & marker-over-text overlap!)
+  const liOpenTags = importedHtml.match(/<li\b[^>]*>/gi) || [];
+  assert.equal(liOpenTags.length, 3, `Expected 3 <li> elements, got ${liOpenTags.length}`);
+  for (const liTag of liOpenTags) {
+    assert.equal(/margin-left\s*:/i.test(liTag), false, `<li> must NOT duplicate margin-left: ${liTag}`);
+    assert.equal(/text-indent\s*:\s*-/i.test(liTag), false, `<li> must NOT apply negative text-indent (causes marker overlap): ${liTag}`);
+  }
+
+  // 3. Exported word/numbering.xml preserves exact w:left & w:hanging twips cleanly
+  assert.ok(/w:left="720"[^>]*w:hanging="360"/.test(numberingXml), `numbering.xml must keep 720/360: ${numberingXml}`);
+  assert.ok(/w:left="1440"[^>]*w:hanging="360"/.test(numberingXml), `numbering.xml must keep 1440/360: ${numberingXml}`);
+  assert.ok(/w:left="1080"[^>]*w:hanging="540"/.test(numberingXml), `numbering.xml must keep 1080/540: ${numberingXml}`);
+});
+
+test('Footnote & Endnote annotated text spans preserve selected text on unwrap and export cleanly to OOXML', async () => {
+  const sampleHtml =
+    '<p>Konsep <span class="doc-footnote-annotated" data-footnote-anchor="1">transformasi digital</span><sup class="doc-footnote-ref" data-footnote-id="1">1</sup> dan <span class="doc-endnote-annotated" data-endnote-anchor="1">arsitektur modular</span><sup class="doc-endnote-ref" data-endnote-id="1">e1</sup> dibahas.</p>' +
+    '<div class="academic-endnote" data-endnote-block-id="1" id="endnote-item-1"><sup class="doc-endnote-backref" data-endnote-backref="1">e1</sup> Catatan akhir ke-1.</div>';
+
+  // 1. Deleting footnote unwraps annotation span without losing selected text
+  const unwrapped = unwrapNoteAnnotationSpans(sampleHtml, 'footnote', '1');
+  assert.ok(unwrapped.includes('Konsep transformasi digital<sup'), `Unwrapped HTML must preserve exact selected text: ${unwrapped}`);
+  assert.equal(unwrapped.includes('data-footnote-anchor="1"'), false, 'Footnote anchor span must be cleanly unwrapped');
+  assert.ok(unwrapped.includes('data-endnote-anchor="1"'), 'Other note anchors must remain untouched');
+
+  // 2. Exporting annotated spans keeps full body text + native FootnoteReference without injecting highlight shading
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    footnotes: { '1': 'Definisi <em>transformasi digital</em> menurut literatur.' },
+    sections: [
+      {
+        ...base.sections[0],
+        contentHtml: sampleHtml,
+      },
+    ],
+  };
+
+  const { docXml, footnotesXml } = await withDomShim(async () => {
+    const outBytes = await buildDocxUint8Array(doc);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return {
+      docXml: (await outZip.file('word/document.xml')?.async('string')) || '',
+      footnotesXml: (await outZip.file('word/footnotes.xml')?.async('string')) || '',
+    };
+  });
+
+  assert.ok(docXml.includes('transformasi digital'), 'Exported document.xml must preserve selected footnote text');
+  assert.ok(docXml.includes('arsitektur modular'), 'Exported document.xml must preserve selected endnote text');
+  assert.ok(/<w:footnoteReference\b[^>]*w:id="1"/.test(docXml), 'Exported document.xml must include native footnoteReference');
+  assert.ok(footnotesXml.includes('transformasi digital') && /<w:i\b/.test(footnotesXml), 'word/footnotes.xml must include rich footnote');
+});
+
+test('Format Picture & Free Drag export valid DrawingML: wp:anchor posOffset, a:srcRect crop, a:ln outline, flip/rot, alt text, and a:outerShdw', async () => {
+  // Tiny valid 1x1 PNG data URL
+  const tinyPng =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const figureHtml = `<figure class="academic-figure" data-wrap="in-front" data-wrap-mode="in-front" data-behind-doc="0" data-x="120" data-y="80" data-pos-x="120" data-pos-y="80" data-z="24" data-rotation="45" data-flip-h="1" data-flip-v="0" data-border-style="solid" data-border-width="3" data-border-color="#1D4ED8" data-crop="10,5,15,5" data-shadow="1" data-shadow-blur="16" data-shadow-dist="8" data-shadow-angle="120" data-shadow-opacity="30" data-shadow-color="#0F172A" data-alt="Diagram Sistem AwanDocs" style="width:240px;height:160px;position:absolute;left:120px;top:80px;"><img src="${tinyPng}" alt="Diagram Sistem AwanDocs" style="width:240px;height:160px;" /></figure>`;
+
+  const base = createDocumentFromTemplate('kosong');
+  const doc: AwanDocument = {
+    ...base,
+    sections: [
+      {
+        ...base.sections[0],
+        contentHtml: `<p>Paragraf pengantar gambar.</p>${figureHtml}`,
+      },
+    ],
+  };
+
+  const docXml = await withDomShim(async () => {
+    const outBytes = await buildDocxUint8Array(doc);
+    const outZip = await JSZip.loadAsync(outBytes);
+    return (await outZip.file('word/document.xml')?.async('string')) || '';
+  });
+
+  // 1. Floating wp:anchor with dragged X/Y EMU offsets (120 * 9525 = 1143000, 80 * 9525 = 762000)
+  assert.ok(/<wp:anchor\b[^>]*behindDoc="0"/.test(docXml), 'Floating in-front image must emit wp:anchor behindDoc="0"');
+  assert.ok(docXml.includes('<wp:posOffset>1143000</wp:posOffset>'), `Horizontal posOffset EMU must match 120px: ${docXml}`);
+  assert.ok(docXml.includes('<wp:posOffset>762000</wp:posOffset>'), `Vertical posOffset EMU must match 80px: ${docXml}`);
+
+  // 2. Alt Text on wp:docPr
+  assert.ok(/<wp:docPr\b[^>]*descr="Diagram Sistem AwanDocs"/.test(docXml), 'wp:docPr must carry alt text descr');
+
+  // 3. Rotation + Flip on a:xfrm
+  assert.ok(/<a:xfrm\b[^>]*rot="2700000"/.test(docXml), 'a:xfrm must emit 45deg rotation (2700000 60k-deg)');
+  assert.ok(/<a:xfrm\b[^>]*flipH="(1|true)"/.test(docXml), 'a:xfrm must emit horizontal flipH');
+
+  // 4. Native non-destructive DrawingML crop a:srcRect (10%, 5%, 15%, 5% -> 10000, 5000, 15000, 5000)
+  assert.ok(
+    /<a:srcRect\b[^>]*l="5000"[^>]*t="10000"[^>]*r="5000"[^>]*b="15000"/.test(docXml),
+    `DrawingML must emit native a:srcRect crop: ${docXml}`
+  );
+
+  // 5. Border outline a:ln (3px * 9525 = 28575 EMU, color 1D4ED8)
+  assert.ok(/<a:ln\b[^>]*w="28575"/.test(docXml), 'pic:spPr must emit a:ln outline width in EMU');
+  assert.ok(docXml.includes('<a:srgbClr val="1D4ED8"/>'), 'a:ln must emit border hex color 1D4ED8');
+
+  // 6. Drop shadow a:outerShdw strictly after a:ln inside pic:spPr
+  const spPrMatch = docXml.match(/<pic:spPr\b[^>]*>[\s\S]*?<\/pic:spPr>/);
+  assert.ok(spPrMatch, 'Exported drawing must include pic:spPr');
+  const spPr = spPrMatch[0];
+  const lnPos = spPr.indexOf('<a:ln');
+  const effPos = spPr.indexOf('<a:effectLst>');
+  assert.ok(lnPos > -1 && effPos > lnPos, 'a:effectLst must appear strictly after a:ln inside pic:spPr');
+  assert.ok(
+    /<a:outerShdw\b[^>]*blurRad="152400"[^>]*dist="76200"[^>]*dir="7200000"/.test(spPr),
+    `a:outerShdw must encode blurRad, dist, and dir in DrawingML units: ${spPr}`
+  );
+  assert.ok(
+    spPr.includes('<a:srgbClr val="0F172A"><a:alpha val="30000"/></a:srgbClr>'),
+    'a:outerShdw must encode shadow color & alpha'
+  );
 });

@@ -1,7 +1,7 @@
 {
   "name": "awandocs",
   "private": true,
-  "version": "2.0.5",
+  "version": "3.0.0",
   "author": "Awan (@gueawan)",
   "type": "module",
   "scripts": {

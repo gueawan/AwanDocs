@@ -5,7 +5,6 @@ import {
 import { useI18n } from '../../i18n';
 import type {
   ColumnPresetKind,
-  DocAccentColor,
   LineNumberMode,
   MailMergeDocType,
   MarkupViewMode,
@@ -14,27 +13,19 @@ import type {
   PageNumberingScheme,
   PageNumberPosition,
   PaperSizeKind,
-  ShapeEffectPreset,
 } from '../../types/document';
-import { DOC_ACCENT_HEX, PAGE_COLOR_HEX, PAPER_SIZES_MM, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
+import { PAGE_COLOR_HEX, PAPER_SIZES_MM, WORD_FONT_OPTIONS } from '../../utils/documentLogic';
 import { WORDART_STYLES, type WordArtStyleId } from '../../data/wordArtPresets';
 import {
-  CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, HIGHLIGHT_SWATCHES, isMarginEqual, MARGIN_PRESETS, normalizeHexColor, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SHADING_COLORS, SPECIAL_SYMBOLS, STANDARD_COLORS, TEXT_EFFECT_PRESETS, THEME_COLOR_ROWS, WATERMARK_PRESETS, WordRibbonProps
+  CASE_OPTIONS, DOCUMENT_FONT_PAIRINGS, isMarginEqual, MARGIN_PRESETS, PARAGRAPH_SPACING_PRESETS, PopoverKind, RIBBON_FONT_SIZES, RibbonPortalPopover, SPECIAL_SYMBOLS, TEXT_EFFECT_PRESETS, WATERMARK_PRESETS, WordRibbonProps
 } from './RibbonControls';
+import { ColorPickerPopover } from '../ColorPickerPopover';
 import { HomeGalleryPopovers } from './HomeGalleryPopovers';
 import { DesignGalleryPopovers } from './DesignGalleryPopovers';
 
 const LazyShapesGalleryPopoverContent = React.lazy(() =>
   import('../modals/WordShapesCatalog').then((m) => ({ default: m.ShapesGalleryPopoverContent }))
 );
-
-const DOC_ACCENT_LABEL_EN: Record<DocAccentColor, string> = {
-  ocean: 'Academic Blue',
-  'classic-black': 'Classic Black',
-  emerald: 'Emerald Green',
-  maroon: 'Maroon',
-  violet: 'Elegant Violet',
-};
 
 const PAGE_COLOR_LABEL_EN: Record<PageColorKind, string> = {
   white: 'Pure White',
@@ -87,8 +78,8 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
   setCustomWatermark,
   activeFontColor,
   activeHighlightColor,
-  customHexInput,
-  setCustomHexInput,
+  customHexInput: _customHexInput,
+  setCustomHexInput: _setCustomHexInput,
   applyFontColor,
   applyHighlightColor,
 }) => {
@@ -282,160 +273,32 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </div>
       </RibbonPortalPopover>
 
-      {/* MS Word Full Font Color Picker: Automatic + 10x6 Theme Colors + 10 Standard Colors + Custom HEX */}
-      <RibbonPortalPopover open={openPopover === 'textColor'} anchorEl={popoverAnchor} widthPx={252} role="dialog" ariaLabel={pick('Palet Warna Huruf', 'Font Color Palette')} className="p-3 space-y-2.5">
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => applyFontColor('#000000')}
-          className="m3-tactile w-full h-8 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] flex items-center gap-2 text-xs font-semibold cursor-pointer"
-        >
-          <span className="w-4 h-4 rounded-xs bg-[#000000] border border-[var(--m3-on-surface)]/30 shrink-0" />
-          <span>{pick('Otomatis (Hitam)', 'Automatic (Black)')}</span>
-        </button>
+      {/* Reusable MS Word Full Color Picker: Text Color */}
+      <ColorPickerPopover
+        open={openPopover === 'textColor'}
+        anchorEl={popoverAnchor}
+        onClose={closePopover}
+        value={activeFontColor}
+        onSelectColor={(hex) => applyFontColor(hex)}
+        resetMode="automatic"
+        resetValue="#000000"
+        title={pick('Warna Teks', 'Font Color')}
+        ariaLabel={pick('Palet Warna Huruf', 'Font Color Palette')}
+      />
 
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] mb-1.5">
-            {pick('Warna Tema', 'Theme Colors')}
-          </div>
-          <div className="space-y-1">
-            {THEME_COLOR_ROWS.map((row, rowIdx) => (
-              <div
-                key={rowIdx}
-                className={`grid grid-cols-10 gap-1 ${rowIdx === 0 ? 'pb-1 mb-1 border-b border-[var(--m3-outline-variant)]/60' : ''}`}
-              >
-                {row.map((swatch, colIdx) => {
-                  const isActive = activeFontColor.toUpperCase() === swatch.hex.toUpperCase();
-                  const swatchLabel = pick(swatch.label, swatch.labelEn);
-                  return (
-                    <button
-                      key={`${rowIdx}-${colIdx}`}
-                      type="button"
-                      title={`${swatchLabel} (${swatch.hex})`}
-                      aria-label={pick(`Warna tema ${swatch.label}`, `Theme color ${swatch.labelEn}`)}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => applyFontColor(swatch.hex)}
-                      className={`w-full aspect-square rounded-[3px] border cursor-pointer transition-transform hover:scale-115 ${
-                        isActive
-                          ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40 z-10'
-                          : 'border-[var(--m3-on-surface)]/25'
-                      }`}
-                      style={{ backgroundColor: swatch.hex }}
-                    />
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] mb-1.5">
-            {pick('Warna Standar', 'Standard Colors')}
-          </div>
-          <div className="grid grid-cols-10 gap-1">
-            {STANDARD_COLORS.map((swatch) => {
-              const isActive = activeFontColor.toUpperCase() === swatch.hex.toUpperCase();
-              const swatchLabel = pick(swatch.label, swatch.labelEn);
-              return (
-                <button
-                  key={swatch.hex}
-                  type="button"
-                  title={`${swatchLabel} (${swatch.hex})`}
-                  aria-label={pick(`Warna standar ${swatch.label}`, `Standard color ${swatch.labelEn}`)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => applyFontColor(swatch.hex)}
-                  className={`w-full aspect-square rounded-[3px] border cursor-pointer transition-transform hover:scale-115 ${
-                    isActive
-                      ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40 z-10'
-                      : 'border-[var(--m3-on-surface)]/25'
-                  }`}
-                  style={{ backgroundColor: swatch.hex }}
-                />
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="pt-2 border-t border-[var(--m3-outline-variant)]">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] mb-1.5">
-            {pick('Warna Kustom...', 'More Colors...')}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <input
-              type="color"
-              aria-label={pick('Pilih warna kustom', 'Choose custom color')}
-              value={normalizeHexColor(customHexInput) || '#0B57D0'}
-              onChange={(e) => setCustomHexInput(e.target.value.toUpperCase())}
-              className="w-8 h-7 p-0.5 rounded-md border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] cursor-pointer shrink-0"
-            />
-            <input
-              type="text"
-              aria-label={pick('Kode HEX warna kustom', 'Custom color HEX code')}
-              value={customHexInput}
-              onChange={(e) => setCustomHexInput(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  const valid = normalizeHexColor(customHexInput);
-                  if (valid) applyFontColor(valid);
-                }
-              }}
-              placeholder="#0B57D0"
-              maxLength={7}
-              className="flex-1 min-w-0 h-7 rounded-md border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2 font-mono text-[11px] font-semibold text-[var(--m3-on-surface)]"
-            />
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                const valid = normalizeHexColor(customHexInput);
-                if (valid) applyFontColor(valid);
-              }}
-              className="m3-tactile h-7 px-2.5 rounded-md bg-[var(--m3-primary)] text-[var(--m3-on-primary)] text-[11px] font-semibold cursor-pointer shrink-0"
-            >
-              {pick('Pakai', 'Apply')}
-            </button>
-          </div>
-        </div>
-      </RibbonPortalPopover>
-
-      {/* MS Word 15-Color Highlight Palette (5x3 Grid) + No Color */}
-      <RibbonPortalPopover open={openPopover === 'highlight'} anchorEl={popoverAnchor} widthPx={228} role="dialog" ariaLabel={pick('Palet Warna Sorot', 'Highlight Color Palette')} className="p-3 space-y-2">
-        <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)]">
-          {pick('Warna Sorot (Highlight)', 'Text Highlight Color')}
-        </div>
-        <div className="grid grid-cols-5 gap-1.5">
-          {HIGHLIGHT_SWATCHES.map((swatch) => {
-            const isActive = activeHighlightColor.toUpperCase() === swatch.hex.toUpperCase();
-            const swatchLabel = pick(swatch.label, swatch.labelEn);
-            return (
-              <button
-                key={swatch.hex}
-                type="button"
-                title={swatchLabel}
-                aria-label={pick(`Sorot ${swatch.label}`, `Highlight ${swatch.labelEn}`)}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => applyHighlightColor(swatch.hex)}
-                className={`h-7 w-full rounded-md border cursor-pointer transition-transform hover:scale-105 ${
-                  isActive
-                    ? 'ring-2 ring-[var(--m3-primary)] ring-offset-1 border-black/40'
-                    : 'border-[var(--m3-on-surface)]/25'
-                }`}
-                style={{ backgroundColor: swatch.hex }}
-              />
-            );
-          })}
-        </div>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => applyHighlightColor('transparent')}
-          className="m3-tactile w-full h-8 px-2.5 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer"
-        >
-          <X className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-          <span>{pick('Tanpa Warna (No Color)', 'No Color')}</span>
-        </button>
-      </RibbonPortalPopover>
+      {/* Reusable MS Word Full Color Picker: Text Highlight Color */}
+      <ColorPickerPopover
+        open={openPopover === 'highlight'}
+        anchorEl={popoverAnchor}
+        onClose={closePopover}
+        value={activeHighlightColor}
+        onSelectColor={(color) => applyHighlightColor(color)}
+        resetMode="no-color"
+        resetValue="transparent"
+        allowOpacity
+        title={pick('Warna Sorot (Highlight)', 'Text Highlight Color')}
+        ariaLabel={pick('Palet Warna Sorot', 'Highlight Color Palette')}
+      />
 
       {/* Upgraded MS Word Home Tab Visual Preview Galleries (Bullets, Numbering, Multilevel, Spacing, Borders, 16 Styles) */}
       <HomeGalleryPopovers
@@ -454,19 +317,19 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </button>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'shading'} anchorEl={popoverAnchor} widthPx={200} ariaLabel={pick('Shading Paragraf', 'Paragraph Shading')} className="p-2 space-y-1.5">
-        <div className="text-[10.5px] font-bold uppercase text-[var(--m3-on-surface-variant)] px-1">{pick('Shading Paragraf', 'Paragraph Shading')}</div>
-        <div className="grid grid-cols-6 gap-1.5 px-1">
-          {SHADING_COLORS.map((sw) => {
-            const swLabel = pick(sw.label, sw.labelEn);
-            return (
-              <button key={sw.value} type="button" title={swLabel} aria-label={pick(`Shading ${sw.label}`, `Shading ${sw.labelEn}`)} onMouseDown={(e) => e.preventDefault()} onClick={() => { onApplyParagraphShading(sw.value); closePopover(); }} className="w-6 h-6 rounded-full border border-[var(--m3-on-surface)]/25 cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-600" style={{ backgroundColor: sw.value === 'transparent' ? '#FFFFFF' : sw.value }}>
-                {sw.value === 'transparent' ? '×' : ''}
-              </button>
-            );
-          })}
-        </div>
-      </RibbonPortalPopover>
+      {/* Reusable MS Word Full Color Picker: Paragraph Shading */}
+      <ColorPickerPopover
+        open={openPopover === 'shading'}
+        anchorEl={popoverAnchor}
+        onClose={closePopover}
+        value="transparent"
+        onSelectColor={(color) => onApplyParagraphShading(color)}
+        resetMode="no-color"
+        resetValue="transparent"
+        allowOpacity
+        title={pick('Shading Paragraf', 'Paragraph Shading')}
+        ariaLabel={pick('Shading Paragraf', 'Paragraph Shading')}
+      />
 
       <RibbonPortalPopover open={openPopover === 'selectMenu'} anchorEl={popoverAnchor} widthPx={208} align="right" ariaLabel={pick('Opsi Seleksi', 'Selection Options')} className="p-1.5 space-y-0.5">
         <button type="button" role="menuitem" onClick={() => { onSelectAllEditor(); closePopover(); }} className="m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-[var(--m3-secondary-container)] cursor-pointer">
@@ -512,7 +375,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </button>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'shapes'} anchorEl={popoverAnchor} widthPx={340} role="dialog" ariaLabel={pick('Galeri Bentuk SVG (8 Kategori)', 'SVG Shapes Gallery (8 Categories)')} className="p-0 overflow-hidden">
+      <RibbonPortalPopover open={openPopover === 'shapes'} anchorEl={popoverAnchor} widthPx={340} role="dialog" ariaLabel={pick('Galeri Bentuk SVG (8 Kategori)', 'SVG Shapes Gallery (8 Categories)')} customScroll className="p-0">
         {openPopover === 'shapes' && (
           <React.Suspense fallback={<div className="p-4 text-xs text-[var(--m3-on-surface-variant)]">{pick('Memuat galeri bentuk...', 'Loading shapes gallery...')}</div>}>
             <LazyShapesGalleryPopoverContent
@@ -596,15 +459,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </div>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'shapeEffects'} anchorEl={popoverAnchor} widthPx={190} ariaLabel={pick('Efek Visual Shapes', 'Shape Visual Effects')} className="p-1.5 space-y-0.5">
-        {([
-          ['clean', pick('Datar (Clean)', 'Flat (Clean)')],
-          ['soft-shadow', pick('Bayangan Halus', 'Soft Shadow')],
-          ['crisp-outline', pick('Bayangan Tegas', 'Crisp Shadow')],
-        ] as const).map(([fx, lbl]) => (
-          <button key={fx} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ shapeEffectPreset: fx as ShapeEffectPreset }); closePopover(); }} className={`m3-tactile w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${(pageSetup.shapeEffectPreset || 'clean') === fx ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>{lbl}</button>
-        ))}
-      </RibbonPortalPopover>
+      {/* DESIGN: Document Effects popover is rendered in DesignGalleryPopovers */}
 
       <RibbonPortalPopover open={openPopover === 'watermark'} anchorEl={popoverAnchor} widthPx={280} align="right" role="dialog" ariaLabel={pick('Watermark Halaman', 'Page Watermark')} className="p-3 space-y-2.5">
         <div className="text-[11px] font-bold uppercase text-[var(--m3-on-surface-variant)]">{pick('Preset Watermark', 'Watermark Presets')}</div>
@@ -651,33 +506,54 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         </div>
       </RibbonPortalPopover>
 
-      <RibbonPortalPopover open={openPopover === 'pageColor'} anchorEl={popoverAnchor} widthPx={224} align="right" ariaLabel={pick('Warna Halaman', 'Page Color')} className="p-2 space-y-1">
-        {(Object.keys(PAGE_COLOR_HEX) as PageColorKind[]).map((key) => {
-          const item = PAGE_COLOR_HEX[key];
-          const isSelected = !pageSetup.pageColorCustomHex && (pageSetup.pageColor || 'white') === key;
-          return (
-            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ pageColor: key, pageColorCustomHex: '' }); closePopover(); }} className={`m3-tactile w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${isSelected ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'}`}>
-              <span className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: item.bg }} />
-              <span>{pick(item.label, PAGE_COLOR_LABEL_EN[key])}</span>
-            </button>
-          );
-        })}
-        <div className="pt-1.5 mt-1 border-t border-[var(--m3-outline-variant)] px-1 space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">{pick('Warna Kustom', 'Custom Color')}</span>
-            <input
-              type="color"
-              aria-label={pick('Pilih warna halaman kustom', 'Choose custom page color')}
-              value={pageSetup.pageColorCustomHex || '#FFFFFF'}
-              onChange={(e) => onUpdatePageSetup({ pageColorCustomHex: e.target.value })}
-              className="w-8 h-6 rounded border border-[var(--m3-outline-variant)] bg-transparent cursor-pointer"
-            />
+      <ColorPickerPopover
+        open={openPopover === 'pageColor'}
+        anchorEl={popoverAnchor}
+        onClose={closePopover}
+        placement="bottom-right"
+        value={pageSetup.pageColorCustomHex || PAGE_COLOR_HEX[pageSetup.pageColor || 'white'].bg}
+        onSelectColor={(color) => {
+          if (color === 'transparent' || color.toUpperCase() === '#FFFFFF') {
+            onUpdatePageSetup({ pageColor: 'white', pageColorCustomHex: '' });
+          } else {
+            onUpdatePageSetup({ pageColorCustomHex: color });
+          }
+        }}
+        resetMode="no-color"
+        resetValue="transparent"
+        resetLabel={pick('Tanpa Warna (Reset Putih)', 'No Color (Reset White)')}
+        title={pick('Warna Halaman', 'Page Color')}
+        ariaLabel={pick('Warna Halaman', 'Page Color')}
+        headerContent={
+          <div className="grid grid-cols-3 gap-1 pb-1 border-b border-[var(--m3-outline-variant)]">
+            {(Object.keys(PAGE_COLOR_HEX) as PageColorKind[]).map((key) => {
+              const item = PAGE_COLOR_HEX[key];
+              const isSelected = !pageSetup.pageColorCustomHex && (pageSetup.pageColor || 'white') === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    onUpdatePageSetup({ pageColor: key, pageColorCustomHex: '' });
+                    closePopover();
+                  }}
+                  className={`m3-tactile flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10.5px] font-semibold cursor-pointer border ${
+                    isSelected
+                      ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] border-[var(--m3-primary)]'
+                      : 'border-[var(--m3-outline-variant)] text-[var(--m3-on-surface)] hover:bg-[var(--m3-surface-container)]'
+                  }`}
+                >
+                  <span
+                    className="w-3 h-3 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0"
+                    style={{ backgroundColor: item.bg }}
+                  />
+                  <span className="truncate">{pick(item.label, PAGE_COLOR_LABEL_EN[key])}</span>
+                </button>
+              );
+            })}
           </div>
-          <button type="button" onClick={() => { onUpdatePageSetup({ pageColor: 'white', pageColorCustomHex: '' }); closePopover(); }} className="m3-tactile w-full h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] hover:bg-[var(--m3-secondary-container)] text-[11px] font-semibold cursor-pointer">
-            {pick('Tanpa Warna (Reset Putih)', 'No Color (Reset White)')}
-          </button>
-        </div>
-      </RibbonPortalPopover>
+        }
+      />
 
       <RibbonPortalPopover open={openPopover === 'pageBorder'} anchorEl={popoverAnchor} widthPx={216} align="right" ariaLabel={pick('Batas Halaman', 'Page Borders')} className="p-1.5 space-y-0.5">
         {([
@@ -789,23 +665,7 @@ export const RibbonPopovers: React.FC<RibbonPopoversProps> = ({
         closePopover={closePopover}
       />
 
-      {/* DESIGN: Document Accent Colors */}
-      <RibbonPortalPopover open={openPopover === 'docColors'} anchorEl={popoverAnchor} widthPx={220} ariaLabel={pick('Palet Warna Tema', 'Theme Color Palette')} className="p-1.5 space-y-0.5">
-        <div className="px-2 py-1 text-[10px] font-bold uppercase text-[var(--m3-on-surface-variant)]">{pick('Warna Aksen Dokumen', 'Document Accent Colors')}</div>
-        {(Object.keys(DOC_ACCENT_HEX) as DocAccentColor[]).map((key) => {
-          const item = DOC_ACCENT_HEX[key];
-          const active = (pageSetup.docAccentColor || 'ocean') === key && !pageSetup.docAccentCustomHex;
-          return (
-            <button key={key} type="button" role="menuitem" onClick={() => { onUpdatePageSetup({ docAccentColor: key, docAccentCustomHex: undefined, docAccentSoftHex: undefined }); closePopover(); }} className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${active ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]' : 'hover:bg-[var(--m3-surface-container)]'}`}>
-              <span className="flex items-center gap-2">
-                <span className="w-4 h-4 rounded-full border border-[var(--m3-on-surface)]/25 shrink-0" style={{ backgroundColor: item.primary }} />
-                <span>{pick(item.label, DOC_ACCENT_LABEL_EN[key])}</span>
-              </span>
-              {active && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
-            </button>
-          );
-        })}
-      </RibbonPortalPopover>
+      {/* DESIGN: Document Colors gallery is rendered in DesignGalleryPopovers */}
 
       {/* DESIGN: Document Font Pairings */}
       <RibbonPortalPopover open={openPopover === 'docFonts'} anchorEl={popoverAnchor} widthPx={252} ariaLabel={pick('Pasangan Font Dokumen', 'Document Font Pairings')} className="p-1.5 space-y-0.5">

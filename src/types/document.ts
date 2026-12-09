@@ -1,6 +1,18 @@
 export type ThemeMode = 'light' | 'dark';
 
-export type ThemePalette = 'ocean' | 'emerald' | 'violet' | 'terracotta' | 'graphite';
+export type ThemePalette =
+  | 'sage'
+  | 'graphite'
+  | 'lime'
+  | 'ocean'
+  | 'emerald'
+  | 'mint'
+  | 'cyan'
+  | 'violet'
+  | 'rose'
+  | 'crimson'
+  | 'apricot'
+  | 'amber';
 
 export type RibbonTab =
   | 'file'
@@ -77,7 +89,25 @@ export type DocumentViewMode = 'print' | 'read' | 'web' | 'outline' | 'draft';
 
 export type PageMovementMode = 'vertical' | 'side-by-side';
 
-export type ShapeEffectPreset = 'clean' | 'soft-shadow' | 'crisp-outline';
+export type ShapeEffectPreset =
+  | 'clean'
+  | 'soft-shadow'
+  | 'crisp-outline'
+  | 'office'
+  | 'office-2007'
+  | 'subtle-solids'
+  | 'banded-edges'
+  | 'smokey-glass'
+  | 'glow-edge'
+  | 'grunge-texture'
+  | 'frosted-glass'
+  | 'top-shadow'
+  | 'inset'
+  | 'milk-glass'
+  | 'riblet'
+  | 'reflection'
+  | 'extreme-shadow'
+  | 'glossy';
 
 export type PageColorKind = 'white' | 'cream' | 'soft-gray';
 
@@ -132,7 +162,11 @@ export interface PageSetupConfig {
   pageBorder: PageBorderStyle;
   pageBorderConfig?: PageBorderConfig;
   docAccentColor: DocAccentColor;
+  docColorPaletteId?: string;
   docAccentCustomHex?: string;
+  docAccentSecondaryHex?: string;
+  docHeadingColorHex?: string;
+  docLinkColorHex?: string;
   docAccentSoftHex?: string;
   documentThemeId?: string;
   docStyleSetId?: string;

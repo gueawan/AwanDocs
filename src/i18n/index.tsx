@@ -1,39 +1,67 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { APP_OPTIONS_STORAGE_KEY } from '../utils/appOptions';
 import { TranslationKey, translations } from './translations';
-import type { TranslationParams, UiLanguage } from './types';
+import type { TranslationParams, UiLanguage, UiLanguagePreference } from './types';
 
-export type { TranslationKey, TranslationParams, UiLanguage };
+export type { TranslationKey, TranslationParams, UiLanguage, UiLanguagePreference };
 
 export const UI_LANGUAGE_STORAGE_KEY = 'awandocs_ui_language_v1';
 
-export function loadStoredUiLanguage(): UiLanguage {
-  if (typeof window === 'undefined') return 'id';
+export function detectBrowserUiLanguage(): UiLanguage {
+  if (typeof navigator === 'undefined') return 'id';
+  const candidates: string[] = [];
+  if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+    candidates.push(...navigator.languages);
+  }
+  if (navigator.language) {
+    candidates.push(navigator.language);
+  }
+  const primary = (candidates[0] || '').trim().toLowerCase();
+  if (primary.startsWith('id') || primary.startsWith('in')) {
+    return 'id';
+  }
+  return 'en';
+}
+
+export function resolveUiLanguage(
+  preference: UiLanguagePreference,
+  detected: UiLanguage = detectBrowserUiLanguage()
+): UiLanguage {
+  if (preference === 'id' || preference === 'en') return preference;
+  return detected;
+}
+
+export function loadStoredUiLanguagePreference(): UiLanguagePreference {
+  if (typeof window === 'undefined') return 'auto';
   try {
     const direct = window.localStorage.getItem(UI_LANGUAGE_STORAGE_KEY);
-    if (direct === 'en' || direct === 'id') return direct;
+    if (direct === 'auto' || direct === 'en' || direct === 'id') return direct;
     const rawOpts = window.localStorage.getItem(APP_OPTIONS_STORAGE_KEY);
     if (rawOpts) {
       const parsed = JSON.parse(rawOpts) as { uiLanguage?: string };
-      if (parsed.uiLanguage === 'en' || parsed.uiLanguage === 'id') {
+      if (parsed.uiLanguage === 'auto' || parsed.uiLanguage === 'en' || parsed.uiLanguage === 'id') {
         return parsed.uiLanguage;
       }
     }
   } catch {
     // Ignore storage access failures
   }
-  return 'id';
+  return 'auto';
 }
 
-export function persistUiLanguage(lang: UiLanguage): void {
+export function loadStoredUiLanguage(): UiLanguage {
+  return resolveUiLanguage(loadStoredUiLanguagePreference());
+}
+
+export function persistUiLanguage(pref: UiLanguagePreference): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, lang);
+    window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, pref);
     const rawOpts = window.localStorage.getItem(APP_OPTIONS_STORAGE_KEY);
     if (rawOpts) {
       const parsed = JSON.parse(rawOpts) as Record<string, unknown>;
-      if (parsed.uiLanguage !== lang) {
-        parsed.uiLanguage = lang;
+      if (parsed.uiLanguage !== pref) {
+        parsed.uiLanguage = pref;
         window.localStorage.setItem(APP_OPTIONS_STORAGE_KEY, JSON.stringify(parsed));
       }
     }
@@ -58,10 +86,15 @@ export function translate(
 }
 
 export interface I18nContextValue {
+  /** Resolved active UI language ('id' or 'en') */
   lang: UiLanguage;
+  /** User preference ('auto' | 'id' | 'en') */
+  langPreference: UiLanguagePreference;
+  /** Detected browser language ('id' or 'en') */
+  browserDetectedLang: UiLanguage;
   isEn: boolean;
   locale: 'id-ID' | 'en-US';
-  setLang: (next: UiLanguage) => void;
+  setLang: (next: UiLanguagePreference) => void;
   toggleLang: () => void;
   t: (key: TranslationKey, params?: TranslationParams) => string;
   pick: <T>(idValue: T, enValue: T) => T;
@@ -69,6 +102,8 @@ export interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue>({
   lang: 'id',
+  langPreference: 'auto',
+  browserDetectedLang: 'id',
   isEn: false,
   locale: 'id-ID',
   setLang: () => undefined,
@@ -78,26 +113,45 @@ const I18nContext = createContext<I18nContextValue>({
 });
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [lang, setLangState] = useState<UiLanguage>(() => loadStoredUiLanguage());
+  const [langPreference, setLangPreferenceState] = useState<UiLanguagePreference>(() =>
+    loadStoredUiLanguagePreference()
+  );
+  const [browserDetectedLang, setBrowserDetectedLang] = useState<UiLanguage>(() =>
+    detectBrowserUiLanguage()
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLanguageChange = () => {
+      setBrowserDetectedLang(detectBrowserUiLanguage());
+    };
+    window.addEventListener('languagechange', onLanguageChange);
+    return () => window.removeEventListener('languagechange', onLanguageChange);
+  }, []);
+
+  const lang = resolveUiLanguage(langPreference, browserDetectedLang);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang;
       document.title =
         lang === 'en'
-          ? 'AwanDocs — Academic Document Editor'
+          ? 'AwanDocs: Academic Document Editor'
           : 'AwanDocs: Pembuat Makalah, Laporan & Skripsi Otomatis';
     }
-    persistUiLanguage(lang);
-  }, [lang]);
+    persistUiLanguage(langPreference);
+  }, [lang, langPreference]);
 
-  const setLang = useCallback((next: UiLanguage) => {
-    setLangState(next);
+  const setLang = useCallback((next: UiLanguagePreference) => {
+    setLangPreferenceState(next);
   }, []);
 
   const toggleLang = useCallback(() => {
-    setLangState((prev) => (prev === 'id' ? 'en' : 'id'));
-  }, []);
+    setLangPreferenceState((prev) => {
+      if (prev === 'auto') return browserDetectedLang === 'id' ? 'en' : 'id';
+      return prev === 'id' ? 'en' : 'id';
+    });
+  }, [browserDetectedLang]);
 
   const t = useCallback(
     (key: TranslationKey, params?: TranslationParams) => translate(lang, key, params),
@@ -112,6 +166,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const value = useMemo<I18nContextValue>(
     () => ({
       lang,
+      langPreference,
+      browserDetectedLang,
       isEn: lang === 'en',
       locale: lang === 'en' ? 'en-US' : 'id-ID',
       setLang,
@@ -119,7 +175,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
       t,
       pick,
     }),
-    [lang, setLang, toggleLang, t, pick]
+    [lang, langPreference, browserDetectedLang, setLang, toggleLang, t, pick]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

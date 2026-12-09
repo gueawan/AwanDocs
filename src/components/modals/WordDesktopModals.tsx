@@ -34,6 +34,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { useGitHubRelease } from '../../utils/releaseService';
 import {
   AwanDocument,
   BibliographyItem,
@@ -43,6 +44,7 @@ import {
 } from '../../types/document';
 import { WORD_FONT_OPTIONS } from '../../utils/documentLogic';
 import { SYNONYM_DICTIONARY, lookupSynonyms } from '../EditorContextMenu';
+import { ColorPickerTrigger } from '../ColorPickerPopover';
 import {
   applyMediaGeometry,
   cmToPx,
@@ -94,7 +96,7 @@ const DesktopDialog: React.FC<DesktopDialogProps> = ({
 
   const inner = (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
       <div className="shrink-0 px-5 py-3.5 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-end gap-2">
         {footer}
       </div>
@@ -248,15 +250,19 @@ export const FontDetailModal: React.FC<{
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="fd-color" className="font-semibold text-[var(--m3-on-surface-variant)]">
+            <span className="font-semibold text-[var(--m3-on-surface-variant)]">
               {t('fontModal.textColor')}
-            </label>
-            <input
-              id="fd-color"
-              type="color"
+            </span>
+            <ColorPickerTrigger
               value={color}
-              onChange={(e) => setColor(e.target.value)}
-              className="h-9 w-full rounded-xl border border-[var(--m3-outline-variant)] p-1 bg-[var(--m3-surface-container-low)] cursor-pointer"
+              onSelectColor={(c) => setColor(c)}
+              resetMode="automatic"
+              resetValue="#000000"
+              zIndexClass="z-[90]"
+              label={color.toUpperCase()}
+              title={t('fontModal.textColor')}
+              ariaLabel={t('fontModal.textColor')}
+              className="h-9 w-full justify-between rounded-xl"
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -947,7 +953,7 @@ export const FormatPicturePanel: React.FC<{
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4">
         {!targetEl ? (
           <p className="text-[var(--m3-on-surface-variant)]">{t('formatPic.emptyHint')}</p>
         ) : (
@@ -994,15 +1000,25 @@ export const FormatPicturePanel: React.FC<{
                   <option value="double">{t('formatPic.borderDouble')}</option>
                   <option value="dashed">{t('formatPic.borderDashed')}</option>
                 </select>
-                <input
-                  type="color"
+                <ColorPickerTrigger
                   value={borderColor}
-                  onChange={(e) => {
-                    setBorderColor(e.target.value);
-                    applyMediaGeometry(targetEl, { borderStyle: borderStyle === 'none' ? 'solid' : borderStyle, borderWidthPx, borderColor: e.target.value });
+                  onSelectColor={(c) => {
+                    setBorderColor(c);
+                    applyMediaGeometry(targetEl, {
+                      borderStyle: borderStyle === 'none' ? 'solid' : borderStyle,
+                      borderWidthPx,
+                      borderColor: c,
+                    });
                     onCommit();
                   }}
-                  className="h-8 w-full rounded-lg border border-[var(--m3-outline-variant)] p-0.5 cursor-pointer"
+                  resetMode="automatic"
+                  resetValue="#0F172A"
+                  placement="bottom-right"
+                  zIndexClass="z-[90]"
+                  label={borderColor.toUpperCase()}
+                  title={t('formatPic.borderHeading')}
+                  ariaLabel={t('formatPic.borderHeading')}
+                  className="h-8 w-full justify-between"
                 />
               </div>
               <label className="flex items-center justify-between gap-2">
@@ -1111,7 +1127,7 @@ export const SelectionPanePanel: React.FC<{
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1.5">
         {items.length === 0 ? (
           <p className="text-[var(--m3-on-surface-variant)] p-2">{t('selPane.empty')}</p>
         ) : (
@@ -2008,7 +2024,7 @@ export const ImmersiveReaderOverlay: React.FC<{
           </button>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto px-6 py-10">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-6 py-10">
         <div
           className={`${maxW} mx-auto font-serif ${
             spaced ? 'text-xl leading-loose tracking-wide' : 'text-lg leading-relaxed'
@@ -2236,6 +2252,7 @@ export const FeedbackAboutModal: React.FC<{
   onSubmitted: (msg: string) => void;
 }> = ({ open, mode, onClose, onSubmitted }) => {
   const { t } = useI18n();
+  const { versionTag } = useGitHubRelease();
   const [note, setNote] = useState('');
 
   return (
@@ -2285,7 +2302,7 @@ export const FeedbackAboutModal: React.FC<{
         <div className="space-y-3 text-xs">
           <div className="p-3.5 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] space-y-1">
             <div className="font-bold text-sm">AwanDocs Desktop-Class Word Processor</div>
-            <div className="text-[var(--m3-on-surface-variant)]">{t('about.version')}</div>
+            <div className="text-[var(--m3-on-surface-variant)]">{t('about.version', { version: versionTag })}</div>
             <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold pt-1">
               <CheckCircle2 className="w-4 h-4" /> {t('about.features')}
             </div>

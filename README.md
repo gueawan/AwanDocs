@@ -8,7 +8,7 @@
   <p>Editor dokumen akademik berbasis web (100% client-side, tanpa server) untuk menulis makalah, laporan, dan skripsi dari template maupun mengimpor/mengonversi <code>.docx</code>, <code>.doc</code>, dan <code>.pdf</code>.</p>
 
   <p>
-    <img src="https://img.shields.io/badge/Version-2.0.5-0B57D0?style=flat-square" alt="Version 2.0.5" />
+    <img src="https://img.shields.io/badge/Version-3.0.0-0B57D0?style=flat-square" alt="Version 3.0.0" />
     <img src="https://img.shields.io/badge/Platform-100%25%20Client--Side%20Web-146C2E?style=flat-square" alt="100% Client-Side Web" />
     <img src="https://img.shields.io/badge/Device-Tablet%20%26%20Desktop%20(%E2%89%A5768px)-475569?style=flat-square" alt="Tablet and Desktop >= 768px" />
     <img src="https://img.shields.io/badge/License-Free%20Non--Commercial-9C4146?style=flat-square" alt="Free Non-Commercial" />
@@ -25,7 +25,7 @@
 
 ## 🇮🇩 Bahasa Indonesia
 
-### Tentang AwanDocs (v2.0.5)
+### Tentang AwanDocs (v3.0.0)
 
 **AwanDocs** adalah editor dokumen akademik berbasis web yang berjalan **100% lokal di browser (client-side, tanpa server)**. Seluruh dokumen disimpan di IndexedDB perangkat Anda, mendukung pembuatan dokumen formal langsung dari template (makalah, laporan, proposal, skripsi, CV, invoice, soal ujian) maupun impor dan konversi file **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, dan **`.pdf`**.
 
@@ -41,6 +41,25 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
   - **`.docx`:** Menggunakan parser OOXML generik (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) untuk menjaga struktur, margin, kolom, indentasi, tab stops, tabel, gambar, dan catatan kaki.
   - **`.doc` (Legacy):** Mendukung deteksi otomatis berbasis *magic bytes* untuk file `.docx` yang di-rename, RTF, HTML/MHTML, serta `.doc` biner Word 97–2003 (FIB + Piece Table) menggunakan `cfb` (*lazy-load*).
   - **`.pdf`:** Mengonversi dokumen PDF berbasis lapisan teks menjadi dokumen siap edit & ekspor ke `.docx` menggunakan `pdfjs-dist` (*lazy-load* + worker lokal Vite tanpa error CORS).
+
+### Apa yang Baru & Perbaikan di v3.0.0 (Changelog)
+
+#### Fitur Baru
+- **Dukungan Bahasa Penuh (ID ↔ EN + Mode `Auto`):** Pengalih bahasa instan tanpa reload di seluruh antarmuka dengan opsi default **`Auto`** yang otomatis mengikuti bahasa browser (`navigator.language`) dan tersimpan di `localStorage`.
+- **Visual Preview Galleries ala MS Word (Tab Beranda & Tab Desain):**
+  - **Tab Beranda:** *Bullet Library*, *Numbering Library*, *Multilevel List Library*, *Line & Paragraph Spacing*, *Borders Dropdown*, dan *Styles Gallery* (16 gaya *live-preview*).
+  - **Tab Desain:** 12 *Document Themes*, 10 *Style Sets*, **18 Palet Warna Dokumen** + modal **Kustomisasi Warna...**, serta **15 Preset Efek Dokumen** (galeri visual 4 kolom yang menerapkan *shadow, border, bevel, glow, glass, gloss,* dan *reflection* nyata pada bentuk, gambar berbingkai, kotak teks, dan tabel).
+- **12 Tema Warna UI 3-Tone & `<ColorPickerPopover />` Lengkap:** Pemilih palet warna UI 3-warna harmonis (Light & Dark Mode) serta komponen Color Picker seragam ala MS Word (*Theme Colors* 10×6, *Standard Colors*, *Recent Colors*, *No Color/Automatic*, dan *More Colors...* HEX/RGB).
+- **OOXML Fidelity Tahap 3 (2 Arah `.docx`):** *Rich Footnotes* (dengan seleksi blok teks tanpa menimpa teks & navigasi klik 2 arah + *highlight pulse*), *Internal Bookmark & Anchor Links* (`w:bookmarkStart`/`End` & `w:hyperlink w:anchor`), serta *Floating Images* (`wp:anchor`).
+- **Sidebar Format Picture 4 Tab & Context Menu Gambar (*Zoom-Aware*):** Geser bebas (*free drag*) 1:1 berbasis Pointer Events, kotak seleksi akurat di semua level zoom, menu klik kanan gambar 100% fungsional, serta panel samping **Format Gambar** 4 tab (*Garis & Isian, Efek, Ukuran & Posisi, Koreksi Gambar + Crop*) yang tersinkron ke ekspor DrawingML `.docx`.
+- **Opsi Tampilan Kertas:** Toggle **Garis Fokus Area Ketik** (default `OFF`) dan **Garis Pemisah Kolom** (tersinkron ke `<w:cols w:sep>`).
+- **Splash Screen & Popup Pemberitahuan Beta:** Sampul pembuka bergaya *Architectural Drafting Paper* (murni CSS) dan modal Beta & Catatan Rilis yang tersinkronisasi otomatis ke GitHub Releases API (dengan fallback ke `package.json`, termasuk di halaman **File → Akun**).
+
+#### Perbaikan & Peningkatan
+- **OOXML Round-Trip Universal & WYSIWYG Tab Stops:** Preservasi `w:tabs`/`w:leader`, isolasi styling dokumen impor, standarisasi satuan ECMA-376 (`EMU`/`twips`/`pt`), preservasi breaks/sections, mapping simetris `w:firstLine` vs `w:hanging`, warna asli hyperlink, serta rendering visual tab stops & dot leaders di kanvas.
+- **Perbaikan Daftar Menumpuk:** Memperbaiki bug angka list bertumpuk teks & indentasi ganda pada `w:numPr` + `w:ind`.
+- **Layering `z-index`, Portal Global & Hapus Scrollbar Ganda:** Seluruh Popover, Dropdown, Context Menu, dan Modal dirender via React `createPortal` agar penggaris dan overlay gambar tidak tembus ke atas menu, serta eliminasi scrollbar ganda (*nested scroll*) di seluruh panel.
+- **Penyeragaman Istilah:** Mengganti istilah "HP" menjadi "Ponsel" di seluruh UI dan dokumentasi.
 
 ### Apa yang Baru & Perbaikan Bug di v2.0.5 (Changelog)
 
@@ -80,7 +99,7 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
 - **Multi-Section Layout (`pageSetupOverride`) & Auto-Numbering Kustom:** Mendukung campuran 1 kolom & multi-kolom dalam satu halaman melalui *continuous section break* (`<w:type w:val="continuous"/>`), campuran halaman Portrait & Landscape beserta margin masing-masing, serta preservasi format penomoran kustom (`I.`, `A.`, `[1]`, multi-level list, dan pembersihan bullet ganda).
 - **Sinkronisasi Tabel, Heading, & Struktur Impor:** Menangkap tabel di dalam `<w:txbxContent>` (textbox) maupun floating table (`<w:tblpPr>`), mendukung `<w:tblInd>` negatif + lebar `tblGrid`, `vertical-align: top`, `<w:cantSplit/>` eksplisit, mempertahankan `<br>` pada heading 2 baris, menjaga item `1.` terpisah, merapikan leading tab ganda, serta tidak menimpa urutan section maupun Daftar Isi asli milik dokumen impor.
 - **Impor Format Baru `.doc` & `.pdf`:** Penambahan konverter client-side *lazy-loaded* untuk `.doc` (`cfb`) dan `.pdf` (`pdfjs-dist`), termasuk pembaruan *file picker*, *Drag & Drop*, layar *Backstage*, dan indikator loading.
-- **Lokalisasi Antarmuka Penuh (ID ↔ EN) & Tampilan Kertas Bersih:** Perbaikan penuh pengalih bahasa antarmuka (**Bahasa Indonesia ↔ English**) yang bekerja instan tanpa reload di seluruh Ribbon, modal, Backstage, sidebar, status bar, tooltip, notifikasi toast, serta layar info HP (tersimpan di `localStorage` tanpa menyentuh isi dokumen), ditambah penghapusan *focus ring* pada area ketik kertas A4 agar tampil bersih seperti MS Word / Google Docs.
+- **Lokalisasi Antarmuka Penuh (ID ↔ EN) & Tampilan Kertas Bersih:** Perbaikan penuh pengalih bahasa antarmuka (**Bahasa Indonesia ↔ English**) yang bekerja instan tanpa reload di seluruh Ribbon, modal, Backstage, sidebar, status bar, tooltip, notifikasi toast, serta layar info Ponsel (tersimpan di `localStorage` tanpa menyentuh isi dokumen), ditambah penghapusan *focus ring* pada area ketik kertas A4 agar tampil bersih seperti MS Word / Google Docs.
 
 ### Fitur Utama
 
@@ -92,6 +111,10 @@ ya gue bikin karna ngerasa aplikasi kayak Microsfot Word, Google Docs, WPS offic
 ### Keterbatasan Saat Ini (Known Issues) & Roadmap
 
 #### Keterbatasan Saat Ini
+- **Inti Editor Native:** Inti editor teks masih menggunakan `contentEditable` / `execCommand` bawaan browser.
+- **Round-Trip `.docx` Super Kompleks:** Dokumen dengan kombinasi tab stop bertumpuk dan auto-numbering bertingkat (`w:numPr`) yang kompleks belum 100% identik antara tampilan web dan Microsoft Word desktop.
+- **Mode *Text Wrapping* Non-Kotak:** Mode *Wrap Text* *Tight* pada gambar di kanvas web masih berupa pendekatan berbasis CSS.
+- **Pembatasan Perangkat Ponsel (`< 768px`):** Akses pada layar ponsel masih dibatasi khusus untuk tablet & komputer.
 - **Batasan Alami Browser:** Perbedaan *font metrics* / substitusi font antar-sistem operasi dapat menyebabkan pergeseran *line wrap* ±2%–5% dibanding Microsoft Word desktop, dan editor web belum memiliki mesin auto-paginasi real-time ala MS Word (*widow/orphan control* atau pemecahan baris tabel otomatis lintas halaman saat mengetik).
 - **Elemen OOXML Kompleks:** DrawingML floating shape kompleks, WordArt 3D, SmartArt native, dan persamaan OMML (`<m:oMath>`) belum 1:1.
 - **Batasan `.doc` & `.pdf`:** Impor `.doc` biner lawas berfokus pada ekstraksi teks dan struktur dasar (paragraf, heading, tabel sederhana); `.pdf` hasil scan/gambar tanpa lapisan teks belum didukung karena belum tersedia OCR.
@@ -158,7 +181,7 @@ AwanDocs/
 │   │   ├── HorizontalRuler.tsx          # Penggaris horizontal interaktif (margin, indent, tab stops)
 │   │   ├── InteractiveMediaOverlay.tsx  # Overlay drag, resize 8 titik, putar & crop gambar/objek
 │   │   ├── MiniSelectionToolbar.tsx     # Mini toolbar melayang saat teks diblok di kertas
-│   │   ├── MobileUnsupportedScreen.tsx  # Layar pembatasan sementara untuk perangkat HP (< 768px)
+│   │   ├── MobileUnsupportedScreen.tsx  # Layar pembatasan sementara untuk perangkat Ponsel (< 768px)
 │   │   ├── PortalDropdown.tsx           # Dropdown portal universal (createPortal, z-50, clamp viewport, Esc/outside)
 │   │   ├── ReviewCommentsPanel.tsx      # Panel kanan untuk catatan komentar revisi
 │   │   ├── StatusBar.tsx                # Status bar bawah (Go To Ctrl+G, statistik kata, bahasa & zoom)
@@ -204,7 +227,7 @@ AwanDocs/
 │   ├── index.css                        # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
 │   └── main.tsx                         # Entry point aplikasi React
 ├── index.html                           # Template HTML utama Vite
-├── package.json                         # Daftar dependensi & skrip npm (v2.0.5)
+├── package.json                         # Daftar dependensi & skrip npm (v3.0.0)
 ├── tsconfig.json                        # Konfigurasi TypeScript
 ├── vite.config.ts                       # Konfigurasi bundler & code-splitting Vite
 └── LICENSE                              # Ketentuan lisensi pemakaian non-komersial
@@ -250,7 +273,7 @@ Cek detail lengkap di [`LICENSE`](./LICENSE):
 
 ## 🇬🇧 English
 
-### About AwanDocs (v2.0.5)
+### About AwanDocs (v3.0.0)
 
 **AwanDocs** is a web-based academic document editor that runs **100% client-side in the browser with no backend server**. Documents stay locally in your browser's IndexedDB, supporting structured authoring from ready-to-use templates (theses, papers, reports, CVs, invoices, exams) as well as importing and converting **`.docx`**, **`.doc` (Word 97–2003 / RTF / HTML-as-DOC)**, and **`.pdf`** files.
 
@@ -267,6 +290,25 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
   - **`.docx`:** Powered by a generic OOXML parser (`word/document.xml`, `word/styles.xml`, `word/numbering.xml`, `word/footnotes.xml`) to preserve structure, margins, columns, indentation, tab stops, tables, images, and footnotes.
   - **`.doc` (Legacy):** Automatic magic-byte detection handles renamed `.docx`, RTF, HTML/MHTML, and genuine binary Word 97–2003 `.doc` files (FIB + Piece Table) via lazy-loaded `cfb`.
   - **`.pdf`:** Converts text-layered PDF files into editable documents ready to export to `.docx` using lazy-loaded `pdfjs-dist` with a local Vite-bundled worker (zero CORS errors).
+
+### What's New & Fixed in v3.0.0 (Changelog)
+
+#### What's New
+- **Full Instant UI Localization (ID ↔ EN) + `Auto` Browser Mode:** Reload-free language switching across the entire UI, with **`Auto`** as the default mode that automatically follows `navigator.language` and saves preferences to `localStorage`.
+- **MS Word-Style Visual Preview Galleries (Home & Design Tabs):**
+  - **Home Tab:** *Bullet Library*, *Numbering Library*, *Multilevel List Library*, *Line & Paragraph Spacing*, *Borders Dropdown*, and *Styles Gallery* (16 live-preview cards).
+  - **Design Tab:** 12 *Document Themes*, 10 *Style Sets*, **18 Document Color Palettes** + **Customize Colors...** modal, and **15 Document Effects** (4-column visual gallery applying real shadow, border, bevel, glow, glass, gloss, and reflection styles to shapes, framed images, text boxes, and tables).
+- **12 3-Tone UI Theme Palettes & Unified `<ColorPickerPopover />`:** 12 harmonious 3-tone UI palettes (Light & Dark Mode) and a full MS Word-style Color Picker (*10×6 Theme Colors*, *Standard Colors*, *Recent Colors*, *No Color/Automatic*, and *More Colors...* HEX/RGB).
+- **OOXML Fidelity Phase 3 (2-Way `.docx`):** *Rich Footnotes* (selection-preserving insertion & 2-way click navigation with highlight pulse), *Internal Bookmarks & Anchor Links* (`w:bookmarkStart`/`End` & `w:hyperlink w:anchor`), and *Floating Images* (`wp:anchor`).
+- **4-Tab Format Picture Sidebar & Functional Image Context Menu (*Zoom-Aware*):** 1:1 Pointer-Events free drag, zoom-exact selection box, 100% functional image right-click context menu, and collapsible 4-tab **Format Picture** panel (*Border & Line, Effects, Size & Position, Picture Corrections + Crop*) synced to DrawingML `.docx` export.
+- **Editor Paper Display Toggles:** *Editor Focus Outline* (default `OFF`) and *Line Between Columns* (synced with `<w:cols w:sep>`).
+- **Splash Screen & GitHub-Synced Beta Notice:** Lightweight CSS *Architectural Drafting Paper* splash screen and Beta Notice & Release Notes modal dynamically synced to the GitHub Releases API (with `package.json` fallback, including in **File → Account**).
+
+#### Improvements & Fixes
+- **Universal OOXML Round-Trip & WYSIWYG Tab Stops:** Preservation of `w:tabs`/`w:leader`, imported document style isolation, centralized ECMA-376 unit conversions (`EMU`/`twips`/`pt`), breaks & `sectPr` preservation, symmetric `w:firstLine` vs `w:hanging` mapping, native hyperlink colors, and on-canvas visual tab stops & dot leaders.
+- **Universal List Indentation Fix:** Fixed overlapping list numbers and duplicate indentation on `w:numPr` + `w:ind`.
+- **Global `z-index` Layering, Portals & Zero Nested Scrollbars:** Rendered all Popovers, Dropdowns, Context Menus, and Modals via React `createPortal` so rulers and image handles never bleed over menus, and eliminated nested scrollbars across all panels.
+- **Terminology Consistency:** Standardized Indonesian "HP" terminology to "Ponsel" across UI and documentation.
 
 ### What's New & Fixed in v2.0.5 (Changelog)
 
@@ -318,6 +360,10 @@ Honestly, I built this because I felt like apps like Microsoft Word, Google Docs
 ### Known Limitations & Roadmap
 
 #### Known Limitations
+- **Native Browser Editing Core:** The text editor core still relies on native `contentEditable` / `execCommand`.
+- **Complex `.docx` Round-Trip:** Highly complex `.docx` documents with stacked tab stops and multi-level `w:numPr` auto-numbering are not yet 100% identical between browser and desktop Microsoft Word.
+- **Non-Rectangular Text Wrapping:** *Tight* image text wrapping on the web canvas remains a CSS approximation.
+- **Phone Viewport Restriction (`< 768px`):** Access on mobile phone screens remains restricted in favor of tablets and desktops.
 - **Natural Browser Boundaries:** Cross-OS font metric differences and font substitution can cause ~2%–5% line-wrap drift compared to desktop Microsoft Word, and the web editor does not yet have a real-time MS Word auto-pagination engine (*widow/orphan control* or live multi-page table splitting while typing).
 - **Complex OOXML Elements:** Complex DrawingML floating shapes, 3D WordArt, native SmartArt, and OMML math equations (`<m:oMath>`) are not yet 1:1.
 - **`.doc` & `.pdf` Boundaries:** Legacy binary `.doc` import focuses on clean text and core structure (paragraphs, headings, simple tables); scanned/image-only `.pdf` files without a text layer are not yet supported (no built-in OCR).
@@ -430,7 +476,7 @@ AwanDocs/
 │   ├── index.css                        # Tailwind v4 styles, color themes, A4 paper & UI motion
 │   └── main.tsx                         # React application entry point
 ├── index.html                           # Vite root HTML template
-├── package.json                         # Dependencies & npm scripts (v2.0.5)
+├── package.json                         # Dependencies & npm scripts (v3.0.0)
 ├── tsconfig.json                        # TypeScript configuration
 ├── vite.config.ts                       # Vite bundler & chunk-splitting config
 └── LICENSE                              # Non-commercial license terms

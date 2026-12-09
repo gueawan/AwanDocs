@@ -1552,7 +1552,7 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
   );
 
   return (
-    <div className="flex flex-col max-h-[460px]">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden max-h-[460px]">
       {/* Fixed Header with Search */}
       <div className="shrink-0 p-2.5 pb-2 border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface)]">
         <div className="flex items-center gap-2 h-8 px-2.5 rounded-xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)]">
@@ -1579,7 +1579,7 @@ export const ShapesGalleryPopoverContent: React.FC<ShapesGalleryPopoverProps> = 
       </div>
 
       {/* Scrollable 8-Category Compact Icon Grid */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-2.5 space-y-3">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 space-y-3">
         {!q && recentDefs.length > 0 && (
           <div>
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-0.5 mb-1.5">
@@ -1853,7 +1853,7 @@ export const DrawingCanvasModal: React.FC<DrawingCanvasModalProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3">
           {/* Quick Shape Adder Strip */}
           <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-2xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)]">
             <span className="text-[11px] font-bold text-[var(--m3-on-surface-variant)] px-1 flex items-center gap-1">

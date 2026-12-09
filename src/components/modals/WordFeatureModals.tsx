@@ -69,7 +69,7 @@ const FeatureModalShell: React.FC<FeatureModalShellProps> = ({
 
   const inner = (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
       <div className="shrink-0 px-5 py-3.5 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-end gap-2">
         {footer}
       </div>
@@ -220,7 +220,7 @@ export const InsertBookmarkModal: React.FC<InsertBookmarkModalProps> = ({
               {t('bookmark.empty')}
             </p>
           ) : (
-            <div className="max-h-52 overflow-y-auto space-y-1.5 pr-0.5">
+            <div className="space-y-1.5">
               {existingBookmarks.map((bm) => (
                 <div
                   key={bm.name}

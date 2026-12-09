@@ -897,7 +897,7 @@ export const InsertChartModal: React.FC<InsertChartModalProps> = ({
           </nav>
 
           {/* Right Panel: Subtypes + Preview + Mini Spreadsheet */}
-          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3">
             {/* Top Sub-type Icon Strip */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">

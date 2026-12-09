@@ -27,7 +27,7 @@ import {
   ThemePreference,
 } from '../../utils/appOptions';
 import { estimateStorageUsage } from '../../utils/documentStorage';
-import { useI18n, type UiLanguage } from '../../i18n';
+import { useI18n, type UiLanguagePreference } from '../../i18n';
 
 export type OptionsCategory =
   | 'general'
@@ -86,7 +86,7 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
   onClearCache,
   onClearAllLocalData,
 }) => {
-  const { lang, setLang, t, pick } = useI18n();
+  const { lang, langPreference, setLang, t, pick } = useI18n();
   const [category, setCategory] = useState<OptionsCategory>(initialCategory);
   const [draft, setDraft] = useState<AwanDocsOptions>(options);
   const [storageInfo, setStorageInfo] = useState<{
@@ -98,7 +98,7 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
   const [confirmWipe, setConfirmWipe] = useState(false);
 
   const wasOpenRef = useRef(false);
-  const initialLangRef = useRef<UiLanguage>(options.uiLanguage || lang);
+  const initialLangRef = useRef<UiLanguagePreference>(options.uiLanguage || langPreference);
 
   useEffect(() => {
     if (!open) {
@@ -107,11 +107,11 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
     }
     if (!wasOpenRef.current) {
       wasOpenRef.current = true;
-      initialLangRef.current = options.uiLanguage || lang;
+      initialLangRef.current = options.uiLanguage || langPreference;
       setCategory(initialCategory);
       setDraft({
         ...options,
-        uiLanguage: options.uiLanguage || lang,
+        uiLanguage: options.uiLanguage || langPreference,
         visibleRibbonTabs: { ...options.visibleRibbonTabs },
         qatButtons: { ...options.qatButtons },
       });
@@ -307,7 +307,7 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
             })}
           </nav>
 
-          <div className="flex-1 min-w-0 overflow-y-auto p-5 space-y-5">
+          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain p-5 space-y-5">
             {/* 1. GENERAL */}
             {category === 'general' && (
               <>
@@ -681,12 +681,15 @@ export const AwanDocsOptionsModal: React.FC<AwanDocsOptionsModalProps> = ({
                     id="opt-uilang"
                     value={draft.uiLanguage}
                     onChange={(e) => {
-                      const nextLang = e.target.value as UiLanguage;
+                      const nextLang = e.target.value as 'auto' | 'id' | 'en';
                       patch({ uiLanguage: nextLang });
                       setLang(nextLang);
                     }}
                     className="h-8 rounded-lg border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-2.5 text-xs font-semibold"
                   >
+                    <option value="auto">
+                      {pick('Otomatis (Ikuti Browser)', 'Auto (Follow Browser)')}
+                    </option>
                     <option value="id">Bahasa Indonesia</option>
                     <option value="en">English</option>
                   </select>

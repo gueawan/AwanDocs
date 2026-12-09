@@ -41,7 +41,7 @@ const ModalShell: React.FC<ModalShellProps> = ({
 
   const content = (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
       {footer && (
         <div className="shrink-0 px-5 py-3.5 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-end gap-2">
           {footer}
@@ -780,24 +780,30 @@ export interface InsertHyperlinkPayload {
 interface InsertHyperlinkModalProps {
   open: boolean;
   initialText?: string;
+  initialUrl?: string;
+  isMediaTarget?: boolean;
   bookmarks?: DocumentBookmarkTarget[];
   headings?: DocumentHeadingTarget[];
   onClose: () => void;
   onInsert: (payload: InsertHyperlinkPayload) => void;
+  onRemoveLink?: () => void;
 }
 
 export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
   open,
   initialText = '',
+  initialUrl = '',
+  isMediaTarget = false,
   bookmarks = [],
   headings = [],
   onClose,
   onInsert,
+  onRemoveLink,
 }) => {
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const [linkKind, setLinkKind] = useState<'external' | 'internal'>('external');
   const [label, setLabel] = useState(initialText);
-  const [url, setUrl] = useState('https://');
+  const [url, setUrl] = useState(initialUrl || 'https://');
   const [selectedAnchor, setSelectedAnchor] = useState('');
   const [selectedMeta, setSelectedMeta] = useState<{
     sectionId?: string;
@@ -809,15 +815,21 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
 
   useEffect(() => {
     if (open) {
-      setLinkKind('external');
+      if (initialUrl && initialUrl.startsWith('#')) {
+        setLinkKind('internal');
+        setSelectedAnchor(initialUrl.slice(1));
+        setUrl('https://');
+      } else {
+        setLinkKind('external');
+        setSelectedAnchor('');
+        setUrl(initialUrl || 'https://');
+      }
       setLabel(initialText);
-      setUrl('https://');
-      setSelectedAnchor('');
       setSelectedMeta({});
       setFilterQuery('');
       setError('');
     }
-  }, [open, initialText]);
+  }, [open, initialText, initialUrl]);
 
   const normalizedQuery = filterQuery.trim().toLowerCase();
   const filteredBookmarks = useMemo(
@@ -879,6 +891,18 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
       onSubmit={handleSubmit}
       footer={
         <>
+          {isMediaTarget && initialUrl && onRemoveLink && (
+            <button
+              type="button"
+              onClick={() => {
+                onRemoveLink();
+                onClose();
+              }}
+              className="m3-tactile h-9 px-4 mr-auto rounded-full text-xs font-semibold text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer"
+            >
+              {pick('Hapus Tautan', 'Remove Link')}
+            </button>
+          )}
           <button
             type="button"
             onClick={onClose}
@@ -981,7 +1005,7 @@ export const InsertHyperlinkModal: React.FC<InsertHyperlinkModalProps> = ({
               />
             </div>
 
-            <div className="max-h-52 overflow-y-auto space-y-2 pr-0.5">
+            <div className="space-y-2">
               {filteredBookmarks.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-1 flex items-center gap-1">

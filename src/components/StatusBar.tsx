@@ -49,7 +49,7 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
   focusMode,
   onToggleFocusMode,
 }) => {
-  const { lang, setLang, locale, t } = useI18n();
+  const { lang, langPreference, browserDetectedLang, setLang, locale, t } = useI18n();
   const [statsOpen, setStatsOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const statsRef = useRef<HTMLDivElement | null>(null);
@@ -226,15 +226,23 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
             }`}
           >
             <Globe className="w-3.5 h-3.5 text-[var(--m3-primary)] shrink-0" />
-            <span className="hidden xl:inline">{lang === 'en' ? 'English' : 'Bahasa Indonesia'}</span>
-            <span className="xl:hidden uppercase">{lang}</span>
+            <span className="hidden xl:inline">
+              {langPreference === 'auto'
+                ? t('status.langAutoActive', { code: lang.toUpperCase() })
+                : lang === 'en'
+                  ? 'English'
+                  : 'Bahasa Indonesia'}
+            </span>
+            <span className="xl:hidden uppercase">
+              {langPreference === 'auto' ? `AUTO · ${lang}` : lang}
+            </span>
           </button>
 
           <PortalDropdown
             open={langMenuOpen}
             anchorEl={langRef.current}
             onClose={closeLangMenu}
-            widthPx={240}
+            widthPx={258}
             placement="top-left"
             gapPx={8}
             role="dialog"
@@ -246,9 +254,14 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
                   {t('status.uiLanguageHeading')}
                 </div>
                 {([
-                  ['id', 'Bahasa Indonesia (ID)'],
-                  ['en', 'English (EN)'],
-                ] as const).map(([code, label]) => (
+                  [
+                    'auto',
+                    t('status.langAutoOption'),
+                    browserDetectedLang === 'id' ? 'ID' : 'EN',
+                  ],
+                  ['id', 'Bahasa Indonesia (ID)', null],
+                  ['en', 'English (EN)', null],
+                ] as const).map(([code, label, badge]) => (
                   <button
                     key={code}
                     type="button"
@@ -256,14 +269,21 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(({
                       setLang(code);
                       setLangMenuOpen(false);
                     }}
-                    className={`m3-tactile w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
-                      lang === code
+                    className={`m3-tactile w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer ${
+                      langPreference === code
                         ? 'bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)]'
                         : 'hover:bg-[var(--m3-surface-container)]'
                     }`}
                   >
-                    <span>{label}</span>
-                    {lang === code && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
+                    <span className="flex items-center gap-1.5 min-w-0 truncate">
+                      <span className="truncate">{label}</span>
+                      {badge && (
+                        <span className="px-1.5 py-0.2 rounded-md bg-[var(--m3-surface-container-high)] text-[10px] font-mono font-bold text-[var(--m3-primary)] shrink-0">
+                          {badge}
+                        </span>
+                      )}
+                    </span>
+                    {langPreference === code && <Check className="w-3.5 h-3.5 text-[var(--m3-primary)] shrink-0" />}
                   </button>
                 ))}
               </div>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { sanitizeFootnoteHtml } from '../../utils/richFootnoteAndBookmark';
+import { ColorPickerTrigger } from '../ColorPickerPopover';
 
 interface RichFootnoteModalProps {
   open: boolean;
@@ -34,7 +35,6 @@ const FOOTNOTE_FONTS = [
   { label: 'Georgia', value: 'Georgia' },
   { label: 'Cambria', value: 'Cambria' },
 ];
-const FOOTNOTE_COLORS = ['#000000', '#1D4ED8', '#B91C1C', '#15803D', '#475569'];
 
 export const RichFootnoteModal: React.FC<RichFootnoteModalProps> = ({
   open,
@@ -316,25 +316,21 @@ export const RichFootnoteModal: React.FC<RichFootnoteModalProps> = ({
 
             <span className="w-px h-4 bg-[var(--m3-outline-variant)] mx-0.5" />
 
-            <div className="flex items-center gap-1 px-1" title={t('footnoteModal.textColor')}>
-              <Palette className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-              {FOOTNOTE_COLORS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    setTextColor(hex);
-                    applyInlineStyleToSelection('color', hex);
-                  }}
-                  aria-label={hex}
-                  className={`w-4 h-4 rounded-full border cursor-pointer ${
-                    textColor === hex ? 'ring-2 ring-[var(--m3-primary)] border-white' : 'border-black/20'
-                  }`}
-                  style={{ backgroundColor: hex }}
-                />
-              ))}
-            </div>
+            <ColorPickerTrigger
+              value={textColor}
+              onSelectColor={(hex) => {
+                setTextColor(hex);
+                applyInlineStyleToSelection('color', hex);
+              }}
+              resetMode="automatic"
+              resetValue="#000000"
+              zIndexClass="z-[90]"
+              preserveSelection
+              icon={<Palette className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />}
+              title={t('footnoteModal.textColor')}
+              ariaLabel={t('footnoteModal.textColor')}
+              className="h-7 px-1.5"
+            />
 
             <span className="w-px h-4 bg-[var(--m3-outline-variant)] mx-0.5" />
 
@@ -397,7 +393,7 @@ export const RichFootnoteModal: React.FC<RichFootnoteModalProps> = ({
             data-testid="rich-footnote-editor"
             aria-label={t('footnoteModal.editorLabel')}
             onInput={() => setError('')}
-            className="min-h-[120px] max-h-[260px] overflow-y-auto rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-lowest)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/30 [&_a]:text-[var(--m3-primary)] [&_a]:underline [&_p]:mb-1.5"
+            className="min-h-[120px] max-h-[260px] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-lowest)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--m3-on-surface)] focus:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/30 [&_a]:text-[var(--m3-primary)] [&_a]:underline [&_p]:mb-1.5"
           />
 
           <p className="text-[11px] text-[var(--m3-on-surface-variant)]">

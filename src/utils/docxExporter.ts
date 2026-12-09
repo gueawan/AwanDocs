@@ -52,6 +52,7 @@ import {
   WidthType,
 } from 'docx';
 import fileSaver from 'file-saver';
+import JSZip from 'jszip';
 const saveAs =
   (fileSaver as unknown as { saveAs?: typeof fileSaver }).saveAs ?? fileSaver;
 import {
@@ -106,6 +107,14 @@ interface CustomListNumberingSpec {
   lvlText?: string;
 }
 
+export interface DrawingShadowSpec {
+  blurRadEmu: number;
+  distEmu: number;
+  dirAngle60k: number;
+  colorHex: string;
+  alpha100k: number;
+}
+
 interface DocxRenderContext {
   fontName: string;
   defaultHalfPt: number;
@@ -137,6 +146,7 @@ interface DocxRenderContext {
   }) => string;
   footnotesMap: Record<string, string>;
   svgPngMap: Map<string, RasterizedSvgEntry>;
+  imageEffectsQueue: Array<DrawingShadowSpec | null>;
 }
 
 function parseCssColorToHex(raw: string | undefined): string | undefined {
@@ -922,51 +932,11 @@ async function rasterizeSvgDataUrlToPng(svgDataUrl: string): Promise<RasterizedS
   }
 }
 
-async function cropImageDataUrlToPng(
-  srcDataUrl: string,
-  cropStr: string
-): Promise<RasterizedSvgEntry | null> {
-  if (typeof window === 'undefined' || typeof document === 'undefined' || typeof Image === 'undefined') {
-    return null;
-  }
-  const parts = cropStr.split(',').map((n) => Math.max(0, Math.min(80, Number(n) || 0)));
-  const [topPct, rightPct, bottomPct, leftPct] = [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts[3] || 0];
-  if (!topPct && !rightPct && !bottomPct && !leftPct) return null;
-
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Crop image load failed'));
-      el.src = srcDataUrl;
-    });
-    const natW = img.naturalWidth || img.width || 320;
-    const natH = img.naturalHeight || img.height || 200;
-    const sx = Math.round((leftPct / 100) * natW);
-    const sy = Math.round((topPct / 100) * natH);
-    const sw = Math.max(16, Math.round(((100 - leftPct - rightPct) / 100) * natW));
-    const sh = Math.max(16, Math.round(((100 - topPct - bottomPct) / 100) * natH));
-    const canvas = document.createElement('canvas');
-    canvas.width = sw;
-    canvas.height = sh;
-    const ctx2d = canvas.getContext('2d');
-    if (!ctx2d) return null;
-    ctx2d.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-    const pngUrl = canvas.toDataURL('image/png');
-    const decoded = parseDataUrlImage(pngUrl);
-    if (!decoded) return null;
-    return { data: decoded.data, width: sw, height: sh };
-  } catch {
-    return null;
-  }
-}
-
 async function collectRasterizedSvgs(doc: AwanDocument): Promise<Map<string, RasterizedSvgEntry>> {
   const map = new Map<string, RasterizedSvgEntry>();
   if (typeof DOMParser === 'undefined' || typeof document === 'undefined') return map;
 
   const uniqueSources = new Set<string>();
-  const cropJobs: Array<{ key: string; src: string; crop: string }> = [];
   const parser = new DOMParser();
 
   for (const sec of doc.sections) {
@@ -975,11 +945,6 @@ async function collectRasterizedSvgs(doc: AwanDocument): Promise<Map<string, Ras
     parsed.querySelectorAll('img').forEach((img) => {
       const src = img.getAttribute('src') || '';
       if (src.startsWith('data:image/svg+xml')) uniqueSources.add(src);
-      const host = img.closest('figure') || img;
-      const crop = host.getAttribute('data-crop') || img.getAttribute('data-crop') || '';
-      if (crop && crop !== '0,0,0,0' && src.startsWith('data:image/')) {
-        cropJobs.push({ key: `${src}#crop=${crop}`, src, crop });
-      }
     });
     parsed.querySelectorAll('svg').forEach((svgEl) => {
       const serialized = svgEl.outerHTML;
@@ -987,16 +952,12 @@ async function collectRasterizedSvgs(doc: AwanDocument): Promise<Map<string, Ras
     });
   }
 
-  await Promise.all([
-    ...Array.from(uniqueSources).map(async (src) => {
+  await Promise.all(
+    Array.from(uniqueSources).map(async (src) => {
       const entry = await rasterizeSvgDataUrlToPng(src);
       if (entry) map.set(src, entry);
-    }),
-    ...cropJobs.map(async (job) => {
-      const entry = await cropImageDataUrlToPng(job.src, job.crop);
-      if (entry) map.set(job.key, entry);
-    }),
-  ]);
+    })
+  );
 
   return map;
 }
@@ -1096,10 +1057,51 @@ function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): Imag
   const host = (img.closest('figure') as HTMLElement | null) || img;
   const readAttr = (name: string): string => host.getAttribute(name) || img.getAttribute(name) || '';
   const cropAttr = readAttr('data-crop');
-  const croppedEntry = cropAttr && cropAttr !== '0,0,0,0' ? ctx.svgPngMap.get(`${src}#crop=${cropAttr}`) : undefined;
-  const rasterizedSvg = croppedEntry || ctx.svgPngMap.get(src);
+  const rasterizedSvg = ctx.svgPngMap.get(src);
   const decoded = rasterizedSvg ? { type: 'png' as const, data: rasterizedSvg.data } : parseDataUrlImage(src);
   if (!decoded) return null;
+
+  const cropParts =
+    cropAttr && cropAttr !== '0,0,0,0'
+      ? cropAttr.split(',').map((n) => Math.max(0, Math.min(45, Number(n) || 0)))
+      : [];
+  const nativeCrop =
+    cropParts.length === 4 && cropParts.some((n) => n > 0)
+      ? {
+          top: cropParts[0],
+          right: cropParts[1],
+          bottom: cropParts[2],
+          left: cropParts[3],
+        }
+      : undefined;
+
+  const flipH = readAttr('data-flip-h') === '1';
+  const flipV = readAttr('data-flip-v') === '1';
+
+  const borderStyleRaw = (readAttr('data-border-style') || 'none').trim().toLowerCase();
+  const borderWidthPx = Math.max(0, Number(readAttr('data-border-width') || 0));
+  const borderColorHex = parseCssColorToHex(readAttr('data-border-color')) || '0F172A';
+  const outline =
+    borderStyleRaw !== 'none' && borderWidthPx > 0
+      ? {
+          type: 'solidFill' as const,
+          solidFillType: 'rgb' as const,
+          value: borderColorHex,
+          width: Math.round(borderWidthPx * EMU_PER_PX),
+        }
+      : undefined;
+
+  const hasShadow = readAttr('data-shadow') === '1';
+  const shadowSpec: DrawingShadowSpec | null = hasShadow
+    ? {
+        blurRadEmu: Math.max(0, Math.round((Number(readAttr('data-shadow-blur') || 18)) * EMU_PER_PX)),
+        distEmu: Math.max(0, Math.round((Number(readAttr('data-shadow-dist') || 8)) * EMU_PER_PX)),
+        dirAngle60k: Math.round((((Number(readAttr('data-shadow-angle') || 90) % 360) + 360) % 360) * 60000),
+        colorHex: parseCssColorToHex(readAttr('data-shadow-color')) || '0F172A',
+        alpha100k: Math.max(5000, Math.min(100000, Math.round((Number(readAttr('data-shadow-opacity') || 24)) * 1000))),
+      }
+    : null;
+  const userZAttr = Number(readAttr('data-z') || 0);
 
   const widthCmAttr = Number(readAttr('data-width-cm') || 0);
   const heightCmAttr = Number(readAttr('data-height-cm') || 0);
@@ -1280,7 +1282,9 @@ function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): Imag
     const zIndex =
       Number.isFinite(relHeightAttr) && relHeightAttr > 0
         ? Math.round(relHeightAttr)
-        : ctx.nextFloatingZIndex();
+        : Number.isFinite(userZAttr) && userZAttr > 0
+          ? 251658240 + Math.round(userZAttr) * 4096
+          : ctx.nextFloatingZIndex();
 
     floating = {
       horizontalPosition,
@@ -1295,6 +1299,8 @@ function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): Imag
     };
   }
 
+  ctx.imageEffectsQueue.push(shadowSpec);
+
   return new ImageRun({
     type: decoded.type,
     data: decoded.data,
@@ -1303,7 +1309,10 @@ function makeImageRunFromEl(img: HTMLImageElement, ctx: DocxRenderContext): Imag
       width: Math.max(16, targetWidth),
       height: Math.max(16, targetHeight),
       rotation: rotationDeg ? rotationDeg : undefined,
+      flip: flipH || flipV ? { horizontal: flipH, vertical: flipV } : undefined,
     },
+    outline,
+    crop: nativeCrop,
     floating,
   });
 }
@@ -2194,12 +2203,15 @@ function htmlToDocxBlocks(
     const listHangingTwipsAttr = Number(listEl.getAttribute('data-list-hanging-twips') || 0);
     const listLeftCmRaw = parseFloat(listEl.getAttribute('data-list-left-cm') || '');
     const listHangingCmRaw = parseFloat(listEl.getAttribute('data-list-hanging-cm') || '');
+    const listStylePadLeftTwips = parseCssLengthToTwips(listEl.style?.paddingLeft);
     const listLeftTwips =
       Number.isFinite(listLeftTwipsAttr) && listLeftTwipsAttr > 0
         ? Math.round(listLeftTwipsAttr)
         : Number.isFinite(listLeftCmRaw) && listLeftCmRaw > 0
           ? cmToTwips(listLeftCmRaw)
-          : undefined;
+          : listStylePadLeftTwips !== undefined && listStylePadLeftTwips > 0
+            ? listStylePadLeftTwips
+            : undefined;
     const listHangingTwips =
       Number.isFinite(listHangingTwipsAttr) && listHangingTwipsAttr > 0
         ? Math.round(listHangingTwipsAttr)
@@ -2258,11 +2270,13 @@ function htmlToDocxBlocks(
           const liRight = parseCssLengthToTwips(li.style?.marginRight);
           const liLeft = parseCssLengthToTwips(li.style?.marginLeft);
           const liTextIndent = parseCssLengthToTwips(li.style?.textIndent);
-          const liIndent: { left?: number; right?: number; hanging?: number } = {};
+          const liIndent: { left?: number; right?: number; firstLine?: number; hanging?: number } = {};
           if (liLeft && liLeft > 0 && (listLeftTwips === undefined || Math.abs(liLeft - listLeftTwips) > 15)) {
             liIndent.left = liLeft;
           }
-          if (liTextIndent && liTextIndent < 0) {
+          if (liTextIndent && liTextIndent > 0) {
+            liIndent.firstLine = liTextIndent;
+          } else if (liTextIndent && liTextIndent < 0) {
             const hangAbs = Math.abs(liTextIndent);
             if (listHangingTwips === undefined || Math.abs(hangAbs - listHangingTwips) > 15) {
               liIndent.hanging = hangAbs;
@@ -2811,6 +2825,7 @@ function htmlToDocxBlocks(
           const maxPx = Math.max(120, Math.round(ctx.contentWidthTwips / 15));
           const targetWidth = Math.min(maxPx, entry.width);
           const targetHeight = Math.max(18, Math.round((targetWidth * entry.height) / entry.width));
+          ctx.imageEffectsQueue.push(null);
           imgRun = new ImageRun({
             type: 'png',
             data: entry.data,
@@ -2923,6 +2938,7 @@ function buildCoverBlocks(doc: AwanDocument, ctx: DocxRenderContext): Array<Para
   ];
 
   if (logoRun) {
+    ctx.imageEffectsQueue.push(null);
     blocks.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
@@ -3490,7 +3506,8 @@ function makeCenteredPageFooter(footerText: string, fontName: string): Footer {
 
 export function buildWordDocument(
   doc: AwanDocument,
-  svgPngMap: Map<string, RasterizedSvgEntry> = new Map()
+  svgPngMap: Map<string, RasterizedSvgEntry> = new Map(),
+  imageEffectsQueue: Array<DrawingShadowSpec | null> = []
 ): Document {
   const scheme = doc.pageSetup.pageNumberingScheme || 'academic';
   const pageMap = computePageNumbers(doc.sections, scheme);
@@ -3617,6 +3634,7 @@ export function buildWordDocument(
     registerCustomListConfig,
     footnotesMap,
     svgPngMap,
+    imageEffectsQueue,
   });
 
   const fullCtx = makeCtx(false);
@@ -4309,17 +4327,41 @@ export function buildWordDocument(
   });
 }
 
+async function injectDrawingEffectsIntoDocxBytes(
+  rawBytes: Uint8Array,
+  imageEffectsQueue: Array<DrawingShadowSpec | null>
+): Promise<Uint8Array> {
+  if (!imageEffectsQueue.some(Boolean)) return rawBytes;
+  const zip = await JSZip.loadAsync(rawBytes);
+  const docXmlFile = zip.file('word/document.xml');
+  if (!docXmlFile) return rawBytes;
+  const xml = await docXmlFile.async('string');
+  let picIndex = 0;
+  const patched = xml.replace(/<pic:spPr\b[^>]*>[\s\S]*?<\/pic:spPr>/g, (spPrBlock) => {
+    const spec = imageEffectsQueue[picIndex++] ?? null;
+    if (!spec || spPrBlock.includes('<a:effectLst')) return spPrBlock;
+    const effectXml = `<a:effectLst><a:outerShdw blurRad="${spec.blurRadEmu}" dist="${spec.distEmu}" dir="${spec.dirAngle60k}" algn="tl" rotWithShape="0"><a:srgbClr val="${spec.colorHex}"><a:alpha val="${spec.alpha100k}"/></a:srgbClr></a:outerShdw></a:effectLst>`;
+    return spPrBlock.replace('</pic:spPr>', `${effectXml}</pic:spPr>`);
+  });
+  if (patched === xml) return rawBytes;
+  zip.file('word/document.xml', patched);
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
 export async function buildDocxUint8Array(doc: AwanDocument): Promise<Uint8Array> {
   const svgPngMap = await collectRasterizedSvgs(doc);
-  const wordDoc = buildWordDocument(doc, svgPngMap);
+  const imageEffectsQueue: Array<DrawingShadowSpec | null> = [];
+  const wordDoc = buildWordDocument(doc, svgPngMap, imageEffectsQueue);
   const blob = await Packer.toBlob(wordDoc);
-  return new Uint8Array(await blob.arrayBuffer());
+  const rawBytes = new Uint8Array(await blob.arrayBuffer());
+  return injectDrawingEffectsIntoDocxBytes(rawBytes, imageEffectsQueue);
 }
 
 export async function exportDocumentToDocx(doc: AwanDocument): Promise<string> {
-  const svgPngMap = await collectRasterizedSvgs(doc);
-  const wordDoc = buildWordDocument(doc, svgPngMap);
-  const blob = await Packer.toBlob(wordDoc);
+  const finalBytes = await buildDocxUint8Array(doc);
+  const blob = new Blob([finalBytes.buffer as ArrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
   const safeBase = (doc.metadata.projectTitle || 'AwanDocs-Dokumen')
     .replace(/[^a-zA-Z0-9\s\-_]/g, '')
     .trim()
@@ -4358,9 +4400,10 @@ export async function exportMailMergeDocx(
     ...doc,
     sections: mergedSections,
   };
-  const svgPngMap = await collectRasterizedSvgs(mergedDoc);
-  const wordDoc = buildWordDocument(mergedDoc, svgPngMap);
-  const blob = await Packer.toBlob(wordDoc);
+  const finalBytes = await buildDocxUint8Array(mergedDoc);
+  const blob = new Blob([finalBytes.buffer as ArrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  });
   const safeBase = (doc.metadata.projectTitle || 'AwanDocs-MailMerge')
     .replace(/[^a-zA-Z0-9\s\-_]/g, '')
     .trim()

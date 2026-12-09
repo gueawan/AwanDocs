@@ -144,7 +144,7 @@ const BuilderModalFrame: React.FC<BuilderModalFrameProps> = ({
 
   const content = (
     <>
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
       <div className="shrink-0 px-5 py-3.5 border-t border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] flex items-center justify-end gap-2">
         {footer}
       </div>
@@ -1164,7 +1164,7 @@ export const CrossReferenceModal: React.FC<CrossReferenceModalProps> = ({
             {t('crossRef.empty')}
           </div>
         ) : (
-          <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+          <div className="space-y-1.5">
             {items.map((item) => {
               const display = shortOnly ? item.shortLabel : item.fullLabel;
               return (

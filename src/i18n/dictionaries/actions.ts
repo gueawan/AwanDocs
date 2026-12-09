@@ -62,6 +62,13 @@ export const actionsId = {
   'toast.cropModeActive': 'Mode Crop aktif: geser sisi hitam, lalu tekan Enter untuk menerapkan.',
   'toast.bringToFront': 'Objek dibawa ke depan (Bring to Front).',
   'toast.sendToBack': 'Objek dikirim ke belakang (Send to Back).',
+  'toast.mediaCopied': 'Gambar disalin ke clipboard.',
+  'toast.mediaCut': 'Gambar dipotong ke clipboard.',
+  'toast.mediaDuplicated': 'Gambar berhasil diduplikat.',
+  'toast.mediaDeleted': 'Gambar dihapus dari dokumen.',
+  'toast.mediaLinkSaved': 'Tautan gambar berhasil disimpan.',
+  'toast.mediaLinkRemoved': 'Tautan pada gambar dihapus.',
+  'toast.captionInserted': 'Keterangan "{text}" disisipkan dan tersinkron ke Daftar Gambar.',
   'toast.layout2Col': 'Layout diubah ke 2 Kolom.',
 
   // ModalsHost Toasts
@@ -394,6 +401,13 @@ export const actionsEn: Record<keyof typeof actionsId, string> = {
   'toast.cropModeActive': 'Crop mode active: drag the black handles, then press Enter to apply.',
   'toast.bringToFront': 'Object brought to front.',
   'toast.sendToBack': 'Object sent to back.',
+  'toast.mediaCopied': 'Picture copied to clipboard.',
+  'toast.mediaCut': 'Picture cut to clipboard.',
+  'toast.mediaDuplicated': 'Picture duplicated.',
+  'toast.mediaDeleted': 'Picture deleted from document.',
+  'toast.mediaLinkSaved': 'Picture link saved.',
+  'toast.mediaLinkRemoved': 'Picture link removed.',
+  'toast.captionInserted': 'Caption "{text}" inserted and synced to List of Figures.',
   'toast.layout2Col': 'Layout switched to 2 Columns.',
 
   // ModalsHost Toasts

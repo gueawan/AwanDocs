@@ -212,7 +212,7 @@ export const modalsBuildersId = {
   'feedback.submittedToast': 'Terima kasih! Umpan balik Anda telah dicatat secara lokal.',
   'about.title': 'Tentang AwanDocs Studio',
   'about.subtitle': 'Pengolah dokumen akademik & perkantoran modern berbasis web OpenXML 1:1.',
-  'about.version': 'Versi 2.5 · Material Design 3 · OpenXML 1:1 Engine',
+  'about.version': 'Versi {version} · Material Design 3 · OpenXML 1:1 Engine',
   'about.features': 'Mendukung Impor & Ekspor .DOCX, PDF Cetak, Markdown, dan Offline Storage',
   'about.pwaHint': 'Untuk memasang sebagai aplikasi desktop (PWA), klik ikon Install di bilah alamat browser Chrome/Edge atau gunakan menu Bagikan → Tambah ke Layar Utama di perangkat mobile.',
 
@@ -583,7 +583,7 @@ export const modalsBuildersEn: Record<keyof typeof modalsBuildersId, string> = {
   'feedback.submittedToast': 'Thank you! Your feedback has been recorded locally.',
   'about.title': 'About AwanDocs Studio',
   'about.subtitle': 'Modern web-based academic & office word processor with 1:1 OpenXML support.',
-  'about.version': 'Version 2.5 · Material Design 3 · OpenXML 1:1 Engine',
+  'about.version': 'Version {version} · Material Design 3 · OpenXML 1:1 Engine',
   'about.features': 'Supports .DOCX Import & Export, Print PDF, Markdown, and Offline Storage',
   'about.pwaHint': 'To install as a desktop app (PWA), click the Install icon in Chrome/Edge address bar or use Share → Add to Home Screen on mobile.',
 

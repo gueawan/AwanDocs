@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   Download,
+  ExternalLink,
   FileCode2,
   FileJson,
   FilePlus2,
@@ -29,6 +30,7 @@ import {
 import type { AwanDocument, DocMetadata, DocumentStats, ThemeMode, ThemePalette } from '../../types/document';
 import type { StoredDocumentSummary } from '../../utils/documentStorage';
 import { getPinnedDocumentIds, togglePinDocumentId } from '../../utils/documentStorage';
+import { GITHUB_RELEASES_URL, useGitHubRelease } from '../../utils/releaseService';
 import {
   GalleryTemplateId,
   GalleryTemplateInfo,
@@ -87,6 +89,7 @@ interface FileBackstageViewProps {
   onCopyShareSummary: () => void;
   onOpenProtectModal: () => void;
   onOpenAccessibilityCheck: () => void;
+  onOpenReleaseNotes?: () => void;
   onCloseDocumentToBlank: (stayInBackstage: boolean) => void;
 }
 
@@ -417,9 +420,11 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
   onCopyShareSummary,
   onOpenProtectModal,
   onOpenAccessibilityCheck,
+  onOpenReleaseNotes,
   onCloseDocumentToBlank,
 }) => {
   const { isEn, locale, t, pick } = useI18n();
+  const { release, versionTag } = useGitHubRelease();
   const [section, setSection] = useState<BackstageSection>(initialSection);
   const [fileSearch, setFileSearch] = useState('');
   const [fileListTab, setFileListTab] = useState<'recent' | 'favorites' | 'import'>('recent');
@@ -679,7 +684,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       />
 
       {/* LEFT SIDEBAR (3 groups separated by thin dividers, fits 800px desktop height without scroll) */}
-      <aside className="m3-backstage-sidebar-enter w-52 sm:w-56 shrink-0 h-full bg-[var(--m3-surface-container)] border-r border-[var(--m3-outline-variant)] flex flex-col p-2.5 overflow-y-auto">
+      <aside className="m3-backstage-sidebar-enter w-52 sm:w-56 shrink-0 h-full bg-[var(--m3-surface-container)] border-r border-[var(--m3-outline-variant)] flex flex-col p-2.5 overflow-y-auto overscroll-contain">
         <div className="flex items-center gap-2.5 pb-2.5 mb-2 border-b border-[var(--m3-outline-variant)]">
           <button
             type="button"
@@ -728,7 +733,7 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
       </aside>
 
       {/* RIGHT CONTENT PANEL */}
-      <main className="flex-1 min-w-0 h-full overflow-y-auto p-5 sm:p-8 bg-[var(--m3-surface)]">
+      <main className="flex-1 min-w-0 min-h-0 h-full overflow-y-auto overscroll-contain p-5 sm:p-8 bg-[var(--m3-surface)]">
         <div key={section} className="m3-backstage-panel-enter max-w-5xl mx-auto space-y-6">
           {/* ==================== 1. HOME ==================== */}
           {section === 'home' && (
@@ -1955,10 +1960,32 @@ export const FileBackstageView: React.FC<FileBackstageViewProps> = ({
                 <div className="p-5 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] space-y-3">
                   <div className="flex items-center gap-3">
                     <img src="/logo.svg" alt="AwanDocs" width={40} height={40} className="h-10 w-10 rounded-xl" />
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-bold">AwanDocs</div>
-                      <div className="text-xs font-mono text-[var(--m3-primary)] font-semibold">
-                        {pick('Versi v1.0.5', 'Version v1.0.5')}
+                      <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                        {onOpenReleaseNotes ? (
+                          <button
+                            type="button"
+                            onClick={onOpenReleaseNotes}
+                            title={t('betaModal.openReleaseNotesTitle')}
+                            className="inline-flex items-center gap-1 text-xs font-mono text-[var(--m3-primary)] font-semibold hover:underline cursor-pointer"
+                          >
+                            <span>{t('betaModal.versionLabel', { version: versionTag })}</span>
+                          </button>
+                        ) : (
+                          <span className="text-xs font-mono text-[var(--m3-primary)] font-semibold">
+                            {t('betaModal.versionLabel', { version: versionTag })}
+                          </span>
+                        )}
+                        <a
+                          href={release.htmlUrl || GITHUB_RELEASES_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--m3-on-surface-variant)] hover:text-[var(--m3-primary)] hover:underline"
+                        >
+                          <span>{t('betaModal.releaseNotesTitle')}</span>
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
                       </div>
                     </div>
                   </div>

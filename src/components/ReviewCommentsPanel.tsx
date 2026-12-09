@@ -177,7 +177,7 @@ export const ReviewCommentsPanel: React.FC<ReviewCommentsPanelProps> = ({
       </form>
 
       {/* Comment Cards List */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5">
         {visibleComments.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-4 text-center">
             <p className="text-xs font-semibold text-[var(--m3-on-surface)]">

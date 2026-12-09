@@ -26,6 +26,7 @@ import { applyMediaGeometry } from './components/InteractiveMediaOverlay';
 import { MiniSelectionToolbar } from './components/MiniSelectionToolbar';
 import { MobileUnsupportedScreen } from './components/MobileUnsupportedScreen';
 import { ReviewCommentsPanel } from './components/ReviewCommentsPanel';
+import { SplashScreen } from './components/SplashScreen';
 import { StatusBar } from './components/StatusBar';
 import { StructureDrawer } from './components/StructureDrawer';
 import { TemplateFormCard } from './components/TemplateFormCard';
@@ -60,6 +61,7 @@ import {
   THEME_STORAGE_KEY,
 } from './utils/documentLogic';
 import { saveDocumentToIndexedDB } from './utils/documentStorage';
+import { isBetaNoticeDismissed } from './utils/releaseService';
 
 const ReviewingPanePanel = lazy(() =>
   import('./components/modals/RibbonToolsModals').then((m) => ({ default: m.ReviewingPanePanel }))
@@ -110,9 +112,24 @@ export default function App() {
     window.localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light'
   );
   const [themePalette, setThemePalette] = useState<ThemePalette>(() => {
-    const saved = window.localStorage.getItem(PALETTE_STORAGE_KEY) as ThemePalette | null;
-    return saved && ['ocean', 'emerald', 'violet', 'terracotta', 'graphite'].includes(saved)
-      ? saved
+    const rawSaved = window.localStorage.getItem(PALETTE_STORAGE_KEY);
+    const migrated = rawSaved === 'terracotta' ? 'crimson' : rawSaved;
+    const validIds: ThemePalette[] = [
+      'sage',
+      'graphite',
+      'lime',
+      'ocean',
+      'emerald',
+      'mint',
+      'cyan',
+      'violet',
+      'rose',
+      'crimson',
+      'apricot',
+      'amber',
+    ];
+    return migrated && validIds.includes(migrated as ThemePalette)
+      ? (migrated as ThemePalette)
       : 'ocean';
   });
   const [appOptions, setAppOptions] = useState<AwanDocsOptions>(() => loadAppOptions());
@@ -137,6 +154,7 @@ export default function App() {
     return Math.min(100, Math.max(40, rawPct));
   });
   const [focusMode, setFocusMode] = useState(false);
+  const [splashVisible, setSplashVisible] = useState(true);
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [externalFindQuery, setExternalFindQuery] = useState('');
   const [externalQueryToken, setExternalQueryToken] = useState(0);
@@ -559,6 +577,17 @@ export default function App() {
         }
       }}
     >
+      {/* Architectural Drafting Paper Opening Splash Screen */}
+      {splashVisible && (
+        <SplashScreen
+          onComplete={() => {
+            setSplashVisible(false);
+            if (!isBetaNoticeDismissed()) {
+              modals.setBetaReleaseModalOpen(true);
+            }
+          }}
+        />
+      )}
       {/* Live conversion / import loading indicator */}
       {actions.isImporting && (
         <div
@@ -842,6 +871,7 @@ export default function App() {
             const mappedView = tab === 'guide' ? 'tour' : tab;
             modals.setHelpCenterModal({ open: true, view: mappedView });
           }}
+          onOpenBetaReleaseNotes={() => modals.setBetaReleaseModalOpen(true)}
           onPasteWithMode={actions.handlePasteWithMode}
           onApplyUnderlineStyle={actions.handleApplyUnderlineStyle}
           onApplyTextEffect={actions.handleApplyTextEffect}
@@ -1250,6 +1280,11 @@ export default function App() {
                         externalCropMediaEl={externalCropMediaEl}
                         onClearExternalCrop={() => setExternalCropMediaEl(null)}
                         onSelectedMediaChange={setSelectedMediaEl}
+                        onOpenFormatPicture={(el) => {
+                          setSelectedMediaEl(el);
+                          modals.setFormatPictureTab('border');
+                          modals.setFormatPicturePanelOpen(true);
+                        }}
                         onOpenContextMenu={handleOpenSurfaceContextMenu}
                         onChangeHtml={commitSurfaceHtml}
                         onChangeAutoSectionHtml={commitSurfaceHtml}
@@ -1328,6 +1363,11 @@ export default function App() {
                           externalCropMediaEl={externalCropMediaEl}
                           onClearExternalCrop={() => setExternalCropMediaEl(null)}
                           onSelectedMediaChange={setSelectedMediaEl}
+                          onOpenFormatPicture={(el) => {
+                            setSelectedMediaEl(el);
+                            modals.setFormatPictureTab('border');
+                            modals.setFormatPicturePanelOpen(true);
+                          }}
                           onOpenContextMenu={handleOpenSurfaceContextMenu}
                           onChangeHtml={commitSurfaceHtml}
                           onChangeAutoSectionHtml={commitSurfaceHtml}
@@ -1515,6 +1555,10 @@ export default function App() {
         }}
         onOpenTranslate={(txt) => modals.setTranslateModalState({ open: true, text: txt || '' })}
         onOpenHyperlink={actions.openHyperlinkDialog}
+        onCutMedia={actions.handleCutMedia}
+        onCopyMedia={actions.handleCopyMedia}
+        onDuplicateMedia={actions.handleDuplicateMedia}
+        onDeleteMedia={actions.handleDeleteMedia}
         onStartCropMedia={(el) => {
           setSelectedMediaEl(el);
           setExternalCropMediaEl(el);
@@ -1526,32 +1570,29 @@ export default function App() {
         }}
         onOpenEditPicture={(el) => {
           setSelectedMediaEl(el);
-          modals.setEditPictureModalOpen(true);
+          modals.setFormatPictureTab('corrections');
+          modals.setFormatPicturePanelOpen(true);
         }}
-        onBringToFront={(el) => {
-          setSelectedMediaEl(el);
-          applyMediaGeometry(el, { zIndex: 35 });
-          if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-          showToast(t('toast.bringToFront'));
-        }}
-        onSendToBack={(el) => {
-          setSelectedMediaEl(el);
-          applyMediaGeometry(el, { zIndex: 1 });
-          if (manualEditorRef.current) actions.commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
-          showToast(t('toast.sendToBack'));
-        }}
+        onBringToFront={actions.handleBringToFrontMedia}
+        onSendToBack={actions.handleSendToBackMedia}
+        onOpenMediaLink={actions.openMediaLinkDialog}
         onSaveAsPicture={actions.handleSaveAsPicture}
-        onInsertCaptionForMedia={() => modals.setCaptionModalOpen(true)}
+        onInsertCaptionForMedia={(el) => {
+          modals.setCaptionTargetMediaEl(el && el !== document.body ? el : null);
+          modals.setCaptionModalOpen(true);
+        }}
         onOpenAltText={(el) => {
           setSelectedMediaEl(el);
           modals.setAltTextModalOpen(true);
         }}
         onOpenSizePosition={(el) => {
           setSelectedMediaEl(el);
-          modals.setSizePositionModalOpen(true);
+          modals.setFormatPictureTab('size');
+          modals.setFormatPicturePanelOpen(true);
         }}
         onOpenFormatPicture={(el) => {
           setSelectedMediaEl(el);
+          modals.setFormatPictureTab('border');
           modals.setFormatPicturePanelOpen(true);
         }}
         onCommitMediaDom={() => {
@@ -1585,6 +1626,11 @@ export default function App() {
         selectedQuote={selectedQuote}
         selectedMediaEl={selectedMediaEl}
         setSelectedMediaEl={setSelectedMediaEl}
+        onStartCropMedia={(el) => {
+          setSelectedMediaEl(el);
+          setExternalCropMediaEl(el);
+          showToast(t('toast.cropModeActive'));
+        }}
         manualEditorRef={manualEditorRef}
         setActiveSectionId={setActiveSectionId}
         setSyncToken={setSyncToken}

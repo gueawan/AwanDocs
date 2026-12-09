@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { ActiveFormatState } from './WordRibbon';
 import { useI18n } from '../i18n';
+import { ColorPickerPopover } from './ColorPickerPopover';
 
 interface MiniSelectionToolbarProps {
   enabled: boolean;
@@ -39,20 +40,6 @@ const MINI_FONTS = [
 
 const MINI_SIZES = [9, 10, 11, 12, 14, 16, 18, 20, 24, 28];
 
-const QUICK_TEXT_COLORS = [
-  { hex: '#000000', labelId: 'Hitam', labelEn: 'Black' },
-  { hex: '#0B57D0', labelId: 'Biru', labelEn: 'Blue' },
-  { hex: '#C00000', labelId: 'Merah', labelEn: 'Red' },
-  { hex: '#146C2E', labelId: 'Hijau', labelEn: 'Green' },
-];
-
-const QUICK_HIGHLIGHTS = [
-  { hex: '#FFFF00', labelId: 'Kuning', labelEn: 'Yellow' },
-  { hex: '#92D050', labelId: 'Hijau Muda', labelEn: 'Light Green' },
-  { hex: '#00FFFF', labelId: 'Cyan', labelEn: 'Cyan' },
-  { hex: 'transparent', labelId: 'Hapus Sorotan', labelEn: 'No Color' },
-];
-
 export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.memo(({
   enabled,
   disabled = false,
@@ -74,7 +61,11 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
   }>({ visible: false, top: 0, left: 0, selectedText: '' });
 
   const [colorPicker, setColorPicker] = useState<'none' | 'text' | 'highlight'>('none');
+  const [activeTextColor, setActiveTextColor] = useState('#000000');
+  const [activeHighlight, setActiveHighlight] = useState('transparent');
   const toolbarRef = useRef<HTMLDivElement | null>(null);
+  const highlightBtnRef = useRef<HTMLButtonElement | null>(null);
+  const textColorBtnRef = useRef<HTMLButtonElement | null>(null);
   const savedRangeRef = useRef<Range | null>(null);
 
   const hide = useCallback(() => {
@@ -162,13 +153,16 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
       }, 60);
     };
 
+    const isInsidePortalDropdown = (target: EventTarget | null) =>
+      target instanceof HTMLElement && Boolean(target.closest('[data-portal-dropdown="true"]'));
+
     const handleMouseUp = (e: MouseEvent) => {
-      if (toolbarRef.current?.contains(e.target as Node)) return;
+      if (toolbarRef.current?.contains(e.target as Node) || isInsidePortalDropdown(e.target)) return;
       scheduleUpdate();
     };
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (toolbarRef.current?.contains(e.target as Node)) return;
+      if (toolbarRef.current?.contains(e.target as Node) || isInsidePortalDropdown(e.target)) return;
       hide();
     };
 
@@ -308,12 +302,15 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
 
       <span className="h-4 w-px bg-[var(--m3-outline-variant)] mx-0.5 shrink-0" />
 
-      {/* Highlight Picker */}
+      {/* Highlight Picker (Full ColorPickerPopover via Portal) */}
       <div className="relative">
         <button
+          ref={highlightBtnRef}
           type="button"
           title={t('miniBar.highlightTitle')}
           aria-label={t('miniBar.highlightAria')}
+          aria-haspopup="dialog"
+          aria-expanded={colorPicker === 'highlight'}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setColorPicker((p) => (p === 'highlight' ? 'none' : 'highlight'))}
           className={`m3-tactile h-7 w-7 rounded-md flex items-center justify-center cursor-pointer ${
@@ -324,40 +321,41 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
         >
           <Highlighter className="w-3.5 h-3.5" />
         </button>
-        {colorPicker === 'highlight' && (
-          <div className="absolute left-0 top-full mt-1 p-1.5 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg flex items-center gap-1 z-10">
-            {QUICK_HIGHLIGHTS.map((sw) => {
-              const swLabel = pick(sw.labelId, sw.labelEn);
-              return (
-                <button
-                  key={sw.hex}
-                  type="button"
-                  title={swLabel}
-                  aria-label={swLabel}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    onExecCommand('hiliteColor', sw.hex);
-                    setColorPicker('none');
-                  }}
-                  style={{
-                    backgroundColor: sw.hex === 'transparent' ? '#FFFFFF' : sw.hex,
-                  }}
-                  className="w-5 h-5 rounded border border-[var(--m3-outline-variant)] cursor-pointer flex items-center justify-center text-[9px] font-bold text-slate-700"
-                >
-                  {sw.hex === 'transparent' ? '×' : ''}
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <ColorPickerPopover
+          open={colorPicker === 'highlight'}
+          anchorEl={highlightBtnRef.current}
+          onClose={() => setColorPicker('none')}
+          value={activeHighlight}
+          onSelectColor={(color) => {
+            setActiveHighlight(color);
+            if (savedRangeRef.current) {
+              const sel = window.getSelection();
+              if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(savedRangeRef.current);
+              }
+            }
+            onExecCommand('hiliteColor', color);
+            setColorPicker('none');
+          }}
+          resetMode="no-color"
+          resetValue="transparent"
+          allowOpacity
+          zIndexClass="z-[60]"
+          title={pick('Warna Sorot (Highlight)', 'Text Highlight Color')}
+          ariaLabel={t('miniBar.highlightAria')}
+        />
       </div>
 
-      {/* Text Color Picker */}
+      {/* Text Color Picker (Full ColorPickerPopover via Portal) */}
       <div className="relative">
         <button
+          ref={textColorBtnRef}
           type="button"
           title={t('ctxMenu.textColorAria')}
           aria-label={t('ctxMenu.textColorAria')}
+          aria-haspopup="dialog"
+          aria-expanded={colorPicker === 'text'}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setColorPicker((p) => (p === 'text' ? 'none' : 'text'))}
           className={`m3-tactile h-7 w-7 rounded-md flex flex-col items-center justify-center cursor-pointer ${
@@ -367,30 +365,31 @@ export const MiniSelectionToolbar: React.FC<MiniSelectionToolbarProps> = React.m
           }`}
         >
           <span className="font-serif font-bold text-xs leading-none">A</span>
-          <span className="w-3.5 h-0.5 rounded-full bg-[var(--m3-primary)] mt-0.5" />
+          <span className="w-3.5 h-0.5 rounded-full mt-0.5" style={{ backgroundColor: activeTextColor }} />
         </button>
-        {colorPicker === 'text' && (
-          <div className="absolute left-0 top-full mt-1 p-1.5 rounded-lg bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-lg flex items-center gap-1 z-10">
-            {QUICK_TEXT_COLORS.map((sw) => {
-              const swLabel = pick(sw.labelId, sw.labelEn);
-              return (
-                <button
-                  key={sw.hex}
-                  type="button"
-                  title={swLabel}
-                  aria-label={t('miniBar.colorAria', { color: swLabel })}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    onExecCommand('foreColor', sw.hex);
-                    setColorPicker('none');
-                  }}
-                  style={{ backgroundColor: sw.hex }}
-                  className="w-5 h-5 rounded-full border border-[var(--m3-outline-variant)] cursor-pointer"
-                />
-              );
-            })}
-          </div>
-        )}
+        <ColorPickerPopover
+          open={colorPicker === 'text'}
+          anchorEl={textColorBtnRef.current}
+          onClose={() => setColorPicker('none')}
+          value={activeTextColor}
+          onSelectColor={(color) => {
+            setActiveTextColor(color);
+            if (savedRangeRef.current) {
+              const sel = window.getSelection();
+              if (sel) {
+                sel.removeAllRanges();
+                sel.addRange(savedRangeRef.current);
+              }
+            }
+            onExecCommand('foreColor', color);
+            setColorPicker('none');
+          }}
+          resetMode="automatic"
+          resetValue="#000000"
+          zIndexClass="z-[60]"
+          title={pick('Warna Teks', 'Font Color')}
+          ariaLabel={t('ctxMenu.textColorAria')}
+        />
       </div>
 
       <span className="h-4 w-px bg-[var(--m3-outline-variant)] mx-0.5 shrink-0" />

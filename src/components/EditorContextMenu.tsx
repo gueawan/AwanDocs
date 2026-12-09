@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clipboard,
   Copy,
+  CopyPlus,
   Crop,
   Download,
   FileCode2,
@@ -28,6 +29,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Tag,
+  Trash2,
   Type,
   Underline,
   Volume2,
@@ -39,7 +41,7 @@ import {
   PICTURE_STYLE_OPTIONS,
   PictureStyleId,
   readMediaState,
-  WRAP_MODE_OPTIONS,
+  switchMediaWrapMode,
 } from './InteractiveMediaOverlay';
 import { RIBBON_FONT_SIZES, VisualStyleId } from './WordRibbon';
 import { useI18n, type TranslationKey } from '../i18n';
@@ -88,11 +90,16 @@ interface EditorContextMenuProps {
   onOpenTranslate: (text?: string) => void;
   onOpenHyperlink: () => void;
   // Media actions
+  onCutMedia: (el: HTMLElement) => void;
+  onCopyMedia: (el: HTMLElement) => void;
+  onDuplicateMedia: (el: HTMLElement) => void;
+  onDeleteMedia: (el: HTMLElement) => void;
   onStartCropMedia: (el: HTMLElement) => void;
   onChangePicture: (el: HTMLElement) => void;
   onOpenEditPicture: (el: HTMLElement) => void;
   onBringToFront: (el: HTMLElement) => void;
   onSendToBack: (el: HTMLElement) => void;
+  onOpenMediaLink: (el: HTMLElement) => void;
   onSaveAsPicture: (el: HTMLElement) => void;
   onInsertCaptionForMedia: (el: HTMLElement) => void;
   onOpenAltText: (el: HTMLElement) => void;
@@ -171,11 +178,16 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onReadAloudText,
   onOpenTranslate,
   onOpenHyperlink,
+  onCutMedia,
+  onCopyMedia,
+  onDuplicateMedia,
+  onDeleteMedia,
   onStartCropMedia,
   onChangePicture,
   onOpenEditPicture,
   onBringToFront,
   onSendToBack,
+  onOpenMediaLink,
   onSaveAsPicture,
   onInsertCaptionForMedia,
   onOpenAltText,
@@ -183,7 +195,7 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
   onOpenFormatPicture,
   onCommitMediaDom,
 }) => {
-  const { t } = useI18n();
+  const { t, pick } = useI18n();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: state.x, top: state.y });
   const [searchQuery, setSearchQuery] = useState('');
@@ -471,11 +483,11 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         )
       )}
 
-      {/* MAIN CONTEXT MENU LIST */}
-      <div className="rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl p-1.5 w-[264px] text-xs space-y-0.5">
-        {/* Search the menus */}
-        <div className="relative px-1 pb-1.5 border-b border-[var(--m3-outline-variant)]">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[var(--m3-on-surface-variant)]" />
+      {/* MAIN CONTEXT MENU LIST (Strict outer overflow-hidden + fixed search + single inner scroll body) */}
+      <div className="rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl w-[264px] max-h-[calc(100vh-110px)] flex flex-col overflow-hidden text-xs">
+        {/* Fixed Search Header */}
+        <div className="shrink-0 relative px-2 pt-2 pb-1.5 border-b border-[var(--m3-outline-variant)]">
+          <Search className="w-3.5 h-3.5 absolute left-4.5 top-4 text-[var(--m3-on-surface-variant)]" />
           <input
             type="text"
             value={searchQuery}
@@ -484,8 +496,12 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
             aria-label={t('ctxMenu.searchAria')}
             className="w-full h-8 pl-8 pr-2.5 rounded-xl bg-[var(--m3-surface-container-low)] border border-[var(--m3-outline-variant)] text-xs text-[var(--m3-on-surface)] focus:border-[var(--m3-primary)] focus-visible:outline-none"
           />
+        </div>
+
+        {/* Single Inner Scroll Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-1.5 space-y-0.5">
           {filteredCommands.length > 0 && (
-            <div className="mt-1 space-y-0.5 max-h-44 overflow-y-auto">
+            <div className="pb-1.5 mb-1 border-b border-[var(--m3-outline-variant)] space-y-0.5">
               {filteredCommands.map((cmd) => (
                 <button
                   key={cmd.id}
@@ -499,70 +515,66 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               ))}
             </div>
           )}
-        </div>
-
-        {/* Clipboard row */}
-        <MenuRow icon={<Scissors className="w-3.5 h-3.5" />} label={t('ctxMenu.cut')} shortcut="Ctrl+X" onClick={() => runAndClose(onClipboardCut)} />
-        <MenuRow icon={<Copy className="w-3.5 h-3.5" />} label={t('ctxMenu.copy')} shortcut="Ctrl+C" onClick={() => runAndClose(onClipboardCopy)} />
-
-        {state.mode === 'text' && (
-          <MenuRow
-            icon={<FileCode2 className="w-3.5 h-3.5" />}
-            label={t('ctxMenu.copyMarkdown')}
-            onClick={() => runAndClose(onCopyAsMarkdown)}
-          />
-        )}
-
-        {/* Paste Options submenu */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setOpenSubmenu((s) => (s === 'paste' ? null : 'paste'))}
-            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Clipboard className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-              {t('ctxMenu.pasteOptions')}
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
-          </button>
-          {openSubmenu === 'paste' && (
-            <div className="mt-0.5 ml-3 pl-2 border-l-2 border-[var(--m3-outline-variant)] space-y-0.5">
-              <button
-                type="button"
-                onClick={() => runAndClose(() => onPasteWithMode('keep'))}
-                className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
-              >
-                {t('ctxMenu.pasteKeep')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runAndClose(() => onPasteWithMode('merge'))}
-                className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
-              >
-                {t('ctxMenu.pasteMerge')}
-              </button>
-              <button
-                type="button"
-                onClick={() => runAndClose(() => onPasteWithMode('plain'))}
-                className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
-              >
-                {t('ctxMenu.pastePlainShortcut')}
-              </button>
-            </div>
-          )}
-        </div>
-        <MenuRow
-          icon={<Clipboard className="w-3.5 h-3.5" />}
-          label={t('ctxMenu.pastePlain')}
-          shortcut="Ctrl+Shift+V"
-          onClick={() => runAndClose(() => onPasteWithMode('plain'))}
-        />
-
-        <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
 
         {state.mode === 'text' ? (
           <>
+            {/* Text Clipboard row */}
+            <MenuRow icon={<Scissors className="w-3.5 h-3.5" />} label={t('ctxMenu.cut')} shortcut="Ctrl+X" onClick={() => runAndClose(onClipboardCut)} />
+            <MenuRow icon={<Copy className="w-3.5 h-3.5" />} label={t('ctxMenu.copy')} shortcut="Ctrl+C" onClick={() => runAndClose(onClipboardCopy)} />
+            <MenuRow
+              icon={<FileCode2 className="w-3.5 h-3.5" />}
+              label={t('ctxMenu.copyMarkdown')}
+              onClick={() => runAndClose(onCopyAsMarkdown)}
+            />
+
+            {/* Paste Options submenu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenSubmenu((s) => (s === 'paste' ? null : 'paste'))}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-[var(--m3-surface-container-high)] cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Clipboard className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
+                  {t('ctxMenu.pasteOptions')}
+                </span>
+                <ChevronRight className="w-3.5 h-3.5 text-[var(--m3-on-surface-variant)]" />
+              </button>
+              {openSubmenu === 'paste' && (
+                <div className="mt-0.5 ml-3 pl-2 border-l-2 border-[var(--m3-outline-variant)] space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => runAndClose(() => onPasteWithMode('keep'))}
+                    className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+                  >
+                    {t('ctxMenu.pasteKeep')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runAndClose(() => onPasteWithMode('merge'))}
+                    className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+                  >
+                    {t('ctxMenu.pasteMerge')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => runAndClose(() => onPasteWithMode('plain'))}
+                    className="w-full text-left px-2 py-1 rounded-lg hover:bg-[var(--m3-secondary-container)] cursor-pointer"
+                  >
+                    {t('ctxMenu.pastePlainShortcut')}
+                  </button>
+                </div>
+              )}
+            </div>
+            <MenuRow
+              icon={<Clipboard className="w-3.5 h-3.5" />}
+              label={t('ctxMenu.pastePlain')}
+              shortcut="Ctrl+Shift+V"
+              onClick={() => runAndClose(() => onPasteWithMode('plain'))}
+            />
+
+            <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+
             {state.inTable && (
               <MenuRow
                 icon={<Tag className="w-3.5 h-3.5 text-[var(--m3-primary)]" />}
@@ -632,15 +644,38 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
         ) : (
           mediaEl && (
             <>
+              {/* Media Clipboard & Manipulation */}
+              <MenuRow
+                icon={<Scissors className="w-3.5 h-3.5" />}
+                label={t('ctxMenu.cut')}
+                shortcut="Ctrl+X"
+                onClick={() => runAndClose(() => onCutMedia(mediaEl))}
+              />
+              <MenuRow
+                icon={<Copy className="w-3.5 h-3.5" />}
+                label={t('ctxMenu.copy')}
+                shortcut="Ctrl+C"
+                onClick={() => runAndClose(() => onCopyMedia(mediaEl))}
+              />
+              <MenuRow
+                icon={<CopyPlus className="w-3.5 h-3.5" />}
+                label={t('ctxMenu.duplicate')}
+                onClick={() => runAndClose(() => onDuplicateMedia(mediaEl))}
+              />
+              <MenuRow
+                icon={<Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />}
+                label={t('ctxMenu.deleteMedia')}
+                shortcut="Del"
+                danger
+                onClick={() => runAndClose(() => onDeleteMedia(mediaEl))}
+              />
+
+              <div className="my-1 border-t border-[var(--m3-outline-variant)]" />
+
               <MenuRow
                 icon={<Image className="w-3.5 h-3.5" />}
                 label={t('ctxMenu.changePicture')}
                 onClick={() => runAndClose(() => onChangePicture(mediaEl))}
-              />
-              <MenuRow
-                icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
-                label={t('ctxMenu.editPicture')}
-                onClick={() => runAndClose(() => onOpenEditPicture(mediaEl))}
               />
               <MenuRow
                 icon={<ArrowUpToLine className="w-3.5 h-3.5" />}
@@ -654,8 +689,12 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
               />
               <MenuRow
                 icon={<Link2 className="w-3.5 h-3.5" />}
-                label={t('ctxMenu.link')}
-                onClick={() => runAndClose(onOpenHyperlink)}
+                label={
+                  mediaEl.closest('a[href]') || mediaEl.querySelector('a[href]')
+                    ? t('ctxMenu.editLink')
+                    : t('ctxMenu.link')
+                }
+                onClick={() => runAndClose(() => onOpenMediaLink(mediaEl))}
               />
               <MenuRow
                 icon={<Download className="w-3.5 h-3.5" />}
@@ -683,25 +722,41 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 </button>
                 {openSubmenu === 'wrap' && (
                   <div className="mt-0.5 ml-3 pl-2 border-l-2 border-[var(--m3-outline-variant)] space-y-0.5">
-                    {WRAP_MODE_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() =>
-                          runAndClose(() => {
-                            applyMediaGeometry(mediaEl, { wrapMode: opt.id as MediaWrapMode });
-                            onCommitMediaDom();
-                          })
-                        }
-                        className={`w-full text-left px-2 py-1 rounded-lg cursor-pointer ${
-                          mediaInfo?.wrapMode === opt.id
-                            ? 'bg-[var(--m3-secondary-container)] font-semibold'
-                            : 'hover:bg-[var(--m3-surface-container-high)]'
-                        }`}
-                      >
-                        {t(`media.wrap.${opt.id}.label` as TranslationKey)}
-                      </button>
-                    ))}
+                    {(
+                      [
+                        { key: 'inline', mode: 'inline' as MediaWrapMode, label: t('media.wrap.inline.label') },
+                        { key: 'square-left', mode: 'square' as MediaWrapMode, floatSide: 'left' as const, label: t('mediaLayout.squareLeft') },
+                        { key: 'square-right', mode: 'square' as MediaWrapMode, floatSide: 'right' as const, label: t('mediaLayout.squareRight') },
+                        { key: 'tight', mode: 'tight' as MediaWrapMode, label: t('media.wrap.tight.label') },
+                        { key: 'top-bottom', mode: 'top-bottom' as MediaWrapMode, label: t('media.wrap.top-bottom.label') },
+                        { key: 'behind', mode: 'behind' as MediaWrapMode, label: t('media.wrap.behind.label') },
+                        { key: 'in-front', mode: 'in-front' as MediaWrapMode, label: t('media.wrap.in-front.label') },
+                      ]
+                    ).map((opt) => {
+                      const active =
+                        opt.mode === 'square'
+                          ? mediaInfo?.wrapMode === 'square' && mediaInfo?.floatSide === opt.floatSide
+                          : mediaInfo?.wrapMode === opt.mode;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() =>
+                            runAndClose(() => {
+                              switchMediaWrapMode(mediaEl, opt.mode, opt.floatSide);
+                              onCommitMediaDom();
+                            })
+                          }
+                          className={`w-full text-left px-2 py-1 rounded-lg cursor-pointer ${
+                            active
+                              ? 'bg-[var(--m3-secondary-container)] font-semibold'
+                              : 'hover:bg-[var(--m3-surface-container-high)]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -722,9 +777,15 @@ export const EditorContextMenu: React.FC<EditorContextMenuProps> = ({
                 label={t('ctxMenu.formatPicture')}
                 onClick={() => runAndClose(() => onOpenFormatPicture(mediaEl))}
               />
+              <MenuRow
+                icon={<SlidersHorizontal className="w-3.5 h-3.5" />}
+                label={pick('Koreksi & Crop...', 'Corrections & Crop...')}
+                onClick={() => runAndClose(() => onOpenEditPicture(mediaEl))}
+              />
             </>
           )
         )}
+        </div>
       </div>
     </div>,
     document.body
@@ -735,16 +796,21 @@ const MenuRow: React.FC<{
   icon: React.ReactNode;
   label: string;
   shortcut?: string;
+  danger?: boolean;
   onClick: () => void;
-}> = ({ icon, label, shortcut, onClick }) => (
+}> = ({ icon, label, shortcut, danger, onClick }) => (
   <button
     type="button"
     role="menuitem"
     onClick={onClick}
-    className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl hover:bg-[var(--m3-surface-container-high)] text-left cursor-pointer"
+    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-left cursor-pointer ${
+      danger
+        ? 'text-red-600 dark:text-red-400 hover:bg-red-500/10'
+        : 'hover:bg-[var(--m3-surface-container-high)]'
+    }`}
   >
     <span className="flex items-center gap-2 min-w-0 truncate">
-      <span className="text-[var(--m3-on-surface-variant)] shrink-0">{icon}</span>
+      <span className={danger ? 'shrink-0' : 'text-[var(--m3-on-surface-variant)] shrink-0'}>{icon}</span>
       <span className="truncate">{label}</span>
     </span>
     {shortcut && (

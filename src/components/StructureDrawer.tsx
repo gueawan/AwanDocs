@@ -150,7 +150,7 @@ export const StructureDrawer: React.FC<StructureDrawerProps> = React.memo(({
         </div>
 
         {/* Tree-view List */}
-        <nav className="flex-1 overflow-y-auto px-2 py-2 space-y-0.5" aria-label={t('drawer.navAria')}>
+        <nav className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 py-2 space-y-0.5" aria-label={t('drawer.navAria')}>
           {topLevelSections.map((section) => {
             const children = section.kind === 'bab' ? getChildren(section.id) : [];
             const hasChildren = children.length > 0;

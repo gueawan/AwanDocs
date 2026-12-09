@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { DocSection, PageNumberInfo } from '../../types/document';
 import { useI18n } from '../../i18n';
+import { GITHUB_RELEASES_URL, useGitHubRelease } from '../../utils/releaseService';
 
 export type HelpCenterView = 'shortcuts' | 'tour' | 'whats-new' | 'bug-report' | 'about';
 
@@ -26,6 +27,7 @@ interface HelpCenterModalProps {
   view: HelpCenterView;
   onChangeView: (view: HelpCenterView) => void;
   onClose: () => void;
+  onOpenReleaseNotes?: () => void;
   onJumpToFeature?: (feature: 'metadata' | 'backstage' | 'rulers' | 'export') => void;
 }
 
@@ -40,9 +42,11 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
   view,
   onChangeView,
   onClose,
+  onOpenReleaseNotes,
   onJumpToFeature,
 }) => {
   const { isEn, t, pick } = useI18n();
+  const { release, versionTag } = useGitHubRelease();
   const [shortcutQuery, setShortcutQuery] = useState('');
   const [tourStep, setTourStep] = useState(0);
 
@@ -420,7 +424,7 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5">
           {view === 'shortcuts' && (
             <div className="space-y-4">
               <div className="relative p-0.5">
@@ -652,7 +656,12 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                     <FileText className="w-6 h-6" />
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-[var(--m3-on-surface)]">AwanDocs</h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-base font-bold text-[var(--m3-on-surface)]">AwanDocs</h3>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-[11px] font-mono font-bold">
+                        {versionTag}
+                      </span>
+                    </div>
                     <p className="text-xs text-[var(--m3-on-surface-variant)]">
                       {pick(
                         'Pengolah Dokumen Akademik & Kerja Berbasis Web (React, TypeScript, Vite)',
@@ -660,6 +669,30 @@ export const HelpCenterModal: React.FC<HelpCenterModalProps> = ({
                       )}
                     </p>
                   </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {onOpenReleaseNotes && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenReleaseNotes();
+                      }}
+                      className="m3-tactile h-8 px-3.5 rounded-full bg-[var(--m3-secondary-container)] text-[var(--m3-on-secondary-container)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{t('betaModal.releaseNotesTitle')}</span>
+                    </button>
+                  )}
+                  <a
+                    href={release.htmlUrl || GITHUB_RELEASES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="m3-tactile h-8 px-3.5 rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] hover:bg-[var(--m3-surface-container-high)] text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <span>GitHub Releases</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
                 <p className="text-xs leading-relaxed text-[var(--m3-on-surface-variant)]">
                   {pick(
@@ -804,9 +837,9 @@ export const GoToPageModal: React.FC<GoToPageModalProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="m3-modal-animate w-full max-w-md rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl overflow-hidden text-[var(--m3-on-surface)]"
+        className="m3-modal-animate w-full max-w-md max-h-[85vh] rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-2xl flex flex-col overflow-hidden text-[var(--m3-on-surface)]"
       >
-        <div className="px-4 py-3 border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] flex items-center justify-between gap-2">
+        <div className="shrink-0 px-4 py-3 border-b border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container)] flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold">{t('goto.title')}</h2>
             <p className="text-[11px] text-[var(--m3-on-surface-variant)]">
@@ -823,8 +856,8 @@ export const GoToPageModal: React.FC<GoToPageModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 space-y-3">
-          <div className="p-0.5">
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden p-4 gap-3">
+          <div className="shrink-0 p-0.5">
             <label htmlFor="goto-page-input" className="block text-xs font-semibold mb-1.5">
               {t('goto.label')}
             </label>
@@ -855,11 +888,12 @@ export const GoToPageModal: React.FC<GoToPageModalProps> = ({
             )}
           </div>
 
-          <div className="space-y-1">
-            <div className="text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
+          <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+            <div className="shrink-0 text-[11px] font-semibold text-[var(--m3-on-surface-variant)]">
               {t('goto.sectionList', { count: filteredSections.length })}
             </div>
-            <div className="max-h-60 overflow-y-auto rounded-xl border border-[var(--m3-outline-variant)] divide-y divide-[var(--m3-outline-variant)]/60">
+            <div className="flex-1 min-h-0 rounded-xl border border-[var(--m3-outline-variant)] flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-[var(--m3-outline-variant)]/60">
               {filteredSections.map((sec) => {
                 const info = pageMap[sec.id];
                 const isActive = sec.id === activeSectionId;
@@ -893,6 +927,7 @@ export const GoToPageModal: React.FC<GoToPageModalProps> = ({
                   {t('goto.empty')}
                 </div>
               )}
+              </div>
             </div>
           </div>
         </form>

@@ -16,6 +16,9 @@ interface PortalDropdownProps {
   gapPx?: number;
   role?: string;
   ariaLabel: string;
+  zIndexClass?: string;
+  /** Set true when children manage their own fixed header/footer + single flex-1 overflow-y-auto body */
+  customScroll?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -29,6 +32,8 @@ export const PortalDropdown: React.FC<PortalDropdownProps> = ({
   gapPx = 6,
   role = 'menu',
   ariaLabel,
+  zIndexClass = 'z-50',
+  customScroll = false,
   className = '',
   children,
 }) => {
@@ -58,14 +63,20 @@ export const PortalDropdown: React.FC<PortalDropdownProps> = ({
       let left = isRight ? rect.right - effectiveWidth : rect.left;
       left = Math.max(SAFE_PAD, Math.min(left, vw - effectiveWidth - SAFE_PAD));
 
-      const opensUp = placement.startsWith('top');
+      const spaceBelow = Math.max(0, vh - rect.bottom - gapPx - SAFE_PAD);
+      const spaceAbove = Math.max(0, rect.top - gapPx - SAFE_PAD);
+      const wantsUp = placement.startsWith('top');
+      const opensUp = wantsUp
+        ? spaceAbove >= 160 || spaceAbove >= spaceBelow
+        : spaceBelow < 240 && spaceAbove > spaceBelow;
+
       if (opensUp) {
         const bottom = Math.max(SAFE_PAD, vh - rect.top + gapPx);
-        const maxHeight = Math.max(160, rect.top - gapPx - SAFE_PAD);
+        const maxHeight = Math.max(140, Math.min(vh - SAFE_PAD * 2, spaceAbove));
         setCoords({ bottom, left, width: effectiveWidth, maxHeight });
       } else {
-        const top = Math.min(rect.bottom + gapPx, Math.max(SAFE_PAD, vh - 160));
-        const maxHeight = Math.max(160, vh - top - SAFE_PAD);
+        const top = Math.max(SAFE_PAD, Math.min(rect.bottom + gapPx, vh - 160));
+        const maxHeight = Math.max(140, vh - top - SAFE_PAD);
         setCoords({ top, left, width: effectiveWidth, maxHeight });
       }
     };
@@ -118,9 +129,13 @@ export const PortalDropdown: React.FC<PortalDropdownProps> = ({
         width: `${coords.width}px`,
         maxHeight: `${coords.maxHeight}px`,
       }}
-      className={`m3-popover-animate no-print z-50 overflow-y-auto rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)] ${className}`}
+      className={`m3-popover-animate no-print ${zIndexClass} flex flex-col overflow-hidden rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]`}
     >
-      {children}
+      {customScroll ? (
+        <div className={`flex-1 min-h-0 flex flex-col overflow-hidden ${className}`}>{children}</div>
+      ) : (
+        <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${className}`}>{children}</div>
+      )}
     </div>,
     document.body
   );

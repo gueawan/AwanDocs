@@ -73,8 +73,11 @@ import { plainTextToSanitizedHtml, sanitizePastedHtml } from '../utils/pasteSani
 import {
   extractDocumentBookmarks,
   extractDocumentHeadingTargets,
+  insertNoteReferencePreservingSelection,
   sanitizeFootnoteHtml,
   sanitizeOoxmlBookmarkName,
+  triggerHighlightPulse,
+  unwrapNoteAnnotationSpans,
 } from '../utils/richFootnoteAndBookmark';
 import type { InsertHyperlinkPayload } from '../components/modals/Modals';
 import { AUTO_OVERRIDE_KINDS } from './useDocumentState';
@@ -339,6 +342,8 @@ export function useEditorActions(params: UseEditorActionsParams) {
   );
 
   const openHyperlinkDialog = useCallback(() => {
+    modals.setHyperlinkTargetMediaEl(null);
+    modals.setHyperlinkInitialUrl('');
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && manualEditorRef.current?.contains(sel.anchorNode)) {
       savedSelectionRangeRef.current = sel.getRangeAt(0).cloneRange();
@@ -349,6 +354,39 @@ export function useEditorActions(params: UseEditorActionsParams) {
     }
     modals.setHyperlinkModalOpen(true);
   }, [manualEditorRef, savedSelectionRangeRef, modals]);
+
+  const openMediaLinkDialog = useCallback(
+    (el: HTMLElement) => {
+      const existingAnchor =
+        (el.closest('a[href]') as HTMLAnchorElement | null) ||
+        (el.querySelector('a[href]') as HTMLAnchorElement | null);
+      const img = el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector('img');
+      const existingHref = existingAnchor?.getAttribute('href') || '';
+      modals.setHyperlinkTargetMediaEl(el);
+      modals.setHyperlinkInitialUrl(existingHref);
+      modals.setHyperlinkInitialText(img?.alt || el.getAttribute('data-alt') || '');
+      modals.setHyperlinkModalOpen(true);
+    },
+    [modals]
+  );
+
+  const handleRemoveMediaLink = useCallback(() => {
+    const target = modals.hyperlinkTargetMediaEl;
+    if (!target || !target.isConnected) return;
+    const anchor =
+      (target.closest('a[href]') as HTMLAnchorElement | null) ||
+      (target.querySelector('a[href]') as HTMLAnchorElement | null);
+    if (anchor && anchor.parentNode) {
+      while (anchor.firstChild) {
+        anchor.parentNode.insertBefore(anchor.firstChild, anchor);
+      }
+      anchor.remove();
+      if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+      showToast(t('toast.mediaLinkRemoved'));
+    }
+    modals.setHyperlinkTargetMediaEl(null);
+    modals.setHyperlinkInitialUrl('');
+  }, [modals, manualEditorRef, commitFocusedEditorHtml, showToast, t]);
 
   const handleUndo = useCallback(() => {
     const targetDoc = undoHistory();
@@ -1482,24 +1520,98 @@ export function useEditorActions(params: UseEditorActionsParams) {
 
   const handleInsertEndnote = () => {
     if (!activeSection) return;
-    const matches = (activeSection.contentHtml || '').match(/class="academic-endnote"/g);
-    const nextNum = (matches ? matches.length : 0) + 1;
-    const markerHtml = `<sup>[e${nextNum}]</sup> `;
-    const endnoteBlock = `<div class="academic-endnote"><sup>e${nextNum}</sup> Catatan akhir ke-${nextNum}: tuliskan keterangan rujukan tambahan atau lampiran ringkas di sini.</div>`;
+    const htmlCombined = doc.sections.map((s) => s.contentHtml || '').join(' ');
+    const usedNums: number[] = [];
+    const blockIdRe = /data-endnote-(?:block-id|id)=["'](\d+)["']/gi;
+    let bm: RegExpExecArray | null;
+    while ((bm = blockIdRe.exec(htmlCombined)) !== null) {
+      const n = Number(bm[1]);
+      if (Number.isInteger(n) && n > 0) usedNums.push(n);
+    }
+    const legacyMatches = (activeSection.contentHtml || '').match(/class="academic-endnote"/g);
+    const nextNum = Math.max(
+      usedNums.length > 0 ? Math.max(...usedNums) + 1 : 1,
+      (legacyMatches ? legacyMatches.length : 0) + 1
+    );
+    const refId = String(nextNum);
+    const refLabel = `e${nextNum}`;
+    const endnotePlaceholder = pick(
+      `Catatan akhir ke-${nextNum}: tuliskan keterangan rujukan tambahan atau lampiran ringkas di sini.`,
+      `Endnote #${nextNum}: write additional reference notes or brief appendix remarks here.`
+    );
+    const backrefTooltip = pick(
+      'Klik nomor untuk kembali ke referensi di teks',
+      'Click number to jump back to text reference'
+    );
+    const refTooltip = pick(
+      'Klik untuk melompat ke catatan akhir',
+      'Click to jump to endnote'
+    );
+    const endnoteBlock = `<div class="academic-endnote" data-endnote-block-id="${refId}" id="endnote-item-${refId}"><sup class="doc-endnote-backref" data-endnote-backref="${refId}" title="${escapeHtml(backrefTooltip)}">${refLabel}</sup> ${escapeHtml(endnotePlaceholder)}</div>`;
+
     const el = manualEditorRef.current;
     if (el) {
+      const sel = window.getSelection();
+      const activeRange =
+        sel && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer)
+          ? sel.getRangeAt(0).cloneRange()
+          : savedSelectionRangeRef.current;
       el.focus();
-      document.execCommand('insertHTML', false, markerHtml);
+      insertNoteReferencePreservingSelection(el, activeRange, {
+        kind: 'endnote',
+        refId,
+        refLabel,
+        tooltip: refTooltip,
+      });
+      savedSelectionRangeRef.current = null;
       updateSection(activeSection.id, { contentHtml: `${el.innerHTML}${endnoteBlock}` });
-      setSyncToken((t) => t + 1);
+      setSyncToken((tk) => tk + 1);
       showToast(t('toast.endnoteInserted', { num: nextNum }));
+      window.setTimeout(() => {
+        const targetEl = document.querySelector<HTMLElement>(`[data-endnote-block-id="${refId}"]`);
+        if (targetEl) {
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          triggerHighlightPulse(targetEl);
+        }
+      }, 120);
       return;
     }
-    handleInsertHtmlBlock(`<p>${markerHtml}</p>${endnoteBlock}`, `Catatan akhir [e${nextNum}] disisipkan.`);
+    const markerHtml = `<sup class="doc-endnote-ref" data-endnote-id="${refId}" title="${escapeHtml(refTooltip)}">${refLabel}</sup>`;
+    handleInsertHtmlBlock(`<p>${markerHtml}</p>${endnoteBlock}`, t('toast.endnoteInserted', { num: nextNum }));
   };
 
   const handleInsertCaption = (kind: 'gambar' | 'tabel' | 'persamaan', text: string) => {
     const safeText = escapeHtml(text);
+    const mediaTarget = modals.captionTargetMediaEl;
+    modals.setCaptionTargetMediaEl(null);
+
+    if (kind === 'gambar' && mediaTarget && mediaTarget.isConnected && manualEditorRef.current?.contains(mediaTarget)) {
+      if (mediaTarget.tagName === 'FIGURE') {
+        let cap = mediaTarget.querySelector('figcaption');
+        if (!cap) {
+          cap = document.createElement('figcaption');
+          mediaTarget.appendChild(cap);
+        }
+        cap.textContent = text;
+      } else {
+        const capP = document.createElement('p');
+        capP.className = 'table-caption';
+        capP.style.textAlign = 'center';
+        capP.style.fontStyle = 'italic';
+        capP.style.margin = '4pt 0 8pt 0';
+        capP.textContent = text;
+        const hostBlock = mediaTarget.closest('p, div') || mediaTarget;
+        if (hostBlock && hostBlock !== manualEditorRef.current && hostBlock.parentNode) {
+          hostBlock.after(capP);
+        } else {
+          mediaTarget.after(capP);
+        }
+      }
+      commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+      showToast(t('toast.captionInserted', { text }));
+      return;
+    }
+
     const html =
       kind === 'gambar'
         ? `<figure class="academic-figure"><figcaption>${safeText}</figcaption></figure><p><br/></p>`
@@ -1546,8 +1658,13 @@ export function useEditorActions(params: UseEditorActionsParams) {
       paragraphSpacingBeforePt: 0,
       paragraphSpacingAfterPt: 6,
       docAccentColor: 'ocean',
+      docColorPaletteId: undefined,
       docAccentCustomHex: undefined,
+      docAccentSecondaryHex: undefined,
+      docHeadingColorHex: undefined,
+      docLinkColorHex: undefined,
       docAccentSoftHex: undefined,
+      shapeEffectPreset: 'clean',
     });
     showToast(t('toast.styleSetResetDefault'));
   };
@@ -1580,6 +1697,43 @@ export function useEditorActions(params: UseEditorActionsParams) {
     label,
   }: InsertHyperlinkPayload) => {
     if (!activeSection) return;
+
+    // If targeting a selected image/figure from context menu -> wrap/update <a> around the image without replacing it
+    const mediaTarget = modals.hyperlinkTargetMediaEl;
+    if (mediaTarget && mediaTarget.isConnected && manualEditorRef.current?.contains(mediaTarget)) {
+      const innerImg = mediaTarget.tagName === 'IMG' ? mediaTarget : mediaTarget.querySelector('img');
+      const wrapNode = innerImg || mediaTarget;
+      let anchorEl =
+        (wrapNode.closest('a') as HTMLAnchorElement | null) ||
+        (mediaTarget.closest('a') as HTMLAnchorElement | null);
+      if (!anchorEl || !manualEditorRef.current.contains(anchorEl)) {
+        anchorEl = document.createElement('a');
+        wrapNode.parentNode?.insertBefore(anchorEl, wrapNode);
+        anchorEl.appendChild(wrapNode);
+      }
+      if (anchor) {
+        const safeAnchor = sanitizeOoxmlBookmarkName(anchor);
+        anchorEl.setAttribute('href', `#${safeAnchor}`);
+        anchorEl.setAttribute('data-internal-anchor', safeAnchor);
+        anchorEl.classList.add('doc-internal-link');
+        anchorEl.removeAttribute('target');
+        anchorEl.removeAttribute('rel');
+      } else {
+        const safeUrl = url || 'https://';
+        anchorEl.setAttribute('href', safeUrl);
+        anchorEl.removeAttribute('data-internal-anchor');
+        anchorEl.classList.remove('doc-internal-link');
+        anchorEl.setAttribute('target', '_blank');
+        anchorEl.setAttribute('rel', 'noopener noreferrer');
+      }
+      if (label.trim()) anchorEl.setAttribute('title', label.trim());
+      modals.setHyperlinkTargetMediaEl(null);
+      modals.setHyperlinkInitialUrl('');
+      commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+      showToast(t('toast.mediaLinkSaved'));
+      return;
+    }
+
     const safeLabel = escapeHtml(label);
     let linkHtml: string;
     if (anchor) {
@@ -1688,17 +1842,21 @@ export function useEditorActions(params: UseEditorActionsParams) {
     if (!sanitized) return;
 
     if (mode === 'create' && activeSection) {
-      const markerHtml = `<sup class="doc-footnote-ref" data-footnote-id="${escapeHtml(footnoteId)}">${escapeHtml(footnoteId)}</sup>`;
+      const refTooltip = pick(
+        'Klik untuk menuju catatan kaki dan mengedit',
+        'Click to jump to footnote and edit'
+      );
+      const markerHtml = `<sup class="doc-footnote-ref" data-footnote-id="${escapeHtml(footnoteId)}" title="${escapeHtml(refTooltip)}">${escapeHtml(footnoteId)}</sup>`;
       const el = manualEditorRef.current;
       let nextSectionHtml: string | null = null;
       if (el) {
         el.focus();
-        const sel = window.getSelection();
-        if (savedSelectionRangeRef.current && sel) {
-          sel.removeAllRanges();
-          sel.addRange(savedSelectionRangeRef.current);
-        }
-        const inserted = document.execCommand('insertHTML', false, markerHtml);
+        const inserted = insertNoteReferencePreservingSelection(el, savedSelectionRangeRef.current, {
+          kind: 'footnote',
+          refId: footnoteId,
+          refLabel: footnoteId,
+          tooltip: refTooltip,
+        });
         savedSelectionRangeRef.current = null;
         if (inserted) {
           nextSectionHtml = el.innerHTML;
@@ -1725,6 +1883,13 @@ export function useEditorActions(params: UseEditorActionsParams) {
       }));
       setSyncToken((n) => n + 1);
       showToast(t('toast.footnoteInserted', { num: footnoteId }));
+      window.setTimeout(() => {
+        const fnItem = document.querySelector<HTMLElement>(`[data-footnote-item-id="${CSS.escape(footnoteId)}"]`);
+        if (fnItem) {
+          fnItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          triggerHighlightPulse(fnItem);
+        }
+      }, 120);
       return;
     }
 
@@ -1753,7 +1918,11 @@ export function useEditorActions(params: UseEditorActionsParams) {
         footnotes: Object.keys(nextNotes).length > 0 ? nextNotes : undefined,
         sections: prev.sections.map((s) => ({
           ...s,
-          contentHtml: (s.contentHtml || '').replace(markerPattern, ''),
+          contentHtml: unwrapNoteAnnotationSpans(
+            (s.contentHtml || '').replace(markerPattern, ''),
+            'footnote',
+            footnoteId
+          ),
         })),
       };
     });
@@ -2879,6 +3048,98 @@ export function useEditorActions(params: UseEditorActionsParams) {
     showToast(t('toast.imageSaved'));
   };
 
+  const handleCopyMedia = async (el: HTMLElement) => {
+    const html = el.outerHTML;
+    const img = el.tagName === 'IMG' ? (el as HTMLImageElement) : el.querySelector('img');
+    const plain = img?.alt || el.getAttribute('data-alt') || '[Image]';
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([plain], { type: 'text/plain' }),
+          }),
+        ]);
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(html);
+      }
+    } catch {
+      // Fallback: silent clipboard restriction
+    }
+    showToast(t('toast.mediaCopied'));
+  };
+
+  const handleCutMedia = async (el: HTMLElement) => {
+    await handleCopyMedia(el);
+    el.remove();
+    setSelectedMediaEl(null);
+    setExternalCropMediaEl(null);
+    if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+    showToast(t('toast.mediaCut'));
+  };
+
+  const handleDuplicateMedia = (el: HTMLElement) => {
+    const clone = el.cloneNode(true) as HTMLElement;
+    const curr = readMediaState(el);
+    if (el.parentNode) {
+      el.after(clone);
+    }
+    if (curr.wrapMode === 'in-front' || curr.wrapMode === 'behind') {
+      applyMediaGeometry(clone, {
+        xPx: curr.xPx + 20,
+        yPx: curr.yPx + 20,
+        zIndex: Math.max(16, curr.zIndex + 1),
+      });
+    }
+    setSelectedMediaEl(clone);
+    if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+    showToast(t('toast.mediaDuplicated'));
+  };
+
+  const handleDeleteMedia = (el: HTMLElement) => {
+    el.remove();
+    setSelectedMediaEl(null);
+    setExternalCropMediaEl(null);
+    if (manualEditorRef.current) commitFocusedEditorHtml(manualEditorRef.current.innerHTML);
+    showToast(t('toast.mediaDeleted'));
+  };
+
+  const handleBringToFrontMedia = (el: HTMLElement) => {
+    const editor = manualEditorRef.current;
+    let maxZ = 4;
+    if (editor) {
+      editor.querySelectorAll<HTMLElement>('figure, img').forEach((node) => {
+        if (node === el) return;
+        const z = Number(node.getAttribute('data-z') || node.style.zIndex || 0);
+        if (Number.isFinite(z) && z > maxZ) maxZ = z;
+      });
+    }
+    const curr = readMediaState(el);
+    setSelectedMediaEl(el);
+    applyMediaGeometry(el, {
+      ...(curr.wrapMode === 'behind' ? { wrapMode: 'in-front' as const } : {}),
+      zIndex: Math.min(12, maxZ + 1),
+    });
+    if (editor) commitFocusedEditorHtml(editor.innerHTML);
+    showToast(t('toast.bringToFront'));
+  };
+
+  const handleSendToBackMedia = (el: HTMLElement) => {
+    const editor = manualEditorRef.current;
+    let minZ = 10;
+    if (editor) {
+      editor.querySelectorAll<HTMLElement>('figure, img').forEach((node) => {
+        if (node === el) return;
+        const z = Number(node.getAttribute('data-z') || node.style.zIndex || 10);
+        if (Number.isFinite(z) && z > 0 && z < minZ) minZ = z;
+      });
+    }
+    setSelectedMediaEl(el);
+    applyMediaGeometry(el, { zIndex: Math.max(1, minZ - 1) });
+    if (editor) commitFocusedEditorHtml(editor.innerHTML);
+    showToast(t('toast.sendToBack'));
+  };
+
   const handleArrangeMedia = (action: ArrangeAction) => {
     const editor = manualEditorRef.current;
     const target = selectedMediaEl;
@@ -3003,8 +3264,13 @@ export function useEditorActions(params: UseEditorActionsParams) {
       defaultFontFamily: 'Times New Roman',
       headingFontFamily: 'Times New Roman',
       docAccentColor: 'ocean',
+      docColorPaletteId: undefined,
       docAccentCustomHex: undefined,
+      docAccentSecondaryHex: undefined,
+      docHeadingColorHex: undefined,
+      docLinkColorHex: undefined,
       docAccentSoftHex: undefined,
+      shapeEffectPreset: 'clean',
       defaultLineSpacing: 1.5,
       paragraphSpacingBeforePt: 0,
       paragraphSpacingAfterPt: 6,
@@ -3049,14 +3315,14 @@ export function useEditorActions(params: UseEditorActionsParams) {
   };
 
   const handleNavigateFootnote = (dir: 'next-fn' | 'prev-fn' | 'next-en' | 'prev-en') => {
-    const el = manualEditorRef.current;
-    if (!el) return;
-    const selector = dir.endsWith('-en') ? '.academic-endnote, sup' : '.academic-footnote, sup';
-    const nodes = Array.from(el.querySelectorAll<HTMLElement>(selector));
+    const isEndnote = dir.endsWith('-en');
+    const selector = isEndnote
+      ? 'sup[data-endnote-id], .academic-endnote'
+      : 'sup[data-footnote-id], .academic-footnote';
+    const rootScope: ParentNode = manualEditorRef.current || document;
+    const nodes = Array.from(rootScope.querySelectorAll<HTMLElement>(selector));
     if (nodes.length === 0) {
-      showToast(
-        dir.endsWith('-en') ? t('toast.noEndnotes') : t('toast.noFootnotes')
-      );
+      showToast(isEndnote ? t('toast.noEndnotes') : t('toast.noFootnotes'));
       return;
     }
     const isNext = dir.startsWith('next-');
@@ -3067,14 +3333,17 @@ export function useEditorActions(params: UseEditorActionsParams) {
         : activeFootnoteIdxRef.current - 1;
     activeFootnoteIdxRef.current = nextIdx;
     nodes[nextIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    triggerHighlightPulse(nodes[nextIdx]);
     showToast(t('toast.notePosition', { index: nextIdx + 1, total: nodes.length }));
   };
 
   const handleShowNotes = () => {
-    const el = manualEditorRef.current;
-    const note = el?.querySelector<HTMLElement>('.academic-footnote, .academic-endnote');
+    const note =
+      document.querySelector<HTMLElement>('.a4-footnotes-area, .academic-endnote, .academic-footnote') ||
+      manualEditorRef.current?.querySelector<HTMLElement>('.academic-footnote, .academic-endnote');
     if (note) {
       note.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      triggerHighlightPulse(note);
       showToast(t('toast.showingNotesArea'));
     } else {
       showToast(t('toast.noNotesInSection'));
@@ -3657,6 +3926,8 @@ export function useEditorActions(params: UseEditorActionsParams) {
     commitFocusedEditorHtml,
     handleFocusSurface,
     openHyperlinkDialog,
+    openMediaLinkDialog,
+    handleRemoveMediaLink,
     handleUndo,
     handleRedo,
     handleInstantSave,
@@ -3767,6 +4038,12 @@ export function useEditorActions(params: UseEditorActionsParams) {
     handleInsertObjectFileChange,
     handleChangePictureFile,
     handleSaveAsPicture,
+    handleCopyMedia,
+    handleCutMedia,
+    handleDuplicateMedia,
+    handleDeleteMedia,
+    handleBringToFrontMedia,
+    handleSendToBackMedia,
     handleArrangeMedia,
     handleApplyDocumentTheme,
     handleResetDocumentTheme,

@@ -705,6 +705,7 @@ export interface WordRibbonProps {
   onShowStatsSummary: () => void;
   // Help
   onOpenHelp: (tab: 'shortcuts' | 'guide' | 'tour' | 'whats-new' | 'bug-report' | 'about') => void;
+  onOpenBetaReleaseNotes?: () => void;
   // Extended Desktop Word 1:1 handlers
   onPasteWithMode?: (mode: 'keep' | 'merge' | 'plain') => void;
   onApplyUnderlineStyle?: (style: 'solid' | 'double' | 'dashed') => void;
@@ -1292,7 +1293,7 @@ export type PopoverKind =
   | 'showMarkup'
   | null;
 
-/* Portal Popover (Never Clipped by Overflow) */
+/* Portal Popover (Never Clipped by Overflow, Strict Single-Scroll Outer Shell) */
 interface RibbonPortalPopoverProps {
   open: boolean;
   anchorEl: HTMLElement | null;
@@ -1300,6 +1301,8 @@ interface RibbonPortalPopoverProps {
   align?: 'left' | 'right';
   role?: string;
   ariaLabel: string;
+  /** Set true when children manage their own fixed header/footer + single flex-1 overflow-y-auto body */
+  customScroll?: boolean;
   className?: string;
   children: React.ReactNode;
 }
@@ -1311,10 +1314,17 @@ export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
   align = 'left',
   role = 'menu',
   ariaLabel,
+  customScroll = false,
   className = '',
   children,
 }) => {
-  const [coords, setCoords] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const [coords, setCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    left: number;
+    width: number;
+    maxHeight: number;
+  } | null>(null);
 
   useLayoutEffect(() => {
     if (!open || !anchorEl) {
@@ -1324,14 +1334,26 @@ export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
     const updatePosition = () => {
       const rect = anchorEl.getBoundingClientRect();
       const SAFE_PAD = 12;
+      const GAP = 5;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const effectiveWidth = Math.min(widthPx, vw - SAFE_PAD * 2);
       let left = align === 'right' ? rect.right - effectiveWidth : rect.left;
       left = Math.max(SAFE_PAD, Math.min(left, vw - effectiveWidth - SAFE_PAD));
-      const top = Math.min(rect.bottom + 5, Math.max(SAFE_PAD, vh - 140));
-      const maxHeight = Math.max(150, vh - top - SAFE_PAD);
-      setCoords({ top, left, width: effectiveWidth, maxHeight });
+
+      const spaceBelow = Math.max(0, vh - rect.bottom - GAP - SAFE_PAD);
+      const spaceAbove = Math.max(0, rect.top - GAP - SAFE_PAD);
+      const opensUp = spaceBelow < 220 && spaceAbove > spaceBelow;
+
+      if (opensUp) {
+        const bottom = Math.max(SAFE_PAD, vh - rect.top + GAP);
+        const maxHeight = Math.max(150, Math.min(vh - SAFE_PAD * 2, spaceAbove));
+        setCoords({ bottom, left, width: effectiveWidth, maxHeight });
+      } else {
+        const top = Math.max(SAFE_PAD, Math.min(rect.bottom + GAP, vh - 150));
+        const maxHeight = Math.max(150, vh - top - SAFE_PAD);
+        setCoords({ top, left, width: effectiveWidth, maxHeight });
+      }
     };
     updatePosition();
     window.addEventListener('resize', updatePosition);
@@ -1351,14 +1373,19 @@ export const RibbonPortalPopover: React.FC<RibbonPortalPopoverProps> = ({
       aria-label={ariaLabel}
       style={{
         position: 'fixed',
-        top: `${coords.top}px`,
+        ...(coords.top !== undefined ? { top: `${coords.top}px` } : {}),
+        ...(coords.bottom !== undefined ? { bottom: `${coords.bottom}px` } : {}),
         left: `${coords.left}px`,
         width: `${coords.width}px`,
         maxHeight: `${coords.maxHeight}px`,
       }}
-      className={`m3-popover-animate no-print z-50 overflow-y-auto rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)] ${className}`}
+      className="m3-popover-animate no-print z-50 flex flex-col overflow-hidden rounded-2xl bg-[var(--m3-surface)] border border-[var(--m3-outline-variant)] shadow-xl text-[var(--m3-on-surface)]"
     >
-      {children}
+      {customScroll ? (
+        <div className={`flex-1 min-h-0 flex flex-col overflow-hidden ${className}`}>{children}</div>
+      ) : (
+        <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${className}`}>{children}</div>
+      )}
     </div>,
     document.body
   );

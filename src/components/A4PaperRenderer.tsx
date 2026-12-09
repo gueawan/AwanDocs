@@ -37,7 +37,7 @@ import {
 } from '../types/document';
 import { twipsToMm } from '../utils/ooxmlUnits';
 import { layoutOoxmlTabStopsInContainer } from '../utils/ooxmlTabLayout';
-import { sanitizeFootnoteHtml } from '../utils/richFootnoteAndBookmark';
+import { sanitizeFootnoteHtml, triggerHighlightPulse } from '../utils/richFootnoteAndBookmark';
 import {
   applyMailMergeToHtml,
   DOC_ACCENT_HEX,
@@ -52,6 +52,7 @@ import {
   InteractiveMediaOverlay,
 } from './InteractiveMediaOverlay';
 import { TableBorderPreset, TableToolbar } from './TableToolbar';
+import { ColorPickerTrigger } from './ColorPickerPopover';
 import { plainTextToSanitizedHtml, sanitizePastedHtml } from '../utils/pasteSanitizer';
 import type {
   DrawingCanvasConfig,
@@ -90,6 +91,7 @@ interface EditableRichSurfaceProps {
   externalCropMediaEl?: HTMLElement | null;
   onClearExternalCrop?: () => void;
   onSelectedMediaChange?: (el: HTMLElement | null) => void;
+  onOpenFormatPicture?: (el: HTMLElement) => void;
   onOpenContextMenu?: (payload: SurfaceContextMenuPayload) => void;
   onChangeHtml: (html: string, immediate?: boolean) => void;
   onUndo?: () => void;
@@ -132,6 +134,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
   externalCropMediaEl = null,
   onClearExternalCrop,
   onSelectedMediaChange,
+  onOpenFormatPicture,
   onOpenContextMenu,
   onChangeHtml,
   onUndo,
@@ -317,7 +320,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         strokeWidth: Number(shapeFig.getAttribute('data-shape-sw') || 2.2),
         dashStyle: ((shapeFig.getAttribute('data-shape-dash') as ShapeDashStyle) || 'solid'),
       });
-    } else if (!node.closest('[data-shape-toolbar="true"]')) {
+    } else if (!node.closest('[data-shape-toolbar="true"]') && !node.closest('[data-portal-dropdown="true"]')) {
       activeShapeRef.current = null;
       setShapeMenuState((prev) => ({ ...prev, open: false }));
     }
@@ -338,7 +341,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
         setTableRepeatHeader(attr !== 'false' && Boolean(tbl.querySelector('thead') || tbl.rows[0]?.cells[0]?.tagName === 'TH'));
       }
       setTableMenuOpen(true);
-    } else if (!node.closest('[data-table-toolbar="true"]')) {
+    } else if (!node.closest('[data-table-toolbar="true"]') && !node.closest('[data-portal-dropdown="true"]')) {
       activeCellRef.current = null;
       setTableMenuOpen(false);
     }
@@ -347,7 +350,13 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     if (mediaHit && targetRef.current?.contains(mediaHit)) {
       setSelectedMediaEl(mediaHit);
       onSelectedMediaChange?.(mediaHit);
-    } else if (!node.closest('[data-media-overlay="true"]') && !node.closest('[data-image-toolbar="true"]') && !node.closest('[data-shape-toolbar="true"]')) {
+    } else if (
+      !node.closest('[data-media-overlay="true"]') &&
+      !node.closest('[data-image-toolbar="true"]') &&
+      !node.closest('[data-shape-toolbar="true"]') &&
+      !node.closest('[data-format-picture-panel="true"]') &&
+      !node.closest('[data-portal-dropdown="true"]')
+    ) {
       setSelectedMediaEl(null);
       setCropMode(false);
       onSelectedMediaChange?.(null);
@@ -360,7 +369,11 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
       const currentWidth = parseInt(img.style.width, 10) || 85;
       const currentAlign = (fig?.style.textAlign as 'left' | 'center' | 'right') || 'center';
       setImageMenuState({ open: true, widthPct: currentWidth, align: currentAlign });
-    } else if (!node.closest('[data-image-toolbar="true"]')) {
+    } else if (
+      !node.closest('[data-image-toolbar="true"]') &&
+      !node.closest('[data-format-picture-panel="true"]') &&
+      !node.closest('[data-portal-dropdown="true"]')
+    ) {
       activeImageRef.current = null;
       setImageMenuState((prev) => ({ ...prev, open: false }));
     }
@@ -893,11 +906,88 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
     }
 
     const fnRefEl = targetNode.closest('sup[data-footnote-id]') as HTMLElement | null;
-    if (fnRefEl && (e.ctrlKey || e.metaKey)) {
+    if (fnRefEl) {
       const fnId = fnRefEl.getAttribute('data-footnote-id');
       if (fnId) {
+        const sel = window.getSelection();
+        const hasDraggedSelection = Boolean(sel && !sel.isCollapsed && sel.toString().length > 0);
+        if (!hasDraggedSelection) {
+          e.preventDefault();
+          const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(fnId) : fnId;
+          const fnItemEl = document.querySelector<HTMLElement>(`[data-footnote-item-id="${escapedId}"]`);
+          if (fnItemEl) {
+            fnItemEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            fnItemEl.focus?.({ preventScroll: true });
+            triggerHighlightPulse(fnItemEl);
+          }
+          if (editable && onEditFootnote) {
+            if (e.ctrlKey || e.metaKey || !fnItemEl) {
+              onEditFootnote(fnId);
+            } else {
+              window.setTimeout(() => onEditFootnote(fnId), 260);
+            }
+          }
+        }
+        return;
+      }
+    }
+
+    // Clicking an Endnote superscript reference in body -> jump to endnote block, focus & pulse
+    const enRefEl = targetNode.closest('sup[data-endnote-id]') as HTMLElement | null;
+    if (enRefEl) {
+      const enId = enRefEl.getAttribute('data-endnote-id');
+      if (enId) {
+        const sel = window.getSelection();
+        const hasDraggedSelection = Boolean(sel && !sel.isCollapsed && sel.toString().length > 0);
+        if (!hasDraggedSelection) {
+          e.preventDefault();
+          const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(enId) : enId;
+          const endnoteBlock =
+            document.querySelector<HTMLElement>(`[data-endnote-block-id="${escapedId}"]`) ||
+            Array.from(document.querySelectorAll<HTMLElement>('.academic-endnote')).find((block) =>
+              (block.textContent || '').trim().startsWith(`e${enId}`)
+            );
+          if (endnoteBlock) {
+            endnoteBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            triggerHighlightPulse(endnoteBlock);
+            // Move editable caret into the endnote text so user can edit immediately
+            if (editable && targetRef.current?.contains(endnoteBlock)) {
+              const range = document.createRange();
+              range.selectNodeContents(endnoteBlock);
+              range.collapse(false);
+              const selection = window.getSelection();
+              if (selection) {
+                selection.removeAllRanges();
+                selection.addRange(range);
+              }
+            }
+          }
+        }
+        return;
+      }
+    }
+
+    // Clicking an Endnote backref number -> jump BACK to body reference & pulse
+    const enBackrefEl =
+      (targetNode.closest('sup[data-endnote-backref]') as HTMLElement | null) ||
+      (targetNode.closest('.academic-endnote > sup:first-child') as HTMLElement | null);
+    if (enBackrefEl) {
+      const rawId =
+        enBackrefEl.getAttribute('data-endnote-backref') ||
+        enBackrefEl.closest('.academic-endnote')?.getAttribute('data-endnote-block-id') ||
+        (enBackrefEl.textContent || '').replace(/^e/i, '').trim();
+      if (rawId) {
         e.preventDefault();
-        onEditFootnote?.(fnId);
+        e.stopPropagation();
+        const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(rawId) : rawId;
+        const bodyRef = document.querySelector<HTMLElement>(`sup[data-endnote-id="${escapedId}"]`);
+        const bodyAnchor = document.querySelector<HTMLElement>(`span[data-endnote-anchor="${escapedId}"]`);
+        const jumpTarget = bodyRef || bodyAnchor;
+        if (jumpTarget) {
+          jumpTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          triggerHighlightPulse(bodyRef);
+          triggerHighlightPulse(bodyAnchor);
+        }
       }
     }
   };
@@ -1045,42 +1135,27 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
           )}
           <div className="flex items-center gap-1">
             <span className="text-[10px] text-[var(--m3-on-surface-variant)]">{pick('Isi:', 'Fill:')}</span>
-            {['#E8F0FE', '#E6F4EA', '#FEF9C3', '#FCE8E6', '#FFFFFF'].map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={pick(`Warna isi ${c}`, `Fill color ${c}`)}
-                onClick={() => applyInteractiveShapeUpdate({ fill: c })}
-                className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.fill === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-            <input
-              type="color"
-              aria-label={pick('Warna isi kustom', 'Custom fill color')}
-              value={shapeMenuState.fill.startsWith('#') ? shapeMenuState.fill : '#E8F0FE'}
-              onChange={(e) => applyInteractiveShapeUpdate({ fill: e.target.value })}
-              className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
+            <ColorPickerTrigger
+              value={shapeMenuState.fill}
+              onSelectColor={(c) => applyInteractiveShapeUpdate({ fill: c })}
+              resetMode="no-color"
+              resetValue="transparent"
+              allowOpacity
+              title={pick('Warna Isi Bentuk', 'Shape Fill Color')}
+              ariaLabel={pick('Pilih warna isi bentuk', 'Choose shape fill color')}
+              className="h-7 px-1.5"
             />
           </div>
           <div className="flex items-center gap-1">
             <span className="text-[10px] text-[var(--m3-on-surface-variant)]">{pick('Garis:', 'Stroke:')}</span>
-            {['#0B57D0', '#146C2E', '#9C2B2E', '#6750A4', '#111827'].map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={pick(`Warna garis ${c}`, `Stroke color ${c}`)}
-                onClick={() => applyInteractiveShapeUpdate({ stroke: c })}
-                className={`h-5 w-5 rounded-full border cursor-pointer ${shapeMenuState.stroke === c ? 'ring-2 ring-[var(--m3-primary)]' : 'border-black/25'}`}
-                style={{ backgroundColor: c }}
-              />
-            ))}
-            <input
-              type="color"
-              aria-label={pick('Warna garis kustom', 'Custom stroke color')}
-              value={shapeMenuState.stroke.startsWith('#') ? shapeMenuState.stroke : '#0B57D0'}
-              onChange={(e) => applyInteractiveShapeUpdate({ stroke: e.target.value })}
-              className="w-5 h-5 p-0 border border-black/20 rounded cursor-pointer"
+            <ColorPickerTrigger
+              value={shapeMenuState.stroke}
+              onSelectColor={(c) => applyInteractiveShapeUpdate({ stroke: c })}
+              resetMode="automatic"
+              resetValue="#0B57D0"
+              title={pick('Warna Garis Bentuk', 'Shape Stroke Color')}
+              ariaLabel={pick('Pilih warna garis bentuk', 'Choose shape stroke color')}
+              className="h-7 px-1.5"
             />
           </div>
           <select
@@ -1196,6 +1271,12 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             handleDoubleClick(e);
           }}
           onContextMenu={handleContextMenu}
+          onDragStart={(e) => {
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === 'IMG' || target.closest('figure.academic-figure, figure.interactive-shape, figure.academic-smartart'))) {
+              e.preventDefault();
+            }
+          }}
           onMouseUp={() => onEditorMouseUp?.()}
           onKeyUp={(e) => inspectTargetContext(e.target)}
           onKeyDown={handleKeyDown}
@@ -1212,6 +1293,7 @@ const EditableRichSurface: React.FC<EditableRichSurfaceProps> = ({
             setCropMode(v);
             if (!v) onClearExternalCrop?.();
           }}
+          onOpenFormatPicture={onOpenFormatPicture}
           onCommitChange={() => emitHtml(true)}
           onDeselect={() => {
             setSelectedMediaEl(null);
@@ -1667,6 +1749,9 @@ function buildPaperCssVars(
     ? `${pageBorderConfig.lineStyle === 'double' ? Math.max(3, pageBorderConfig.widthPx) : pageBorderConfig.widthPx}px`
     : '1.5px';
   const accentPrimary = doc.pageSetup.docAccentCustomHex || accentCfg.primary;
+  const accentSecondary = doc.pageSetup.docAccentSecondaryHex || accentPrimary;
+  const headingColor = doc.pageSetup.docHeadingColorHex || accentPrimary;
+  const linkColor = doc.pageSetup.docLinkColorHex || accentPrimary;
   const accentSoft = doc.pageSetup.docAccentSoftHex || accentCfg.softBg;
   const headingFontStack = getFontCssStack(doc.pageSetup.headingFontFamily || defaultFontFamily);
   const borderColorCss = pageBorderConfig?.colorHex || accentPrimary;
@@ -1703,6 +1788,9 @@ function buildPaperCssVars(
     }cm`,
     '--page-bg': effectivePageBg,
     '--doc-accent': accentPrimary,
+    '--doc-accent-secondary': accentSecondary,
+    '--doc-heading-color': headingColor,
+    '--doc-link': linkColor,
     '--doc-accent-soft': accentSoft,
     '--page-border-style': borderStyleCss,
     '--page-border-width': borderWidthCss,
@@ -1775,6 +1863,7 @@ interface SingleSheetProps {
   externalCropMediaEl?: HTMLElement | null;
   onClearExternalCrop?: () => void;
   onSelectedMediaChange?: (el: HTMLElement | null) => void;
+  onOpenFormatPicture?: (el: HTMLElement) => void;
   onOpenContextMenu?: (payload: SurfaceContextMenuPayload) => void;
   isPrint?: boolean;
   onChangeHtml?: (sectionId: string, html: string, immediate?: boolean) => void;
@@ -1830,6 +1919,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   externalCropMediaEl = null,
   onClearExternalCrop,
   onSelectedMediaChange,
+  onOpenFormatPicture,
   onOpenContextMenu,
   isPrint = false,
   onChangeHtml,
@@ -1954,6 +2044,10 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
   const docStyleSetClass = doc.pageSetup.docStyleSetId
     ? `doc-styleset-${doc.pageSetup.docStyleSetId}`
     : '';
+  const docColorPaletteClass =
+    doc.pageSetup.docColorPaletteId || doc.pageSetup.docHeadingColorHex || doc.pageSetup.docLinkColorHex
+      ? 'has-doc-color-palette'
+      : '';
   const shapeFxClass =
     doc.pageSetup.shapeEffectPreset && doc.pageSetup.shapeEffectPreset !== 'clean'
       ? `shape-fx-${doc.pageSetup.shapeEffectPreset}`
@@ -1981,6 +2075,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
     externalCropMediaEl,
     onClearExternalCrop,
     onSelectedMediaChange,
+    onOpenFormatPicture,
     onOpenContextMenu,
     onUndo,
     onRedo,
@@ -1998,7 +2093,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
       data-testid={isPrint ? undefined : 'a4-paper-sheet'}
       data-section-id={section.id}
       style={paperVars}
-      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${importedDocClass} ${pageBorderClass} ${docStyleSetClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
+      className={`${isPrint ? 'print-a4-page' : 'a4-sheet'} ${importedDocClass} ${pageBorderClass} ${docStyleSetClass} ${docColorPaletteClass} ${shapeFxClass} ${docViewClass} ${markupClass} ${hideInsertionsClass} ${hideInkClass} ${mergeHighlightClass} ${
         !isPrint && showPilcrow ? 'show-pilcrow' : ''
       } ${!isPrint && showGridlines ? 'show-gridlines' : ''} ${
         !isPrint && showCropMarks ? 'show-crop-marks' : ''
@@ -2768,6 +2863,7 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                   externalCropMediaEl={externalCropMediaEl}
                   onClearExternalCrop={onClearExternalCrop}
                   onSelectedMediaChange={onSelectedMediaChange}
+                  onOpenFormatPicture={onOpenFormatPicture}
                   onOpenContextMenu={onOpenContextMenu}
                   onUndo={onUndo}
                   onRedo={onRedo}
@@ -2810,11 +2906,28 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
             <div className="space-y-1">
               {ids.map((id) => {
                 const richHtml = sanitizeFootnoteHtml(doc.footnotes![id]);
+                const handleJumpBackToFootnoteRef = (e: React.MouseEvent | React.KeyboardEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const escapedId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(id) : id;
+                  const refSup = document.querySelector<HTMLElement>(`sup[data-footnote-id="${escapedId}"]`);
+                  const refSpan = document.querySelector<HTMLElement>(`span[data-footnote-anchor="${escapedId}"]`);
+                  const jumpTarget = refSup || refSpan;
+                  if (jumpTarget) {
+                    jumpTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    triggerHighlightPulse(refSup);
+                    triggerHighlightPulse(refSpan);
+                  }
+                };
                 return (
                   <div
                     key={id}
+                    id={`footnote-item-${id}`}
+                    data-footnote-item-id={id}
+                    tabIndex={-1}
                     onClick={(e) => {
                       const targetNode = e.target instanceof HTMLElement ? e.target : null;
+                      if (targetNode?.closest('[data-footnote-backref]')) return;
                       const internalLink = targetNode?.closest('a[data-internal-anchor], a[href^="#"]') as HTMLAnchorElement | null;
                       if (internalLink) {
                         const anchor = (
@@ -2832,14 +2945,32 @@ export const A4SingleSheet: React.FC<SingleSheetProps> = ({
                         onEditFootnote(id);
                       }
                     }}
-                    title={!isStaticView ? pick('Klik untuk mengedit catatan kaki ini', 'Click to edit this footnote') : undefined}
-                    className={`a4-footnote-item m-0 text-justify indent-0 flex items-baseline gap-1 ${
+                    title={!isStaticView ? pick('Klik teks untuk mengedit catatan kaki ini', 'Click text to edit this footnote') : undefined}
+                    className={`a4-footnote-item m-0 text-justify indent-0 flex items-baseline gap-1 outline-none ${
                       !isStaticView
                         ? 'rounded px-1 -mx-1 hover:bg-blue-50/70 transition-colors cursor-pointer'
                         : ''
                     }`}
                   >
-                    <sup className="shrink-0 font-normal select-none">{id}</sup>
+                    <button
+                      type="button"
+                      data-footnote-backref={id}
+                      onClick={handleJumpBackToFootnoteRef}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') handleJumpBackToFootnoteRef(e);
+                      }}
+                      title={pick(
+                        'Klik nomor untuk kembali ke posisi referensi di badan teks',
+                        'Click number to jump back to reference in body text'
+                      )}
+                      aria-label={pick(
+                        `Kembali ke referensi catatan kaki ${id}`,
+                        `Jump back to footnote ${id} reference`
+                      )}
+                      className="a4-footnote-backref shrink-0 border-0 bg-transparent p-0 leading-none select-none align-super text-[0.75em]"
+                    >
+                      {id}
+                    </button>
                     <span
                       className="a4-footnote-rich flex-1 min-w-0"
                       dangerouslySetInnerHTML={{ __html: richHtml }}

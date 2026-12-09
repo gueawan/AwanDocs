@@ -3,7 +3,7 @@ import { Check, Copy, Globe, Laptop, Tablet } from 'lucide-react';
 import { useI18n } from '../i18n';
 
 export const MobileUnsupportedScreen: React.FC = () => {
-  const { lang, setLang, t } = useI18n();
+  const { langPreference, setLang, t } = useI18n();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -49,16 +49,29 @@ export const MobileUnsupportedScreen: React.FC = () => {
       className="min-h-dvh w-full overflow-hidden bg-[var(--m3-surface)] text-[var(--m3-on-surface)] flex flex-col items-center justify-center px-5 py-8 select-none"
     >
       <section className="relative w-full max-w-[400px] rounded-3xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-6 py-8 text-center shadow-sm">
-        {/* Quick ID / EN Language Toggle */}
+        {/* Quick Auto / ID / EN Language Toggle */}
         <div className="absolute top-4 right-4 inline-flex items-center rounded-full border border-[var(--m3-outline-variant)] bg-[var(--m3-surface)] p-0.5 text-[11px] font-semibold">
           <Globe className="w-3 h-3 ml-1.5 mr-1 text-[var(--m3-primary)]" aria-hidden="true" />
           <button
             type="button"
+            onClick={() => setLang('auto')}
+            aria-label={`${t('mobile.switchLangAria')}: ${t('status.langAutoOption')}`}
+            aria-pressed={langPreference === 'auto'}
+            className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
+              langPreference === 'auto'
+                ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
+                : 'text-[var(--m3-on-surface-variant)]'
+            }`}
+          >
+            Auto
+          </button>
+          <button
+            type="button"
             onClick={() => setLang('id')}
             aria-label={`${t('mobile.switchLangAria')}: Bahasa Indonesia`}
-            aria-pressed={lang === 'id'}
+            aria-pressed={langPreference === 'id'}
             className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-              lang === 'id'
+              langPreference === 'id'
                 ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
                 : 'text-[var(--m3-on-surface-variant)]'
             }`}
@@ -69,9 +82,9 @@ export const MobileUnsupportedScreen: React.FC = () => {
             type="button"
             onClick={() => setLang('en')}
             aria-label={`${t('mobile.switchLangAria')}: English`}
-            aria-pressed={lang === 'en'}
+            aria-pressed={langPreference === 'en'}
             className={`px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-              lang === 'en'
+              langPreference === 'en'
                 ? 'bg-[var(--m3-primary)] text-[var(--m3-on-primary)]'
                 : 'text-[var(--m3-on-surface-variant)]'
             }`}

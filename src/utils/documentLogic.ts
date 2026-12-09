@@ -27,14 +27,23 @@ export interface ThemePaletteOption {
   id: ThemePalette;
   name: string;
   swatch: string;
+  /** 3 harmonious pill strips: [baseSurface, secondarySurface, primaryAccent] */
+  swatches: [string, string, string];
 }
 
 export const THEME_PALETTES: ThemePaletteOption[] = [
-  { id: 'ocean', name: 'Ocean Blue', swatch: '#0B57D0' },
-  { id: 'emerald', name: 'Emerald Sage', swatch: '#146C2E' },
-  { id: 'violet', name: 'Royal Violet', swatch: '#6750A4' },
-  { id: 'terracotta', name: 'Terracotta Rust', swatch: '#9C4146' },
-  { id: 'graphite', name: 'Graphite Mono', swatch: '#3B4046' },
+  { id: 'sage', name: 'Sage Olive', swatch: '#4B6342', swatches: ['#1A2018', '#33402E', '#8EA882'] },
+  { id: 'graphite', name: 'Graphite Mono', swatch: '#3B4046', swatches: ['#17191C', '#34383E', '#9CA3AF'] },
+  { id: 'lime', name: 'Lime', swatch: '#4E6B13', swatches: ['#1B2012', '#37451D', '#A3C94A'] },
+  { id: 'ocean', name: 'Ocean Blue', swatch: '#0B57D0', swatches: ['#141A26', '#253A5E', '#5B9BFF'] },
+  { id: 'emerald', name: 'Emerald Green', swatch: '#146C2E', swatches: ['#131E18', '#1F422D', '#4CC37A'] },
+  { id: 'mint', name: 'Mint Teal', swatch: '#0E6B66', swatches: ['#121E1D', '#1E4240', '#4AC7BE'] },
+  { id: 'cyan', name: 'Sky Cyan', swatch: '#0369A1', swatches: ['#121C24', '#1E3C52', '#4FB8F0'] },
+  { id: 'violet', name: 'Royal Violet', swatch: '#6750A4', swatches: ['#1B1626', '#3A2C5C', '#A68BF5'] },
+  { id: 'rose', name: 'Rose Pink', swatch: '#AD2867', swatches: ['#24151D', '#54243D', '#E86CA8'] },
+  { id: 'crimson', name: 'Crimson', swatch: '#A62639', swatches: ['#241517', '#542129', '#E65C6E'] },
+  { id: 'apricot', name: 'Apricot Peach', swatch: '#B04818', swatches: ['#241914', '#543120', '#F08C5B'] },
+  { id: 'amber', name: 'Amber Gold', swatch: '#8F5A00', swatches: ['#221C12', '#4F3C17', '#E8B341'] },
 ];
 
 export const DEFAULT_MAIL_MERGE_RECIPIENTS: MailMergeRecipient[] = [

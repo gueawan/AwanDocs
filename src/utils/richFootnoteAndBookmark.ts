@@ -267,3 +267,159 @@ export function extractDocumentHeadingTargets(sections: DocSection[]): DocumentH
 
   return results;
 }
+
+const NOTE_INLINE_BLOCK_SELECTOR = 'p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, div.academic-footnote, div.academic-endnote';
+
+function findClosestBlockWithin(node: Node, rootEl: HTMLElement): HTMLElement | null {
+  let cursor: Node | null = node;
+  while (cursor && cursor !== rootEl) {
+    if (cursor.nodeType === Node.ELEMENT_NODE) {
+      const el = cursor as HTMLElement;
+      if (el.matches(NOTE_INLINE_BLOCK_SELECTOR)) return el;
+    }
+    cursor = cursor.parentNode;
+  }
+  return null;
+}
+
+/**
+ * Inserts a Footnote or Endnote superscript reference into `editorEl` WITHOUT deleting or overwriting
+ * any selected text range.
+ * - If a non-collapsed text range is selected within a single block, wraps the selected text in a subtle
+ *   annotated span (`data-footnote-anchor` / `data-endnote-anchor`) and places the `<sup>` marker right after it.
+ * - If a selection spans multiple blocks, collapses to the end of the selection and appends `<sup>` safely.
+ * - If collapsed (caret only), inserts `<sup>` directly at the caret.
+ */
+export function insertNoteReferencePreservingSelection(
+  editorEl: HTMLElement,
+  savedRange: Range | null | undefined,
+  opts: {
+    kind: 'footnote' | 'endnote';
+    refId: string;
+    refLabel: string;
+    tooltip?: string;
+  }
+): boolean {
+  if (typeof document === 'undefined' || !editorEl) return false;
+  const doc = editorEl.ownerDocument || document;
+  const sel = doc.defaultView?.getSelection?.() ?? (typeof window !== 'undefined' ? window.getSelection() : null);
+
+  let range: Range | null = null;
+  if (savedRange && editorEl.contains(savedRange.commonAncestorContainer)) {
+    range = savedRange.cloneRange();
+  } else if (sel && sel.rangeCount > 0 && editorEl.contains(sel.getRangeAt(0).commonAncestorContainer)) {
+    range = sel.getRangeAt(0).cloneRange();
+  }
+
+  const sup = doc.createElement('sup');
+  if (opts.kind === 'footnote') {
+    sup.className = 'doc-footnote-ref';
+    sup.setAttribute('data-footnote-id', opts.refId);
+  } else {
+    sup.className = 'doc-endnote-ref';
+    sup.setAttribute('data-endnote-id', opts.refId);
+  }
+  if (opts.tooltip) {
+    sup.setAttribute('title', opts.tooltip);
+  }
+  sup.textContent = opts.refLabel;
+
+  if (!range) {
+    // Fallback: append cleanly to the last paragraph/block (or create one)
+    const lastBlock =
+      (editorEl.querySelector('p:last-of-type, li:last-of-type') as HTMLElement | null) ||
+      (editorEl.lastElementChild as HTMLElement | null);
+    if (lastBlock && lastBlock.matches('p, li, h1, h2, h3, blockquote')) {
+      lastBlock.appendChild(sup);
+    } else {
+      const p = doc.createElement('p');
+      p.appendChild(sup);
+      editorEl.appendChild(p);
+    }
+    return true;
+  }
+
+  const hasSelection = !range.collapsed && range.toString().length > 0;
+  if (hasSelection) {
+    const startBlock = findClosestBlockWithin(range.startContainer, editorEl);
+    const endBlock = findClosestBlockWithin(range.endContainer, editorEl);
+    const isSingleBlock = Boolean(startBlock && endBlock && startBlock === endBlock);
+
+    if (isSingleBlock) {
+      try {
+        const frag = range.extractContents();
+        const span = doc.createElement('span');
+        if (opts.kind === 'footnote') {
+          span.className = 'doc-footnote-annotated';
+          span.setAttribute('data-footnote-anchor', opts.refId);
+        } else {
+          span.className = 'doc-endnote-annotated';
+          span.setAttribute('data-endnote-anchor', opts.refId);
+        }
+        span.appendChild(frag);
+        range.insertNode(span);
+        // Insert superscript marker immediately AFTER the annotated span (never replacing text)
+        span.parentNode?.insertBefore(sup, span.nextSibling);
+      } catch {
+        // Fallback for complex DOM boundaries: collapse strictly to end of selection so zero text is lost
+        range.collapse(false);
+        range.insertNode(sup);
+      }
+    } else {
+      // Cross-block selection: collapse strictly to the end of selection so no block/text is ever overwritten
+      range.collapse(false);
+      range.insertNode(sup);
+    }
+  } else {
+    range.collapse(false);
+    range.insertNode(sup);
+  }
+
+  // Place caret right after the newly inserted superscript reference
+  if (sel) {
+    const afterRange = doc.createRange();
+    afterRange.setStartAfter(sup);
+    afterRange.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(afterRange);
+  }
+  return true;
+}
+
+/**
+ * Unwraps `<span data-footnote-anchor="id">...</span>` (or endnote equivalent) back into its inner HTML
+ * when a footnote/endnote is deleted, preserving all user text cleanly.
+ */
+export function unwrapNoteAnnotationSpans(
+  html: string,
+  kind: 'footnote' | 'endnote',
+  refId: string
+): string {
+  if (!html) return html;
+  const attrName = kind === 'footnote' ? 'data-footnote-anchor' : 'data-endnote-anchor';
+  const escapedId = refId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(
+    `<span\\b[^>]*\\b${attrName}=["']${escapedId}["'][^>]*>([\\s\\S]*?)<\\/span>`,
+    'gi'
+  );
+  return html.replace(re, '$1');
+}
+
+/**
+ * Triggers a smooth, brief visual highlight pulse animation on a jump target element
+ * (footnote row, endnote block, superscript marker, or annotated text span).
+ */
+export function triggerHighlightPulse(el: HTMLElement | null | undefined): void {
+  if (!el || typeof window === 'undefined') return;
+  el.classList.remove('doc-jump-highlight-pulse');
+  // Force reflow so rapid consecutive clicks restart the CSS keyframe animation cleanly
+  void el.offsetWidth;
+  el.classList.add('doc-jump-highlight-pulse');
+  const existingTimer = Number(el.getAttribute('data-pulse-timer') || 0);
+  if (existingTimer) window.clearTimeout(existingTimer);
+  const timerId = window.setTimeout(() => {
+    el.classList.remove('doc-jump-highlight-pulse');
+    el.removeAttribute('data-pulse-timer');
+  }, 1650);
+  el.setAttribute('data-pulse-timer', String(timerId));
+}

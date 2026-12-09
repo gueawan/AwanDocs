@@ -2878,6 +2878,22 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
     if (openList.hangingTwips !== undefined && openList.hangingTwips > 0) {
       attrs.push(`data-list-hanging-twips="${Math.round(openList.hangingTwips)}"`);
     }
+    // ECMA-376 universal list indent mapping:
+    // w:left is the text column edge; browser list-style-position:outside places ::marker in the gutter to its left.
+    // Apply w:left ONCE on <ol>/<ul> via padding-left (never duplicated on <li> and never with negative text-indent on <li>).
+    const resolvedListLeftTwips =
+      openList.leftTwips !== undefined && openList.leftTwips > 0
+        ? Math.round(openList.leftTwips)
+        : openList.leftCm !== undefined && openList.leftCm > 0
+          ? Math.round(openList.leftCm * TWIPS_PER_CM)
+          : openList.ilvl > 0
+            ? (openList.ilvl + 1) * 720
+            : undefined;
+    if (resolvedListLeftTwips !== undefined && resolvedListLeftTwips > 0) {
+      // Ensure minimum gutter (18pt = 360 twips) only if marker would otherwise clip outside left margin when w:left is tiny.
+      const visualPadPt = twipsToPt(Math.max(resolvedListLeftTwips, 360));
+      attrs.push(`style="padding-left:${visualPadPt}pt;margin-left:0"`);
+    }
     const attrStr = attrs.length > 0 ? ` ${attrs.join(' ')}` : '';
     const html = `<${openList.tag}${attrStr}>${openList.items.join('')}</${openList.tag}>`;
     sectionBuckets[bucketIdx]?.blocks.push(html);
@@ -3208,16 +3224,14 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
             };
           }
           const liStyles: string[] = [];
-          if (effectiveLeftCm !== undefined && effectiveLeftCm > 0) {
-            liStyles.push(`margin-left:${effectiveLeftCm}cm`);
-          } else if (effectiveIlvl > 0) {
-            liStyles.push(`margin-left:${effectiveIlvl * 0.75}cm`);
-          }
-          if (effectiveHangingCm !== undefined && effectiveHangingCm > 0) {
-            liStyles.push(`text-indent:-${effectiveHangingCm}cm`);
+          // Do NOT duplicate w:left as margin-left on <li> (already applied once on parent <ol>/<ul>),
+          // and NEVER apply negative text-indent on <li> because browser list-style-position:outside
+          // renders ::marker in the left gutter (negative text-indent pulls text onto the marker!).
+          if (hasXmlFirstLine && indFirstLine && indFirstLine > 0) {
+            liStyles.push(`text-indent:${twipsToPt(indFirstLine)}pt`);
           }
           if (indRight && indRight > 0) {
-            liStyles.push(`margin-right:${twipsToCm(indRight)}cm`);
+            liStyles.push(`margin-right:${twipsToPt(indRight)}pt`);
           }
           if (jc) liStyles.push(`text-align:${jc}`);
           if (
@@ -3329,6 +3343,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
 
           const effectiveLeftCm = indLeft && indLeft > 0 ? twipsToCm(indLeft) : undefined;
           const effectiveHangingCm = indHanging && indHanging > 0 ? twipsToCm(indHanging) : undefined;
+          const effectiveLeftTwips = indLeft && indLeft > 0 ? Math.round(indLeft) : undefined;
+          const effectiveHangingTwips = indHanging && indHanging > 0 ? Math.round(indHanging) : undefined;
 
           if (
             !openList ||
@@ -3347,6 +3363,8 @@ async function parseDocxOpenXml(arrayBuffer: ArrayBuffer): Promise<{
                   : undefined,
               leftCm: effectiveLeftCm,
               hangingCm: effectiveHangingCm,
+              leftTwips: effectiveLeftTwips,
+              hangingTwips: effectiveHangingTwips,
               lastManualNum: manualList.startNum,
               singleItemFallbackHtml:
                 manualList.kind === 'ol' && manualList.startNum === 1

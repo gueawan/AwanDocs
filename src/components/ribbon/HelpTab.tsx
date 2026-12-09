@@ -3,6 +3,7 @@ import {
   BarChart2,
   Bug,
   Compass,
+  FileText,
   Info,
   Keyboard,
   Sparkles,
@@ -23,6 +24,7 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
   const {
     onShowStatsSummary,
     onOpenHelp,
+    onOpenBetaReleaseNotes,
   } = ribbonProps;
 
   if (isClassic) {
@@ -62,6 +64,14 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
             icon={<Info className="w-5 h-5 text-[var(--m3-primary)]" />}
             onClick={() => onOpenHelp('about')}
           />
+          {onOpenBetaReleaseNotes && (
+            <BigBtn
+              title={t('ribbon.help.releaseNotesTitle')}
+              label={t('ribbon.help.releaseNotes')}
+              icon={<FileText className="w-5 h-5 text-[var(--m3-primary)]" />}
+              onClick={onOpenBetaReleaseNotes}
+            />
+          )}
           <BigBtn
             title={t('ribbon.help.statsTitle')}
             label={t('ribbon.help.stats')}
@@ -95,6 +105,12 @@ export const HelpTab: React.FC<RibbonTabRuntimeProps> = ({
         <Info className="w-3.5 h-3.5" />
         <span>{t('ribbon.help.aboutShort')}</span>
       </SimpleBtn>
+      {onOpenBetaReleaseNotes && (
+        <SimpleBtn title={t('ribbon.help.releaseNotesTitle')} onClick={onOpenBetaReleaseNotes}>
+          <FileText className="w-3.5 h-3.5 text-[var(--m3-primary)]" />
+          <span>{t('ribbon.help.releaseNotes')}</span>
+        </SimpleBtn>
+      )}
     </>
   );
 };

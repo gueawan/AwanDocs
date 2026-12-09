@@ -972,7 +972,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
           </nav>
 
           {/* Panel 2 (Middle): Visual Thumbnail Grid */}
-          <div className="md:w-[340px] lg:w-[368px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--m3-outline-variant)] p-3 overflow-y-auto max-h-[210px] md:max-h-none">
+          <div className="md:w-[340px] lg:w-[368px] shrink-0 border-b md:border-b-0 md:border-r border-[var(--m3-outline-variant)] p-3 overflow-y-auto overscroll-contain max-h-[210px] md:max-h-none">
             <div className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--m3-on-surface-variant)] px-0.5 mb-2">
               {t('smartart.chooseDesign', { count: filteredLayouts.length })}
             </div>
@@ -1010,7 +1010,7 @@ export const SmartArtModal: React.FC<SmartArtModalProps> = ({
           </div>
 
           {/* Panel 3 (Right): Full-Color Large Preview + Description + Palettes + Quick Node Edit */}
-          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto p-3.5 space-y-3 bg-[var(--m3-surface)]">
+          <div className="flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-contain p-3.5 space-y-3 bg-[var(--m3-surface)]">
             <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-white p-2.5 text-center">
               <img
                 src={previewUrl}

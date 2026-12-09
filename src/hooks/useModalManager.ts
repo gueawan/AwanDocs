@@ -20,6 +20,9 @@ export function useModalManager() {
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [hyperlinkModalOpen, setHyperlinkModalOpen] = useState(false);
   const [hyperlinkInitialText, setHyperlinkInitialText] = useState('');
+  const [hyperlinkInitialUrl, setHyperlinkInitialUrl] = useState('');
+  const [hyperlinkTargetMediaEl, setHyperlinkTargetMediaEl] = useState<HTMLElement | null>(null);
+  const [captionTargetMediaEl, setCaptionTargetMediaEl] = useState<HTMLElement | null>(null);
   const [equationModalOpen, setEquationModalOpen] = useState(false);
   const [citationModalOpen, setCitationModalOpen] = useState(false);
 
@@ -57,6 +60,7 @@ export function useModalManager() {
     open: boolean;
     view: HelpCenterView;
   }>({ open: false, view: 'shortcuts' });
+  const [betaReleaseModalOpen, setBetaReleaseModalOpen] = useState(false);
   const [goToModalOpen, setGoToModalOpen] = useState(false);
 
   // MS Word Desktop 1:1 Modals & Docked Panels
@@ -66,6 +70,7 @@ export function useModalManager() {
   const [sizePositionModalOpen, setSizePositionModalOpen] = useState(false);
   const [altTextModalOpen, setAltTextModalOpen] = useState(false);
   const [formatPicturePanelOpen, setFormatPicturePanelOpen] = useState(false);
+  const [formatPictureTab, setFormatPictureTab] = useState<'border' | 'effects' | 'size' | 'corrections'>('border');
   const [selectionPaneOpen, setSelectionPaneOpen] = useState(false);
   const [translateModalState, setTranslateModalState] = useState<{ open: boolean; text: string }>({
     open: false,
@@ -137,6 +142,12 @@ export function useModalManager() {
     setHyperlinkModalOpen,
     hyperlinkInitialText,
     setHyperlinkInitialText,
+    hyperlinkInitialUrl,
+    setHyperlinkInitialUrl,
+    hyperlinkTargetMediaEl,
+    setHyperlinkTargetMediaEl,
+    captionTargetMediaEl,
+    setCaptionTargetMediaEl,
     equationModalOpen,
     setEquationModalOpen,
     citationModalOpen,
@@ -169,6 +180,8 @@ export function useModalManager() {
     setSpellCheckModalOpen,
     helpCenterModal,
     setHelpCenterModal,
+    betaReleaseModalOpen,
+    setBetaReleaseModalOpen,
     goToModalOpen,
     setGoToModalOpen,
     fontModalOpen,
@@ -183,6 +196,8 @@ export function useModalManager() {
     setAltTextModalOpen,
     formatPicturePanelOpen,
     setFormatPicturePanelOpen,
+    formatPictureTab,
+    setFormatPictureTab,
     selectionPaneOpen,
     setSelectionPaneOpen,
     translateModalState,

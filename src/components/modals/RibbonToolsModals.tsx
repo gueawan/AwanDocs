@@ -20,6 +20,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { ColorPickerTrigger } from '../ColorPickerPopover';
 import type {
   AuthorityCategory,
   AuthorityCitation,
@@ -101,7 +102,7 @@ const ToolModalShell: React.FC<ToolModalShellProps> = ({
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
 
         {footer && (
           <div className="shrink-0 px-5 py-3 bg-[var(--m3-surface-container-low)] border-t border-[var(--m3-outline-variant)] flex items-center justify-end gap-2">
@@ -256,29 +257,17 @@ export const PageBordersModal: React.FC<PageBordersModalProps> = ({
               <div className="text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
                 {pick('Warna Garis', 'Line Color')}
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {BORDER_SWATCHES.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    aria-label={pick(`Pilih warna bingkai ${hex}`, `Select border color ${hex}`)}
-                    onClick={() => setColorHex(hex)}
-                    className={`w-6 h-6 rounded-full border cursor-pointer ${
-                      colorHex.toLowerCase() === hex.toLowerCase()
-                        ? 'ring-2 ring-offset-1 ring-[var(--m3-primary)] border-white'
-                        : 'border-black/25'
-                    }`}
-                    style={{ backgroundColor: hex }}
-                  />
-                ))}
-                <input
-                  type="color"
-                  aria-label={pick('Warna bingkai kustom', 'Custom border color')}
-                  value={colorHex}
-                  onChange={(e) => setColorHex(e.target.value)}
-                  className="w-7 h-7 rounded-lg border border-[var(--m3-outline-variant)] bg-transparent cursor-pointer"
-                />
-              </div>
+              <ColorPickerTrigger
+                value={colorHex}
+                onSelectColor={(c) => setColorHex(c)}
+                resetMode="automatic"
+                resetValue="#0B57D0"
+                zIndexClass="z-[90]"
+                label={colorHex.toUpperCase()}
+                title={pick('Warna Garis Bingkai', 'Border Line Color')}
+                ariaLabel={pick('Pilih warna garis bingkai', 'Select border line color')}
+                className="w-full justify-between"
+              />
             </div>
             <div>
               <label htmlFor="pb-width" className="block text-xs font-bold text-[var(--m3-on-surface-variant)] mb-1.5">
@@ -441,7 +430,7 @@ export const BibTexImportModal: React.FC<BibTexImportModalProps> = ({
             )}
           </div>
           {parsed.length > 0 && (
-            <div className="max-h-36 overflow-y-auto space-y-1.5">
+            <div className="space-y-1.5">
               {parsed.map((item, i) => (
                 <div
                   key={`${item.title}-${i}`}
@@ -597,7 +586,7 @@ export const TableOfAuthoritiesModal: React.FC<TableOfAuthoritiesModalProps> = (
               )}
             </p>
           ) : (
-            <div className="max-h-52 overflow-y-auto space-y-1.5">
+            <div className="space-y-1.5">
               {citations.map((c) => (
                 <div
                   key={c.id}
@@ -768,7 +757,7 @@ export const FindRecipientModal: React.FC<FindRecipientModalProps> = ({
           )}
           className="w-full h-10 rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] px-3.5 text-sm text-[var(--m3-on-surface)] focus:outline-none focus-visible:outline-none focus:border-[var(--m3-primary)] focus:ring-2 focus:ring-[var(--m3-primary)]/35"
         />
-        <div className="max-h-64 overflow-y-auto space-y-1.5">
+        <div className="space-y-1.5">
           {matches.length === 0 ? (
             <p className="text-xs text-[var(--m3-on-surface-variant)] p-3 text-center">
               {isEn ? (
@@ -1127,7 +1116,7 @@ export const ReviewingPanePanel: React.FC<ReviewingPanePanelProps> = ({
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-2.5">
         {(filter === 'all' || filter === 'revisions') &&
           revisions.map((rev) => (
             <div
@@ -1432,7 +1421,7 @@ export const CompareDocumentsModal: React.FC<CompareDocumentsModalProps> = ({
               </div>
             </div>
 
-            <div className="max-h-72 overflow-y-auto rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 space-y-1.5 text-xs font-mono">
+            <div className="rounded-2xl border border-[var(--m3-outline-variant)] bg-[var(--m3-surface-container-low)] p-3 space-y-1.5 text-xs font-mono">
               {diffLines.map((line, idx) => (
                 <div
                   key={idx}
