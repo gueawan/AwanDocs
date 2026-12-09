@@ -160,6 +160,8 @@ AwanDocs/
 │   │   │   ├── RibbonControls.tsx       # Tombol, grup, preset tema/warna & tipe props Ribbon
 │   │   │   └── RibbonPopovers.tsx       # Dropdown & popover melayang untuk menu Ribbon
 │   │   ├── modals/                      # Dialog & layar penuh (lazy-loaded)
+│   │   │   ├── BetaReleaseModal.tsx     # Popup pemberitahuan Beta & catatan rilis dari GitHub Releases API
+│   │   │   ├── FormatPictureSidebar.tsx # Sidebar 4 tab Format Gambar (Garis, Efek, Ukuran/Posisi, Koreksi/Crop)
 │   │   │   ├── FileBackstageView.tsx    # Halaman File (Beranda, 19 template, Buka .docx/.doc/.pdf, Simpan)
 │   │   │   ├── AwanDocsOptionsModal.tsx # Pengaturan Opsi AwanDocs 10 kategori (tersimpan lokal)
 │   │   │   ├── HelpCenterModals.tsx     # Pencarian pintasan, tur interaktif, rilis, lapor bug, Go To
@@ -176,6 +178,7 @@ AwanDocs/
 │   │   │   └── Modals.tsx               # Modal tambah bab, pilih template, tabel, gambar & hyperlink
 │   │   ├── A4PaperRenderer.tsx          # Kanvas A4 multi-section (kolom, continuous break, landscape, footnotes)
 │   │   ├── AppModalsHost.tsx            # Wadah <Suspense> untuk seluruh modal lazy-loaded
+│   │   ├── ColorPickerPopover.tsx       # Pemilih warna lengkap ala MS Word (Theme 10×6, Standard, Recent, HEX/RGB)
 │   │   ├── EditorContextMenu.tsx        # Menu klik kanan kontekstual teks & media
 │   │   ├── FindReplaceBar.tsx           # Bilah Cari & Ganti teks (Ctrl+F / Ctrl+H)
 │   │   ├── HorizontalRuler.tsx          # Penggaris horizontal interaktif (margin, indent, tab stops)
@@ -184,6 +187,7 @@ AwanDocs/
 │   │   ├── MobileUnsupportedScreen.tsx  # Layar pembatasan sementara untuk perangkat Ponsel (< 768px)
 │   │   ├── PortalDropdown.tsx           # Dropdown portal universal (createPortal, z-50, clamp viewport, Esc/outside)
 │   │   ├── ReviewCommentsPanel.tsx      # Panel kanan untuk catatan komentar revisi
+│   │   ├── SplashScreen.tsx             # Halaman sampul pembuka Architectural Drafting Paper (murni CSS)
 │   │   ├── StatusBar.tsx                # Status bar bawah (Go To Ctrl+G, statistik kata, bahasa & zoom)
 │   │   ├── StructureDrawer.tsx          # Sidebar kiri navigasi Bab, Sub-bab & progres dokumen
 │   │   ├── TableToolbar.tsx             # Toolbar melayang saat menyunting tabel di kertas
@@ -192,6 +196,7 @@ AwanDocs/
 │   │   ├── VerticalRuler.tsx            # Penggaris vertikal interaktif (margin atas & bawah)
 │   │   └── WordRibbon.tsx               # Kerangka Ribbon 2–3 baris klasik & mode ringkas 1 baris
 │   ├── data/
+│   │   ├── designPalettes.ts            # 18 palet warna dokumen & 15 preset efek visual Tab Desain
 │   │   ├── templates.ts                 # 19 template siap pakai (Skripsi, Makalah, CV, Invoice, dll.)
 │   │   └── wordArtPresets.ts            # Preset WordArt & Quick Parts akademik
 │   ├── hooks/                           # Custom React hooks untuk state & aksi editor
@@ -219,6 +224,7 @@ AwanDocs/
 │   │   ├── ooxmlUnits.ts                # Konversi satuan terpusat ECMA-376 (EMU, twips, pt, px, cm)
 │   │   ├── pasteSanitizer.ts            # Pembersih format tempelan dari PDF/web (Smart Paste)
 │   │   ├── pdfImporter.ts               # Konverter .pdf client-side lazy-load (pdfjs-dist + worker Vite)
+│   │   ├── releaseService.ts            # Sinkronisasi versi & catatan rilis GitHub Releases API (useGitHubRelease)
 │   │   ├── richFootnoteAndBookmark.ts   # Helper sanitasi rich footnotes & ekstraksi target bookmark/heading
 │   │   ├── documentLogic.test.ts        # Unit test penomoran, TOC, sitasi & struktur dokumen
 │   │   ├── docxRoundtrip.test.ts        # Unit test audit XML roundtrip .docx (57 total test bersama suite lain)
@@ -226,6 +232,7 @@ AwanDocs/
 │   ├── App.tsx                          # Orkestrator layout utama editor & viewport guard (>= 768px)
 │   ├── index.css                        # Styling Tailwind v4, tema warna, kertas A4 & transisi UI
 │   └── main.tsx                         # Entry point aplikasi React
+├── CHANGELOG.md                         # Riwayat perubahan lengkap tiap rilis AwanDocs
 ├── index.html                           # Template HTML utama Vite
 ├── package.json                         # Daftar dependensi & skrip npm (v3.0.0)
 ├── tsconfig.json                        # Konfigurasi TypeScript
@@ -409,6 +416,8 @@ AwanDocs/
 │   │   │   ├── RibbonControls.tsx       # Shared Ribbon buttons, groups, color/theme presets & types
 │   │   │   └── RibbonPopovers.tsx       # Floating portal popovers for Ribbon menus
 │   │   ├── modals/                      # Dialogs & full-screen overlays (lazy-loaded)
+│   │   │   ├── BetaReleaseModal.tsx     # Beta notice & live GitHub Releases notes modal
+│   │   │   ├── FormatPictureSidebar.tsx # 4-tab Format Picture sidebar (Border, Effects, Size/Position, Corrections/Crop)
 │   │   │   ├── FileBackstageView.tsx    # Full-screen File view (Home, 19 templates, Open .docx/.doc/.pdf, Save)
 │   │   │   ├── AwanDocsOptionsModal.tsx # 10-category persistent AwanDocs Options dialog
 │   │   │   ├── HelpCenterModals.tsx     # Searchable shortcuts, 4-step tour, changelog, bug report, Go To
@@ -425,6 +434,7 @@ AwanDocs/
 │   │   │   └── Modals.tsx               # Add chapter, template picker, table, image & hyperlink modals
 │   │   ├── A4PaperRenderer.tsx          # Multi-section A4 sheet (columns, continuous breaks, landscape, footnotes)
 │   │   ├── AppModalsHost.tsx            # Centralized <Suspense> host for lazy-loaded modals
+│   │   ├── ColorPickerPopover.tsx       # Unified MS Word color picker (10×6 Theme, Standard, Recent, Custom HEX/RGB)
 │   │   ├── EditorContextMenu.tsx        # Right-click contextual menu for text & media
 │   │   ├── FindReplaceBar.tsx           # Find & Replace bar (Ctrl+F / Ctrl+H)
 │   │   ├── HorizontalRuler.tsx          # Interactive horizontal ruler (margins, indents, tab stops)
@@ -433,6 +443,7 @@ AwanDocs/
 │   │   ├── MobileUnsupportedScreen.tsx  # Temporary notice screen for phone viewports (< 768px)
 │   │   ├── PortalDropdown.tsx           # Shared portal dropdown (createPortal, z-50, viewport clamp, Esc/outside)
 │   │   ├── ReviewCommentsPanel.tsx      # Right docked panel for review comments
+│   │   ├── SplashScreen.tsx             # Pure CSS Architectural Drafting Paper opening splash screen
 │   │   ├── StatusBar.tsx                # Interactive bottom bar (Go To Ctrl+G, word stats, language, zoom)
 │   │   ├── StructureDrawer.tsx          # Left sidebar for chapters, sub-chapters & progress
 │   │   ├── TableToolbar.tsx             # Floating toolbar when editing tables on paper
@@ -441,6 +452,7 @@ AwanDocs/
 │   │   ├── VerticalRuler.tsx            # Interactive vertical ruler (top & bottom margins)
 │   │   └── WordRibbon.tsx               # Classic 2–3 row Ribbon shell & compact 1-row toggle
 │   ├── data/
+│   │   ├── designPalettes.ts            # 18 MS Word document color palettes & 15 Design Tab effect presets
 │   │   ├── templates.ts                 # 19 ready-to-use templates (Thesis, Papers, CV, Invoice, etc.)
 │   │   └── wordArtPresets.ts            # WordArt & academic Quick Parts presets
 │   ├── hooks/                           # Custom React hooks for editor state & behavior
@@ -468,6 +480,7 @@ AwanDocs/
 │   │   ├── ooxmlUnits.ts                # Centralized ECMA-376 unit conversions (EMU, twips, pt, px, cm)
 │   │   ├── pasteSanitizer.ts            # Smart Paste cleaner for PDF/web clipboard content
 │   │   ├── pdfImporter.ts               # Lazy-loaded client-side .pdf converter (pdfjs-dist + Vite worker)
+│   │   ├── releaseService.ts            # Centralized GitHub Releases API sync & version hook (useGitHubRelease)
 │   │   ├── richFootnoteAndBookmark.ts   # Rich footnote HTML sanitizer & bookmark/heading target extraction
 │   │   ├── documentLogic.test.ts        # Unit tests for pagination, TOC, citations & structure
 │   │   ├── docxRoundtrip.test.ts        # XML roundtrip integration tests for .docx fidelity (57 total tests across suites)
@@ -475,6 +488,7 @@ AwanDocs/
 │   ├── App.tsx                          # Main workspace layout orchestrator & viewport guard (>= 768px)
 │   ├── index.css                        # Tailwind v4 styles, color themes, A4 paper & UI motion
 │   └── main.tsx                         # React application entry point
+├── CHANGELOG.md                         # Full release history for AwanDocs
 ├── index.html                           # Vite root HTML template
 ├── package.json                         # Dependencies & npm scripts (v3.0.0)
 ├── tsconfig.json                        # TypeScript configuration
